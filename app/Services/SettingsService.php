@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AcademicSession;
+use App\Models\GradingScale;
+use App\Models\SchoolInfo;
+use App\Models\Term;
+use Illuminate\Support\Facades\Cache;
+
+class SettingsService
+{
+    private const CACHE_KEY = 'system_settings';
+    private const CACHE_TTL = 3600; // 1 hour
+
+    /** Cache key for the identity/labels payload shared with every page. */
+    public const SHARED_CACHE_KEY = 'inertia.shared_school';
+
+    /**
+     * Retrieve all settings, grouped and cached.
+     */
+    public function all(): array
+    {
+        return Cache::remember(self::CACHE_KEY, self::CACHE_TTL, function () {
+            return SchoolInfo::orderBy('group')->orderBy('key')->get()
+                ->groupBy('group')
+                ->map(fn($group) => $group->keyBy('key'))
+                ->toArray();
+        });
+    }
+
+    /**
+     * Get a single setting value.
+     */
+    public function get(string $key, mixed $default = null): mixed
+    {
+        return SchoolInfo::get($key, $default);
+    }
+
+    /**
+     * Update multiple settings at once and bust cache.
+     */
+    public function update(array $settings): void
+    {
+        foreach ($settings as $key => $value) {
+            SchoolInfo::set($key, $value);
+        }
+
+        Cache::forget(self::CACHE_KEY);
+        Cache::forget(self::SHARED_CACHE_KEY);
+    }
+
+    /**
+     * All settings relevant to the grading system.
+     *
+     * `grading_scale` now names the *active* GradingScale record (see
+     * 2025_02_05_000001_create_grading_scales_table) rather than being a
+     * hardcoded '8-4-4' string that nothing actually consumed — this was
+     * the exact gap the product audit identified. `current_year`/
+     * `current_term` are resolved from the real AcademicSession/Term
+     * models rather than a free-typed 'term_1'-style string, falling back
+     * to the SchoolInfo-cached mirror only if no session/term has been
+     * configured yet (a fresh, unseeded installation).
+     */
+    public function gradingSettings(): array
+    {
+        $session = AcademicSession::current()->first();
+        $term    = Term::current()->first();
+        $scale   = GradingScale::active()->first();
+
+        return [
+            'current_year'  => $session?->name ?? $this->get('current_year', date('Y')),
+            'current_term'  => $term?->name ?? $this->get('current_term', 'First Term'),
+            'pass_mark'     => $this->get('pass_mark', 40),
+            'grading_scale' => $scale?->name ?? $this->get('grading_scale', 'Not configured'),
+        ];
+    }
+
+    /**
+     * School-facing terminology overrides (mandate Section 12): a school
+     * may prefer "Arm" over "Class Arm", or "House" in place of "Stream",
+     * for its own UI labels while every underlying domain concept
+     * (class/stream/session/term) stays exactly as modeled. These are pure
+     * presentation labels — changing one never creates a new code path;
+     * every screen that shows a stream name looks up this label once and
+     * uses it wherever "Stream"/"Arm"/whatever would otherwise be printed.
+     */
+    public function terminology(): array
+    {
+        return [
+            'class_label'   => $this->get('label_class', 'Class'),
+            'stream_label'  => $this->get('label_stream', 'Arm'),
+            'term_label'    => $this->get('label_term', 'Term'),
+            'session_label' => $this->get('label_session', 'Session'),
+        ];
+    }
+
+    /**
+     * Called whenever an admin activates a different grading scale, or
+     * edits the active scale's bands, so GradingService never serves
+     * stale cached bands after the change.
+     */
+    public function activateGradingScale(int $gradingScaleId): void
+    {
+        GradingScale::query()->update(['is_active' => false]);
+        GradingScale::whereKey($gradingScaleId)->update(['is_active' => true]);
+
+        GradingService::forgetCache();
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
+     * Called whenever an admin marks a different term as current (e.g. at
+     * the start of a new term). Exactly one term is current at a time,
+     * enforced here rather than by a database constraint, since this is a
+     * deliberate administrative transition, not something the database
+     * should silently arbitrate.
+     */
+    public function activateTerm(int $termId): void
+    {
+        $term = Term::findOrFail($termId);
+
+        Term::query()->update(['is_current' => false]);
+        $term->update(['is_current' => true]);
+
+        AcademicSession::query()->update(['is_current' => false]);
+        $term->academicSession()->update(['is_current' => true]);
+
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
+     * Ensure required setting keys exist with defaults.
+     */
+    public function ensureDefaults(): void
+    {
+        $defaults = [
+            // Identity
+            ['key' => 'school_name',      'value' => 'My School',         'label' => 'School Name',         'group' => 'identity'],
+            ['key' => 'school_motto',     'value' => 'Excellence Always',  'label' => 'School Motto',        'group' => 'identity'],
+            ['key' => 'school_type',      'value' => 'Secondary',          'label' => 'School Type',         'group' => 'identity'],
+            ['key' => 'school_code',      'value' => '',                   'label' => 'Ministry School Code','group' => 'identity'],
+            ['key' => 'school_logo_path', 'value' => '',                   'label' => 'School Logo',         'group' => 'identity'],
+            // Contact
+            ['key' => 'school_address',   'value' => '',                   'label' => 'Physical Address',    'group' => 'contact'],
+            ['key' => 'school_phone',     'value' => '',                   'label' => 'Phone',               'group' => 'contact'],
+            ['key' => 'school_email',     'value' => '',                   'label' => 'Email',               'group' => 'contact'],
+            ['key' => 'school_website',   'value' => '',                   'label' => 'Website',             'group' => 'contact'],
+            // Academic
+            ['key' => 'pass_mark',        'value' => '40',                 'label' => 'Default Pass Mark',   'group' => 'academic'],
+            // Terminology / presentation labels (mandate Section 12)
+            ['key' => 'label_class',      'value' => 'Class',              'label' => 'Label: Class',        'group' => 'terminology'],
+            ['key' => 'label_stream',     'value' => 'Arm',                'label' => 'Label: Arm/Stream',   'group' => 'terminology'],
+            ['key' => 'label_term',       'value' => 'Term',               'label' => 'Label: Term',         'group' => 'terminology'],
+            ['key' => 'label_session',    'value' => 'Session',            'label' => 'Label: Session',      'group' => 'terminology'],
+            // Report cards
+            ['key' => 'report_card_footer', 'value' => '', 'label' => 'Report Card Footer Text', 'group' => 'report_cards'],
+            ['key' => 'principal_name',   'value' => '',                   'label' => "Principal's Name",    'group' => 'report_cards'],
+            ['key' => 'principal_title',  'value' => 'Principal',          'label' => "Principal's Title",   'group' => 'report_cards'],
+        ];
+
+        foreach ($defaults as $row) {
+            SchoolInfo::firstOrCreate(['key' => $row['key']], $row);
+        }
+
+        Cache::forget(self::CACHE_KEY);
+        Cache::forget(self::SHARED_CACHE_KEY);
+    }
+}

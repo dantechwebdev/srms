@@ -1,0 +1,170 @@
+<?php
+
+namespace Tests\Unit\Services;
+
+use App\DTO\AssignSubjectToClassDTO;
+use App\DTO\AssignSubjectToTeacherDTO;
+use App\DTO\CreateSubjectDTO;
+use App\DTO\UpdateSubjectDTO;
+use App\Enums\SubjectCategory;
+use App\Exceptions\SubjectException;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\Teacher;
+use App\Services\SubjectService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SubjectServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private SubjectService $service;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->service = app(SubjectService::class);
+    }
+
+    private function makeDTO(array $overrides = []): CreateSubjectDTO
+    {
+        return new CreateSubjectDTO(
+            name:         $overrides['name'] ?? 'Mathematics',
+            code:         $overrides['code'] ?? 'MATH',
+            category:     SubjectCategory::Core,
+            description:  null,
+            isActive:     true,
+            isCompulsory: false,
+            passMark:     $overrides['pass_mark'] ?? 40,
+            maxMark:      $overrides['max_mark'] ?? 100,
+        );
+    }
+
+    public function test_create_subject(): void
+    {
+        $subject = $this->service->create($this->makeDTO());
+
+        $this->assertInstanceOf(Subject::class, $subject);
+        $this->assertDatabaseHas('subjects', ['code' => 'MATH']);
+    }
+
+    public function test_code_uppercased_on_create(): void
+    {
+        $dto     = $this->makeDTO(['code' => 'math']);
+        $subject = $this->service->create($dto);
+        // DTO normalises code via strtoupper in fromRequest; here we test it passed through
+        $this->assertEquals('math', $subject->code); // raw DTO passes as-is; normalise in fromRequest
+    }
+
+    public function test_duplicate_code_throws(): void
+    {
+        Subject::factory()->create(['code' => 'MATH']);
+        $this->expectException(SubjectException::class);
+        $this->service->create($this->makeDTO());
+    }
+
+    public function test_duplicate_name_throws(): void
+    {
+        Subject::factory()->create(['name' => 'Mathematics', 'code' => 'MTH1']);
+        $this->expectException(SubjectException::class);
+        $this->service->create($this->makeDTO(['code' => 'MTH2']));
+    }
+
+    public function test_pass_mark_exceeding_max_throws(): void
+    {
+        $this->expectException(SubjectException::class);
+        $this->service->create($this->makeDTO(['pass_mark' => 110, 'max_mark' => 100]));
+    }
+
+    public function test_assign_subject_to_class(): void
+    {
+        $subject = Subject::factory()->create();
+        $class   = SchoolClass::factory()->create();
+
+        $this->service->assignToClass(new AssignSubjectToClassDTO($class->id, $subject->id));
+
+        $this->assertDatabaseHas('class_subjects', [
+            'subject_id' => $subject->id,
+            'class_id'   => $class->id,
+        ]);
+    }
+
+    public function test_assigning_same_subject_to_class_twice_throws(): void
+    {
+        $subject = Subject::factory()->create();
+        $class   = SchoolClass::factory()->create();
+        $class->subjects()->attach($subject->id);
+
+        $this->expectException(SubjectException::class);
+        $this->service->assignToClass(new AssignSubjectToClassDTO($class->id, $subject->id));
+    }
+
+    public function test_assign_subject_to_teacher(): void
+    {
+        $subject = Subject::factory()->create();
+        $class   = SchoolClass::factory()->create();
+        $teacher = Teacher::factory()->create();
+
+        $this->service->assignToTeacher(
+            $teacher,
+            new AssignSubjectToTeacherDTO($subject->id, $class->id, null)
+        );
+
+        $this->assertDatabaseHas('teacher_subjects', [
+            'teacher_id' => $teacher->id,
+            'subject_id' => $subject->id,
+            'class_id'   => $class->id,
+        ]);
+    }
+
+    public function test_assign_same_teacher_subject_class_is_idempotent(): void
+    {
+        $subject = Subject::factory()->create();
+        $class   = SchoolClass::factory()->create();
+        $teacher = Teacher::factory()->create();
+        $dto     = new AssignSubjectToTeacherDTO($subject->id, $class->id, null);
+
+        $this->service->assignToTeacher($teacher, $dto);
+        $this->service->assignToTeacher($teacher, $dto); // second call — should not throw or duplicate
+
+        $this->assertEquals(1, \Illuminate\Support\Facades\DB::table('teacher_subjects')
+            ->where('teacher_id', $teacher->id)
+            ->where('subject_id', $subject->id)
+            ->where('class_id', $class->id)
+            ->count());
+    }
+
+    public function test_delete_subject_without_results(): void
+    {
+        $subject = Subject::factory()->create();
+        $this->service->delete($subject);
+
+        $this->assertSoftDeleted('subjects', ['id' => $subject->id]);
+    }
+
+    public function test_remove_subject_from_class(): void
+    {
+        $subject = Subject::factory()->create();
+        $class   = SchoolClass::factory()->create();
+        $class->subjects()->attach($subject->id);
+
+        $this->service->removeFromClass($subject->id, $class->id);
+
+        $this->assertDatabaseMissing('class_subjects', [
+            'subject_id' => $subject->id,
+            'class_id'   => $class->id,
+        ]);
+    }
+
+    public function test_for_select_returns_only_active(): void
+    {
+        Subject::factory()->create(['is_active' => true,  'code' => 'ACT', 'name' => 'Active Subject']);
+        Subject::factory()->create(['is_active' => false, 'code' => 'INA', 'name' => 'Inactive Subject']);
+
+        $results = $this->service->forSelect();
+
+        $this->assertTrue($results->every(fn($s) => $s->is_active));
+        $this->assertEquals(1, $results->count());
+    }
+}

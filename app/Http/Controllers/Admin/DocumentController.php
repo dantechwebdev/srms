@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Exceptions\DocumentException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Document\UploadDocumentRequest;
+use App\Models\Document;
+use App\Models\Student;
+use App\Models\Teacher;
+use App\Services\DocumentService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
+
+class DocumentController extends Controller
+{
+    public function __construct(private readonly DocumentService $documents) {}
+
+    public function index(Request $request): InertiaResponse
+    {
+        $documents = Document::with('uploadedBy')
+            ->when($request->filled('category'), fn ($q) => $q->where('category', $request->get('category')))
+            ->orderByDesc('id')
+            ->paginate(25)
+            ->withQueryString();
+
+        return Inertia::render('Documents/Index', [
+            'documents' => $documents,
+            'filters'   => $request->only(['category']),
+        ]);
+    }
+
+    public function store(UploadDocumentRequest $request): RedirectResponse
+    {
+        $ownerType = match ($request->validated('owner_type')) {
+            'student' => Student::class,
+            'teacher' => Teacher::class,
+            default   => null,
+        };
+
+        try {
+            $this->documents->upload(
+                file:       $request->file('file'),
+                title:      $request->validated('title'),
+                category:   $request->validated('category'),
+                visibility: $request->validated('visibility'),
+                ownerType:  $ownerType,
+                ownerId:    $request->validated('owner_id'),
+                uploadedBy: $request->user()->id,
+            );
+
+            return back()->with('success', 'Document uploaded.');
+        } catch (DocumentException $e) {
+            return back()->withErrors(['general' => $e->getMessage()]);
+        }
+    }
+
+    public function download(Request $request, Document $document): Response
+    {
+        $this->authorize('view', $document);
+
+        return response($this->documents->streamableContents($document))
+            ->header('Content-Type', $document->mime_type ?? 'application/octet-stream')
+            ->header('Content-Disposition', 'inline; filename="' . ($document->original_filename ?? 'document') . '"');
+    }
+
+    public function destroy(Document $document): RedirectResponse
+    {
+        $this->authorize('delete', $document);
+
+        $this->documents->delete($document);
+
+        return back()->with('success', 'Document removed.');
+    }
+}

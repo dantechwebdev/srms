@@ -1,0 +1,328 @@
+<?php
+
+use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\ClassController;
+use App\Http\Controllers\Admin\CmsController;
+use App\Http\Controllers\Admin\PinController;
+use App\Http\Controllers\Admin\PromotionController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ReportCardController;
+use App\Http\Controllers\Admin\ResultController;
+use App\Http\Controllers\Admin\DocumentController;
+use App\Http\Controllers\Admin\FeeController;
+use App\Http\Controllers\Admin\TimetableController;
+use App\Http\Controllers\Teacher\TimetableController as TeacherTimetableController;
+use App\Http\Controllers\Admin\ProviderSettingsController;
+use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
+use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
+use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\StudentDashboardController;
+use App\Http\Controllers\Parent\DashboardController as ParentDashboardController;
+use App\Http\Controllers\Parent\StudentController as ParentStudentController;
+use App\Http\Controllers\Admin\TeacherDashboardController;
+use App\Http\Controllers\Portal\PortalController;
+use App\Http\Controllers\Admin\StudentController;
+use App\Http\Controllers\Admin\SubjectController;
+use App\Http\Controllers\Admin\TeacherController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Middleware\ForcePasswordChange;
+use App\Http\Middleware\RequireRole;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Authentication Routes (public)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('auth.login');
+    Route::post('/login', [AuthController::class, 'login'])->name('auth.login.submit');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
+
+    Route::get('/change-password', [AuthController::class, 'showChangePassword'])->name('auth.password.change');
+    Route::post('/change-password', [AuthController::class, 'changePassword'])->name('auth.password.change.submit');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin Routes
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+        // Settings (Module 13)
+        Route::prefix('settings')->name('settings.')->group(function () {
+            Route::get('/',  [SettingsController::class, 'index'])->name('index');
+            Route::put('/',  [SettingsController::class, 'update'])->name('update');
+        });
+
+        // Fees, payments, and expenses
+        Route::prefix('fees')->name('fees.')->group(function () {
+            Route::get('/categories',            [FeeController::class, 'categoriesIndex'])->name('categories');
+            Route::post('/categories',           [FeeController::class, 'storeCategory'])->name('categories.store');
+            Route::put('/categories/{category}', [FeeController::class, 'updateCategory'])->name('categories.update');
+
+            Route::get('/structures',  [FeeController::class, 'structuresIndex'])->name('structures');
+            Route::post('/structures', [FeeController::class, 'storeStructure'])->name('structures.store');
+
+            Route::get('/invoices',                    [FeeController::class, 'invoicesIndex'])->name('invoices');
+            Route::get('/invoices/{invoice}',           [FeeController::class, 'showInvoice'])->name('invoices.show');
+            Route::post('/invoices',                    [FeeController::class, 'issueInvoice'])->name('invoices.store');
+            Route::post('/invoices/issue-for-class',    [FeeController::class, 'issueClassInvoices'])->name('invoices.issue-for-class');
+            Route::post('/invoices/{invoice}/waiver',   [FeeController::class, 'applyWaiver'])->name('invoices.waiver');
+
+            Route::post('/payments',                  [FeeController::class, 'recordPayment'])->name('payments.store');
+            Route::post('/payments/{payment}/void',   [FeeController::class, 'voidPayment'])->name('payments.void');
+
+            Route::get('/students/{student}/ledger', [FeeController::class, 'studentLedger'])->name('student-ledger');
+            Route::get('/summary',                   [FeeController::class, 'summary'])->name('summary');
+
+            Route::get('/expenses',                   [FeeController::class, 'expensesIndex'])->name('expenses');
+            Route::post('/expenses',                  [FeeController::class, 'storeExpense'])->name('expenses.store');
+            Route::post('/expenses/{expense}/decide',  [FeeController::class, 'decideExpense'])->name('expenses.decide');
+        });
+
+        // Timetable
+        Route::prefix('timetable')->name('timetable.')->group(function () {
+            Route::get('/periods',              [TimetableController::class, 'periodsIndex'])->name('periods');
+            Route::post('/periods',             [TimetableController::class, 'storePeriod'])->name('periods.store');
+            Route::put('/periods/{period}',     [TimetableController::class, 'updatePeriod'])->name('periods.update');
+            Route::delete('/periods/{period}',  [TimetableController::class, 'destroyPeriod'])->name('periods.destroy');
+
+            Route::get('/',                 [TimetableController::class, 'index'])->name('index');
+            Route::post('/',                [TimetableController::class, 'store'])->name('store');
+            Route::put('/{entry}',          [TimetableController::class, 'update'])->name('update');
+            Route::delete('/{entry}',       [TimetableController::class, 'destroy'])->name('destroy');
+        });
+
+        // Documents
+        Route::prefix('documents')->name('documents.')->group(function () {
+            Route::get('/',             [DocumentController::class, 'index'])->name('index');
+            Route::post('/',            [DocumentController::class, 'store'])->name('store');
+            Route::get('/{document}/download', [DocumentController::class, 'download'])->name('download');
+            Route::delete('/{document}', [DocumentController::class, 'destroy'])->name('destroy');
+        });
+
+        // Provider integration boundary (Nexora Control Center management)
+        // — this is the SCHOOL side of the boundary: an admin here controls
+        // what a provider credential can do. See routes/provider.php for
+        // the separate, differently-authenticated PROVIDER side.
+        Route::prefix('provider')->name('provider.')->group(function () {
+            Route::get('/',           [ProviderSettingsController::class, 'index'])->name('index');
+            Route::put('/toggle',     [ProviderSettingsController::class, 'toggle'])->name('toggle');
+            Route::post('/credentials', [ProviderSettingsController::class, 'store'])->name('credentials.store');
+            Route::delete('/credentials/{credential}', [ProviderSettingsController::class, 'revoke'])->name('credentials.revoke');
+        });
+
+        // Students
+        Route::prefix('students')->name('students.')->group(function () {
+            Route::get('/', [StudentController::class, 'index'])->name('index');
+            Route::get('/create', [StudentController::class, 'create'])->name('create');
+            Route::post('/', [StudentController::class, 'store'])->name('store');
+            Route::get('/{student}', [StudentController::class, 'show'])->name('show');
+            Route::get('/{student}/edit', [StudentController::class, 'edit'])->name('edit');
+            Route::put('/{student}', [StudentController::class, 'update'])->name('update');
+            Route::delete('/{student}', [StudentController::class, 'destroy'])->name('destroy');
+            Route::post('/{student}/archive', [StudentController::class, 'archive'])->name('archive');
+            Route::post('/{id}/restore', [StudentController::class, 'restore'])->name('restore');
+        });
+
+        // Teachers
+        Route::prefix('teachers')->name('teachers.')->group(function () {
+            Route::get('/',                                    [TeacherController::class, 'index'])->name('index');
+            Route::get('/create',                              [TeacherController::class, 'create'])->name('create');
+            Route::post('/',                                   [TeacherController::class, 'store'])->name('store');
+            Route::get('/{teacher}',                           [TeacherController::class, 'show'])->name('show');
+            Route::get('/{teacher}/edit',                      [TeacherController::class, 'edit'])->name('edit');
+            Route::put('/{teacher}',                           [TeacherController::class, 'update'])->name('update');
+            Route::delete('/{teacher}',                        [TeacherController::class, 'destroy'])->name('destroy');
+            Route::post('/{id}/restore',                       [TeacherController::class, 'restore'])->name('restore');
+            Route::post('/{teacher}/assign-class',             [TeacherController::class, 'assignClass'])->name('assign-class');
+            Route::delete('/{teacher}/classes/{class}',        [TeacherController::class, 'removeFromClass'])->name('remove-class');
+        });
+
+        // Classes
+        Route::prefix('classes')->name('classes.')->group(function () {
+            Route::get('/',                        [ClassController::class, 'index'])->name('index');
+            Route::get('/create',                  [ClassController::class, 'create'])->name('create');
+            Route::post('/',                       [ClassController::class, 'store'])->name('store');
+            Route::get('/{class}',                 [ClassController::class, 'show'])->name('show');
+            Route::get('/{class}/edit',            [ClassController::class, 'edit'])->name('edit');
+            Route::put('/{class}',                 [ClassController::class, 'update'])->name('update');
+            Route::delete('/{class}',              [ClassController::class, 'destroy'])->name('destroy');
+            Route::post('/{class}/toggle-active',  [ClassController::class, 'toggleActive'])->name('toggle-active');
+            // Streams (nested under classes)
+            Route::post('/streams',                [ClassController::class, 'storeStream'])->name('streams.store');
+            Route::put('/streams/{stream}',        [ClassController::class, 'updateStream'])->name('streams.update');
+            Route::delete('/streams/{stream}',     [ClassController::class, 'destroyStream'])->name('streams.destroy');
+        });
+
+        // Subjects
+        Route::prefix('subjects')->name('subjects.')->group(function () {
+            Route::get('/',                                              [SubjectController::class, 'index'])->name('index');
+            Route::get('/create',                                        [SubjectController::class, 'create'])->name('create');
+            Route::post('/',                                             [SubjectController::class, 'store'])->name('store');
+            Route::get('/{subject}',                                     [SubjectController::class, 'show'])->name('show');
+            Route::get('/{subject}/edit',                                [SubjectController::class, 'edit'])->name('edit');
+            Route::put('/{subject}',                                     [SubjectController::class, 'update'])->name('update');
+            Route::delete('/{subject}',                                  [SubjectController::class, 'destroy'])->name('destroy');
+            // Class assignments
+            Route::post('/assign-class',                                 [SubjectController::class, 'assignToClass'])->name('assign-class');
+            Route::delete('/{subject}/classes/{classId}',                [SubjectController::class, 'removeFromClass'])->name('remove-class');
+            // Teacher allocations
+            Route::post('/teachers/{teacher}/assign',                    [SubjectController::class, 'assignToTeacher'])->name('assign-teacher');
+            Route::delete('/teachers/{teacher}/{subject}/classes/{classId}', [SubjectController::class, 'removeFromTeacher'])->name('remove-teacher');
+        });
+
+        // Attendance
+        Route::prefix('attendance')->name('attendance.')->group(function () {
+            Route::get('/',                                     [AttendanceController::class, 'index'])->name('index');
+            Route::post('/',                                    [AttendanceController::class, 'store'])->name('store');
+            Route::put('/{attendance}',                         [AttendanceController::class, 'update'])->name('update');
+            Route::get('/reports/class',                        [AttendanceController::class, 'classReport'])->name('class-report');
+            Route::get('/reports/student/{studentId}',          [AttendanceController::class, 'studentReport'])->name('student-report');
+        });
+
+        // Results
+        Route::prefix('results')->name('results.')->group(function () {
+            Route::get('/',                                   [ResultController::class, 'index'])->name('index');
+            Route::get('/sessions/create',                    [ResultController::class, 'createSession'])->name('session.create');
+            Route::post('/sessions',                          [ResultController::class, 'storeSession'])->name('session.store');
+            Route::get('/sessions/{session}',                 [ResultController::class, 'showSession'])->name('session');
+            Route::delete('/sessions/{session}',              [ResultController::class, 'destroySession'])->name('session.destroy');
+            Route::post('/sessions/{session}/publish',        [ResultController::class, 'publishSession'])->name('session.publish');
+            Route::post('/sessions/{session}/unpublish',      [ResultController::class, 'unpublishSession'])->name('session.unpublish');
+            Route::get('/sessions/{session}/entry',           [ResultController::class, 'entrySheet'])->name('entry');
+            Route::post('/save',                              [ResultController::class, 'saveResults'])->name('save');
+            Route::get('/sessions/{session}/report',          [ResultController::class, 'sessionReport'])->name('report');
+            Route::get('/transcript/{student}',               [ResultController::class, 'studentTranscript'])->name('transcript');
+        });
+
+        // Promotions
+        Route::prefix('promotions')->name('promotions.')->group(function () {
+            Route::get('/',                         [PromotionController::class, 'index'])->name('index');
+            Route::post('/bulk',                    [PromotionController::class, 'bulk'])->name('bulk');
+            Route::post('/student/{student}',       [PromotionController::class, 'single'])->name('single');
+            Route::get('/history',                  [PromotionController::class, 'history'])->name('history');
+        });
+
+        // CMS
+        Route::prefix('cms')->name('cms.')->group(function () {
+            Route::get('/announcements',                          [CmsController::class, 'announcements'])->name('announcements');
+            Route::post('/announcements',                         [CmsController::class, 'storeAnnouncement'])->name('announcements.store');
+            Route::put('/announcements/{announcement}',           [CmsController::class, 'updateAnnouncement'])->name('announcements.update');
+            Route::delete('/announcements/{announcement}',        [CmsController::class, 'destroyAnnouncement'])->name('announcements.destroy');
+            Route::get('/school-info',                            [CmsController::class, 'schoolInfo'])->name('school-info');
+            Route::put('/school-info',                            [CmsController::class, 'updateSchoolInfo'])->name('school-info.update');
+        });
+
+        // PIN Management
+        Route::prefix('pins')->name('pins.')->group(function () {
+            Route::get('/',                                  [PinController::class, 'index'])->name('index');
+            Route::post('/generate',                         [PinController::class, 'generate'])->name('generate');
+            Route::get('/sessions/{session}',                [PinController::class, 'showSession'])->name('session');
+            Route::post('/{pin}/revoke',                     [PinController::class, 'revoke'])->name('revoke');
+            Route::post('/sessions/{session}/revoke-all',    [PinController::class, 'revokeAll'])->name('revoke-all');
+        });
+
+        // Report Cards (protected subsystem — constitution Rule 8)
+        Route::prefix('report-cards')->name('report-cards.')->group(function () {
+            Route::get('/',                                      [ReportCardController::class, 'index'])->name('index');
+            Route::post('/generate-bulk',                        [ReportCardController::class, 'generateBulk'])->name('generate-bulk');
+            Route::get('/{reportCard}',                          [ReportCardController::class, 'show'])->name('show');
+            Route::get('/{reportCard}/preview',                  [ReportCardController::class, 'preview'])->name('preview');
+            Route::post('/{reportCard}/generate',                [ReportCardController::class, 'generate'])->name('generate');
+            Route::post('/{reportCard}/lock',                    [ReportCardController::class, 'lock'])->name('lock');
+            Route::post('/{reportCard}/unlock',                  [ReportCardController::class, 'unlock'])->name('unlock');
+            Route::post('/{reportCard}/publish',                 [ReportCardController::class, 'publish'])->name('publish');
+            Route::post('/{reportCard}/revoke',                  [ReportCardController::class, 'revoke'])->name('revoke');
+            Route::post('/bulk-lock',                            [ReportCardController::class, 'bulkLock'])->name('bulk-lock');
+            Route::post('/bulk-publish',                         [ReportCardController::class, 'bulkPublish'])->name('bulk-publish');
+        });
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Report Card Download (signed URL — no auth required, token-gated)
+|--------------------------------------------------------------------------
+*/
+Route::get('/report-cards/{reportCard}/download', [ReportCardController::class, 'download'])
+    ->name('report-cards.download');
+
+/*
+|--------------------------------------------------------------------------
+| Teacher Routes
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':teacher'])
+    ->prefix('teacher')
+    ->name('teacher.')
+    ->group(function () {
+        Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
+
+        // Attendance — class teachers only, per class (TeacherAccessService).
+        Route::prefix('attendance')->name('attendance.')->group(function () {
+            Route::get('/',              [TeacherAttendanceController::class, 'index'])->name('index');
+            Route::post('/',             [TeacherAttendanceController::class, 'store'])->name('store');
+            Route::put('/{attendance}',  [TeacherAttendanceController::class, 'update'])->name('update');
+        });
+
+        // Result entry — subject teachers only, per subject/class/stream.
+        Route::prefix('results')->name('results.')->group(function () {
+            Route::get('/',                          [TeacherResultEntryController::class, 'index'])->name('index');
+            Route::get('/sessions/{session}/entry',  [TeacherResultEntryController::class, 'entrySheet'])->name('entry');
+            Route::post('/save',                     [TeacherResultEntryController::class, 'save'])->name('save');
+        });
+
+        // My timetable — read-only.
+        Route::get('/timetable', [TeacherTimetableController::class, 'index'])->name('timetable.index');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Student Portal Routes
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':student'])
+    ->prefix('portal')
+    ->name('student.')
+    ->group(function () {
+        Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
+    });
+
+// Parent/guardian self-service. A distinct `/parent` prefix, separate from
+// the public, unauthenticated `/portal` PIN-gated report-card access
+// further below — this group requires a real login.
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':parent'])
+    ->prefix('parent')
+    ->name('parent.')
+    ->group(function () {
+        Route::get('/dashboard',             [ParentDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/students/{student}',    [ParentStudentController::class, 'show'])->name('students.show');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Root redirect
+|--------------------------------------------------------------------------
+*/
+Route::get('/', fn() => redirect()->route('auth.login'));
+
+/*
+|--------------------------------------------------------------------------
+| Public Portal — PIN-gated report card access (no auth required)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('portal')->name('portal.')->group(function () {
+    Route::get('/pin',                                  [PortalController::class, 'pinEntry'])->name('pin-entry');
+    Route::post('/pin/verify',                          [PortalController::class, 'verifyPin'])->name('pin-verify');
+    Route::get('/report-card/{reportCard}',             [PortalController::class, 'viewReportCard'])->name('report-card.view');
+});

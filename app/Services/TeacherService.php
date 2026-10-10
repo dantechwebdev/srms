@@ -1,0 +1,209 @@
+<?php
+
+namespace App\Services;
+
+use App\DTO\CreateTeacherDTO;
+use App\DTO\UpdateTeacherDTO;
+use App\Enums\TeacherStatus;
+use App\Enums\UserRole;
+use App\Exceptions\TeacherException;
+use App\Models\SchoolClass;
+use App\Models\Teacher;
+use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+class TeacherService
+{
+    /**
+     * Paginated teacher list with optional filters.
+     */
+    public function list(array $filters = [], int $perPage = 20): LengthAwarePaginator
+    {
+        return Teacher::with(['user', 'classes'])
+            ->when(
+                isset($filters['search']),
+                fn($q) => $q->search($filters['search'])
+            )
+            ->when(
+                isset($filters['status']),
+                fn($q) => $q->where('status', TeacherStatus::from($filters['status']))
+            )
+            ->orderBy('first_name')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * Create a teacher with a mandatory portal user account.
+     *
+     * @throws TeacherException
+     */
+    public function create(CreateTeacherDTO $dto): Teacher
+    {
+        if ($dto->externalRegistrationNumber && Teacher::where('external_registration_number', $dto->externalRegistrationNumber)->exists()) {
+            throw TeacherException::externalRegistrationNumberExists($dto->externalRegistrationNumber);
+        }
+
+        if (User::where('email', $dto->email)->exists()) {
+            throw new \InvalidArgumentException("A user with email '{$dto->email}' already exists.");
+        }
+
+        return DB::transaction(function () use ($dto): Teacher {
+            $user = User::create([
+                'name'                  => trim("{$dto->firstName} {$dto->lastName}"),
+                'email'                 => $dto->email,
+                'password'              => Hash::make($dto->password ?? Str::random(16)),
+                'role'                  => UserRole::Teacher,
+                'is_active'             => true,
+                'force_password_change' => true,
+            ]);
+
+            $teacher = Teacher::create([
+                'user_id'        => $user->id,
+                'employee_number' => $this->generateEmployeeNumber(),
+                'first_name'     => $dto->firstName,
+                'last_name'      => $dto->lastName,
+                'middle_name'    => $dto->middleName,
+                'date_of_birth'  => $dto->dateOfBirth,
+                'gender'         => $dto->gender,
+                'status'         => TeacherStatus::Active,
+                'phone'          => $dto->phone,
+                'email'          => $dto->email,
+                'qualification'  => $dto->qualification,
+                'specialization' => $dto->specialization,
+                'date_joined'    => $dto->dateJoined,
+                'external_registration_number'     => $dto->externalRegistrationNumber,
+                'national_id'    => $dto->nationalId,
+                'address'        => $dto->address,
+            ]);
+
+            return $teacher->load(['user', 'classes', 'subjects']);
+        });
+    }
+
+    /**
+     * Update teacher profile details.
+     *
+     * @throws TeacherException
+     */
+    public function update(Teacher $teacher, UpdateTeacherDTO $dto): Teacher
+    {
+        if ($dto->externalRegistrationNumber
+            && $dto->externalRegistrationNumber !== $teacher->external_registration_number
+            && Teacher::where('external_registration_number', $dto->externalRegistrationNumber)->where('id', '!=', $teacher->id)->exists()
+        ) {
+            throw TeacherException::externalRegistrationNumberExists($dto->externalRegistrationNumber);
+        }
+
+        $teacher->update([
+            'first_name'     => $dto->firstName,
+            'last_name'      => $dto->lastName,
+            'middle_name'    => $dto->middleName,
+            'date_of_birth'  => $dto->dateOfBirth,
+            'gender'         => $dto->gender,
+            'status'         => $dto->status,
+            'phone'          => $dto->phone,
+            'qualification'  => $dto->qualification,
+            'specialization' => $dto->specialization,
+            'date_joined'    => $dto->dateJoined,
+            'external_registration_number'     => $dto->externalRegistrationNumber,
+            'national_id'    => $dto->nationalId,
+            'address'        => $dto->address,
+        ]);
+
+        // Sync user name if user exists
+        $teacher->user?->update([
+            'name' => trim("{$dto->firstName} {$dto->lastName}"),
+        ]);
+
+        return $teacher->fresh(['user', 'classes', 'subjects']);
+    }
+
+    /**
+     * Assign a teacher to a class. Optionally mark them as class teacher.
+     *
+     * @throws TeacherException
+     */
+    public function assignToClass(Teacher $teacher, SchoolClass $class, bool $isClassTeacher = false): void
+    {
+        if ($isClassTeacher) {
+            // Ensure no other teacher is class teacher for this class
+            $existing = $class->teachers()
+                ->wherePivot('is_class_teacher', true)
+                ->where('teachers.id', '!=', $teacher->id)
+                ->first();
+
+            if ($existing) {
+                throw TeacherException::classAlreadyHasClassTeacher($class->name);
+            }
+        }
+
+        $teacher->classes()->syncWithoutDetaching([
+            $class->id => ['is_class_teacher' => $isClassTeacher],
+        ]);
+
+        // If making class teacher, ensure only one
+        if ($isClassTeacher) {
+            DB::table('teacher_classes')
+                ->where('class_id', $class->id)
+                ->where('teacher_id', '!=', $teacher->id)
+                ->update(['is_class_teacher' => false]);
+        }
+    }
+
+    /**
+     * Remove a teacher from a class assignment.
+     */
+    public function removeFromClass(Teacher $teacher, SchoolClass $class): void
+    {
+        $teacher->classes()->detach($class->id);
+    }
+
+    /**
+     * Soft-delete a teacher and deactivate their user account.
+     */
+    public function delete(Teacher $teacher): void
+    {
+        DB::transaction(function () use ($teacher): void {
+            $teacher->user?->update(['is_active' => false]);
+            $teacher->classes()->detach();
+            $teacher->subjects()->detach();
+            $teacher->delete();
+        });
+    }
+
+    /**
+     * Restore a soft-deleted teacher and reactivate their account.
+     */
+    public function restore(int $id): Teacher
+    {
+        $teacher = Teacher::withTrashed()->findOrFail($id);
+        DB::transaction(function () use ($teacher): void {
+            $teacher->restore();
+            $teacher->update(['status' => TeacherStatus::Active]);
+            $teacher->user?->update(['is_active' => true]);
+        });
+        return $teacher->fresh(['user', 'classes', 'subjects']);
+    }
+
+    /**
+     * Generate a unique sequential employee number.
+     * Format: TCH-YYYY-NNN
+     */
+    private function generateEmployeeNumber(): string
+    {
+        $year = now()->year;
+        $last = Teacher::withTrashed()
+            ->where('employee_number', 'like', "TCH-{$year}-%")
+            ->orderByDesc('employee_number')
+            ->lockForUpdate()
+            ->value('employee_number');
+
+        $sequence = $last ? ((int) Str::afterLast($last, '-')) + 1 : 1;
+
+        return sprintf('TCH-%d-%03d', $year, $sequence);
+    }
+}

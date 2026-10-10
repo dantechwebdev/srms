@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Http\Requests\Attendance;
+
+use App\Enums\AttendanceStatus;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class RecordAttendanceRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return in_array(
+            $this->user()->role->value,
+            ['admin', 'teacher'],
+            true
+        );
+    }
+
+    public function rules(): array
+    {
+        return [
+            'class_id'              => ['required', 'exists:school_classes,id'],
+            'stream_id'             => ['nullable', 'exists:streams,id'],
+            'date'                  => ['required', 'date', 'before_or_equal:today'],
+            'entries'               => ['required', 'array', 'min:1'],
+            'entries.*.status'      => ['required', Rule::enum(AttendanceStatus::class)],
+            'entries.*.remarks'     => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'date.before_or_equal'    => 'Attendance cannot be recorded for a future date.',
+            'entries.required'        => 'At least one student entry is required.',
+            'entries.*.status.required' => 'Each student must have a status.',
+        ];
+    }
+}

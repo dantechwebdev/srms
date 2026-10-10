@@ -1,0 +1,136 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Enums\UserRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AuthenticationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_login_page_renders(): void
+    {
+        $response = $this->get('/login');
+        $response->assertStatus(200);
+        $response->assertInertia(fn($page) => $page->component('Auth/Login'));
+    }
+
+    public function test_admin_can_login_with_correct_credentials(): void
+    {
+        $user = User::factory()->create([
+            'email'    => 'admin@test.com',
+            'password' => bcrypt('password'),
+            'role'     => UserRole::Admin,
+            'is_active' => true,
+        ]);
+
+        $response = $this->post('/login', [
+            'email'    => 'admin@test.com',
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect('/admin/dashboard');
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_login_fails_with_wrong_password(): void
+    {
+        User::factory()->create([
+            'email'    => 'admin@test.com',
+            'password' => bcrypt('correct'),
+            'role'     => UserRole::Admin,
+        ]);
+
+        $response = $this->post('/login', [
+            'email'    => 'admin@test.com',
+            'password' => 'wrong',
+        ]);
+
+        $response->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_inactive_user_cannot_login(): void
+    {
+        User::factory()->create([
+            'email'     => 'inactive@test.com',
+            'password'  => bcrypt('password'),
+            'role'      => UserRole::Admin,
+            'is_active' => false,
+        ]);
+
+        $response = $this->post('/login', [
+            'email'    => 'inactive@test.com',
+            'password' => 'password',
+        ]);
+
+        $response->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_force_password_change_redirects_to_change_page(): void
+    {
+        $user = User::factory()->create([
+            'role'                  => UserRole::Admin,
+            'is_active'             => true,
+            'force_password_change' => true,
+        ]);
+
+        $response = $this->actingAs($user)->get('/admin/dashboard');
+        $response->assertRedirect('/change-password');
+    }
+
+    public function test_user_can_logout(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Admin]);
+        $this->actingAs($user);
+
+        $response = $this->post('/logout');
+        $response->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_teacher_redirects_to_teacher_dashboard(): void
+    {
+        $user = User::factory()->create([
+            'role'      => UserRole::Teacher,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+
+        $response = $this->post('/login', [
+            'email'    => $user->email,
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect('/teacher/dashboard');
+    }
+
+    public function test_role_middleware_blocks_wrong_role(): void
+    {
+        $teacher = User::factory()->create([
+            'role'      => UserRole::Teacher,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+
+        $response = $this->actingAs($teacher)->get('/admin/dashboard');
+        $response->assertStatus(403);
+    }
+
+    public function test_rate_limiting_blocks_after_five_attempts(): void
+    {
+        User::factory()->create(['email' => 'target@test.com']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['email' => 'target@test.com', 'password' => 'wrong']);
+        }
+
+        $response = $this->post('/login', ['email' => 'target@test.com', 'password' => 'wrong']);
+        $response->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Too many', session('errors')->get('email')[0]);
+    }
+}

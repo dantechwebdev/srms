@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Services\ReportCard;
+
+use App\Models\ExamSession;
+use App\Models\ReportCard;
+use App\Models\SchoolInfo;
+use App\Models\Student;
+use App\Services\AttendanceService;
+use App\Services\GradingService;
+
+class ReportCardSnapshotService
+{
+    public function __construct(
+        private readonly GradingService    $grading,
+        private readonly AttendanceService $attendance,
+    ) {}
+
+    /**
+     * Build the complete, self-contained snapshot payload for a report card.
+     * This snapshot is stored as JSON and is the single source of truth for rendering.
+     * It must not depend on live data after generation.
+     */
+    public function build(Student $student, ExamSession $session): array
+    {
+        $results = \App\Models\Result::with('subject')
+            ->where('exam_session_id', $session->id)
+            ->where('student_id', $student->id)
+            ->get();
+
+        // Build subject rows
+        $subjectRows = $results->map(function ($result) {
+            $subject = $result->subject;
+            $pct     = null;
+            $grade   = null;
+            $points  = null;
+            $remark  = null;
+            $isPass  = null;
+
+            if (! $result->is_absent && $result->score !== null && $subject) {
+                $pct    = $this->grading->normalise((float) $result->score, $subject->max_mark);
+                $grade  = $this->grading->grade($pct);
+                $points = $this->grading->points($pct);
+                $remark = $this->grading->remark($pct);
+                $isPass = $this->grading->isPass($pct);
+            }
+
+            return [
+                'subject_id'   => $subject?->id,
+                'subject_name' => $subject?->name ?? 'Unknown',
+                'subject_code' => $subject?->code ?? '—',
+                'max_mark'     => $subject?->max_mark ?? 100,
+                'pass_mark'    => $subject?->pass_mark ?? 40,
+                'raw_score'    => $result->score,
+                'percentage'   => $pct,
+                'grade'        => $grade,
+                'points'       => $points,
+                'remark'       => $remark,
+                'is_pass'      => $isPass,
+                'is_absent'    => $result->is_absent,
+                'remarks'      => $result->remarks,
+            ];
+        })->values()->toArray();
+
+        // Aggregate totals
+        $gradedRows  = collect($subjectRows)->filter(fn($r) => !$r['is_absent'] && $r['points'] !== null);
+        $totalPoints = $gradedRows->sum('points');
+        $allPoints   = $gradedRows->pluck('points')->all();
+        $meanGrade   = $this->grading->meanGrade($allPoints);
+        $avgScore    = $gradedRows->avg('percentage');
+
+        // Attendance summary for the session period
+        $attendanceSummary = ['present' => 0, 'absent' => 0, 'percentage' => 0];
+        if ($session->start_date && $session->end_date) {
+            $summary = $this->attendance->studentSummary(
+                $student->id,
+                $session->start_date->toDateString(),
+                $session->end_date->toDateString(),
+            );
+            $attendanceSummary = [
+                'present'    => $summary['present'],
+                'absent'     => $summary['absent'],
+                'late'       => $summary['late'],
+                'percentage' => $summary['percentage'],
+            ];
+        }
+
+        // School information at time of generation
+        $schoolInfo = [
+            'name'    => SchoolInfo::get('school_name', 'School'),
+            'motto'   => SchoolInfo::get('school_motto', ''),
+            'address' => SchoolInfo::get('school_address', ''),
+            'phone'   => SchoolInfo::get('school_phone', ''),
+            'code'    => SchoolInfo::get('school_code', ''),
+        ];
+
+        return [
+            'generated_at' => now()->toIso8601String(),
+            'school'       => $schoolInfo,
+            'session'      => [
+                'id'        => $session->id,
+                'name'      => $session->name,
+                'term'      => $session->term?->label(),
+                'year'      => $session->year,
+                'exam_type' => $session->exam_type?->label(),
+                'class'     => $session->class?->name,
+            ],
+            'student' => [
+                'id'               => $student->id,
+                'full_name'        => $student->full_name,
+                'admission_number' => $student->admission_number,
+                'gender'           => $student->gender?->value,
+                'date_of_birth'    => $student->date_of_birth?->toDateString(),
+                'class'            => $student->class?->name,
+                'stream'           => $student->stream?->name,
+            ],
+            'results' => [
+                'subjects'     => $subjectRows,
+                'total_points' => $totalPoints,
+                'mean_grade'   => $meanGrade,
+                'avg_score'    => round($avgScore ?? 0, 1),
+                'subject_count' => count($allPoints),
+            ],
+            'attendance' => $attendanceSummary,
+        ];
+    }
+
+    /**
+     * Compute a deterministic SHA-256 hash of snapshot content.
+     * Used to detect tampering or unintended changes.
+     */
+    public function hash(array $snapshot): string
+    {
+        // Exclude generated_at so re-generation with same data yields same hash
+        $hashable = $snapshot;
+        unset($hashable['generated_at']);
+
+        return hash('sha256', json_encode($hashable, JSON_SORT_KEYS));
+    }
+
+    /**
+     * Verify a report card's stored hash matches its snapshot.
+     */
+    public function verify(ReportCard $card): bool
+    {
+        if (! $card->snapshot || ! $card->content_hash) {
+            return false;
+        }
+
+        return $this->hash($card->snapshot) === $card->content_hash;
+    }
+}

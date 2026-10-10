@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Services;
+
+use App\DTO\AssignSubjectToClassDTO;
+use App\DTO\AssignSubjectToTeacherDTO;
+use App\DTO\CreateSubjectDTO;
+use App\DTO\UpdateSubjectDTO;
+use App\Exceptions\SubjectException;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\Teacher;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+class SubjectService
+{
+    /**
+     * All subjects with class and teacher counts.
+     */
+    public function list(array $filters = []): Collection
+    {
+        return Subject::withCount(['classes', 'teachers'])
+            ->when(
+                isset($filters['search']),
+                fn($q) => $q->search($filters['search'])
+            )
+            ->when(
+                isset($filters['category']),
+                fn($q) => $q->byCategory(\App\Enums\SubjectCategory::from($filters['category']))
+            )
+            ->when(
+                isset($filters['active_only']),
+                fn($q) => $q->active()
+            )
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * Create a subject.
+     *
+     * @throws SubjectException
+     */
+    public function create(CreateSubjectDTO $dto): Subject
+    {
+        if (Subject::withTrashed()->where('code', $dto->code)->exists()) {
+            throw SubjectException::codeExists($dto->code);
+        }
+
+        if (Subject::withTrashed()->where('name', $dto->name)->exists()) {
+            throw SubjectException::nameExists($dto->name);
+        }
+
+        if ($dto->passMark > $dto->maxMark) {
+            throw SubjectException::passMmarkExceedsMax();
+        }
+
+        return Subject::create([
+            'name'          => $dto->name,
+            'code'          => $dto->code,
+            'category'      => $dto->category,
+            'description'   => $dto->description,
+            'is_active'     => $dto->isActive,
+            'is_compulsory' => $dto->isCompulsory,
+            'pass_mark'     => $dto->passMark,
+            'max_mark'      => $dto->maxMark,
+        ]);
+    }
+
+    /**
+     * Update a subject's details.
+     *
+     * @throws SubjectException
+     */
+    public function update(Subject $subject, UpdateSubjectDTO $dto): Subject
+    {
+        if (Subject::withTrashed()
+            ->where('code', $dto->code)
+            ->where('id', '!=', $subject->id)
+            ->exists()
+        ) {
+            throw SubjectException::codeExists($dto->code);
+        }
+
+        if (Subject::withTrashed()
+            ->where('name', $dto->name)
+            ->where('id', '!=', $subject->id)
+            ->exists()
+        ) {
+            throw SubjectException::nameExists($dto->name);
+        }
+
+        if ($dto->passMark > $dto->maxMark) {
+            throw SubjectException::passMmarkExceedsMax();
+        }
+
+        $subject->update([
+            'name'          => $dto->name,
+            'code'          => $dto->code,
+            'category'      => $dto->category,
+            'description'   => $dto->description,
+            'is_active'     => $dto->isActive,
+            'is_compulsory' => $dto->isCompulsory,
+            'pass_mark'     => $dto->passMark,
+            'max_mark'      => $dto->maxMark,
+        ]);
+
+        return $subject->fresh(['classes', 'teachers']);
+    }
+
+    /**
+     * Delete a subject. Blocked if results exist.
+     *
+     * @throws SubjectException
+     */
+    public function delete(Subject $subject): void
+    {
+        if ($subject->results()->exists()) {
+            throw SubjectException::cannotDeleteWithResults();
+        }
+
+        DB::transaction(function () use ($subject): void {
+            $subject->classes()->detach();
+            $subject->teachers()->detach();
+            $subject->delete();
+        });
+    }
+
+    /**
+     * Assign a subject to a class.
+     *
+     * @throws SubjectException
+     */
+    public function assignToClass(AssignSubjectToClassDTO $dto): void
+    {
+        $subject = Subject::findOrFail($dto->subjectId);
+        $class   = SchoolClass::findOrFail($dto->classId);
+
+        if ($class->subjects()->where('subjects.id', $dto->subjectId)->exists()) {
+            throw SubjectException::alreadyAssignedToClass($subject->name, $class->name);
+        }
+
+        $class->subjects()->attach($dto->subjectId);
+    }
+
+    /**
+     * Remove a subject from a class.
+     */
+    public function removeFromClass(int $subjectId, int $classId): void
+    {
+        SchoolClass::findOrFail($classId)->subjects()->detach($subjectId);
+    }
+
+    /**
+     * Assign a subject to a teacher (with class and optional stream scope).
+     */
+    public function assignToTeacher(Teacher $teacher, AssignSubjectToTeacherDTO $dto): void
+    {
+        // Allow a teacher to teach same subject in different classes (unique: teacher+subject+class)
+        $exists = DB::table('teacher_subjects')
+            ->where('teacher_id', $teacher->id)
+            ->where('subject_id', $dto->subjectId)
+            ->where('class_id', $dto->classId)
+            ->when($dto->streamId, fn($q) => $q->where('stream_id', $dto->streamId))
+            ->exists();
+
+        if ($exists) {
+            return; // idempotent — silently skip duplicates
+        }
+
+        $teacher->subjects()->attach($dto->subjectId, [
+            'class_id'  => $dto->classId,
+            'stream_id' => $dto->streamId,
+        ]);
+    }
+
+    /**
+     * Remove a teacher's subject allocation.
+     */
+    public function removeFromTeacher(Teacher $teacher, int $subjectId, int $classId): void
+    {
+        DB::table('teacher_subjects')
+            ->where('teacher_id', $teacher->id)
+            ->where('subject_id', $subjectId)
+            ->where('class_id', $classId)
+            ->delete();
+    }
+
+    /**
+     * All active subjects formatted for dropdowns.
+     */
+    public function forSelect(): Collection
+    {
+        return Subject::active()
+            ->orderBy('name')
+            ->get(['id', 'name', 'code', 'category']);
+    }
+
+    /**
+     * Subjects assigned to a specific class.
+     */
+    public function forClass(int $classId): Collection
+    {
+        return SchoolClass::findOrFail($classId)
+            ->subjects()
+            ->orderBy('name')
+            ->get();
+    }
+}

@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\PromotionStatus;
+use App\Enums\StudentStatus;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\StudentPromotion;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class PromotionService
+{
+    /**
+     * Bulk promote all active students in a class to the next class.
+     */
+    public function bulkPromote(
+        int    $fromClassId,
+        int    $toClassId,
+        int    $fromYear,
+        int    $toYear,
+        int    $approvedBy,
+        string $remarks = '',
+    ): Collection {
+        $students = Student::where('class_id', $fromClassId)
+            ->where('status', StudentStatus::Active)
+            ->get();
+
+        $toClass = SchoolClass::findOrFail($toClassId);
+
+        return DB::transaction(function () use ($students, $fromClassId, $toClassId, $fromYear, $toYear, $approvedBy, $remarks) {
+            return $students->map(function ($student) use ($fromClassId, $toClassId, $fromYear, $toYear, $approvedBy, $remarks) {
+                return $this->promoteStudent(
+                    $student, $fromClassId, $toClassId,
+                    $student->stream_id, null,
+                    $fromYear, $toYear, $approvedBy,
+                    PromotionStatus::Promoted, $remarks
+                );
+            });
+        });
+    }
+
+    /**
+     * Promote a single student to a specific class/stream.
+     */
+    public function promoteStudent(
+        Student         $student,
+        int             $fromClassId,
+        int             $toClassId,
+        ?int            $fromStreamId,
+        ?int            $toStreamId,
+        int             $fromYear,
+        int             $toYear,
+        int             $approvedBy,
+        PromotionStatus $status = PromotionStatus::Promoted,
+        string          $remarks = '',
+    ): StudentPromotion {
+        return DB::transaction(function () use (
+            $student, $fromClassId, $toClassId, $fromStreamId, $toStreamId,
+            $fromYear, $toYear, $approvedBy, $status, $remarks
+        ): StudentPromotion {
+            $promotion = StudentPromotion::create([
+                'student_id'     => $student->id,
+                'from_class_id'  => $fromClassId,
+                'to_class_id'    => $status === PromotionStatus::Graduated ? null : $toClassId,
+                'from_stream_id' => $fromStreamId,
+                'to_stream_id'   => $toStreamId,
+                'from_year'      => $fromYear,
+                'to_year'        => $toYear,
+                'status'         => $status,
+                'remarks'        => $remarks,
+                'approved_by'    => $approvedBy,
+                'promoted_at'    => now(),
+            ]);
+
+            // Update student record
+            $newStatus = match($status) {
+                PromotionStatus::Graduated => StudentStatus::Graduated,
+                PromotionStatus::Withdrawn => StudentStatus::Inactive,
+                default                    => StudentStatus::Active,
+            };
+
+            $student->update([
+                'class_id'  => $status === PromotionStatus::Graduated ? null : $toClassId,
+                'stream_id' => $toStreamId,
+                'status'    => $newStatus,
+            ]);
+
+            return $promotion;
+        });
+    }
+
+    /**
+     * List promotions for a class/year with student details.
+     */
+    public function listForClass(int $classId, ?int $year = null): Collection
+    {
+        return StudentPromotion::with(['student', 'fromClass', 'toClass', 'approvedBy'])
+            ->where('from_class_id', $classId)
+            ->when($year, fn($q) => $q->where('from_year', $year))
+            ->orderByDesc('promoted_at')
+            ->get();
+    }
+
+    /**
+     * Promotion history for a single student.
+     */
+    public function historyForStudent(int $studentId): Collection
+    {
+        return StudentPromotion::with(['fromClass', 'toClass', 'approvedBy'])
+            ->where('student_id', $studentId)
+            ->orderBy('from_year')
+            ->get();
+    }
+}

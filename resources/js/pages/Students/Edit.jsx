@@ -1,0 +1,94 @@
+import { Head, Link, useForm } from '@inertiajs/react'
+import AdminLayout from '../../components/layout/AdminLayout'
+import StudentForm from '../../components/students/StudentForm'
+
+export default function StudentsEdit({ student, classes = [], streams = [] }) {
+    const { data, setData, put, processing, errors } = useForm({
+        first_name:               student.first_name,
+        last_name:                student.last_name,
+        middle_name:              student.middle_name ?? '',
+        date_of_birth:            student.date_of_birth,
+        gender:                   student.gender,
+        class_id:                 student.class_id ?? '',
+        stream_id:                student.stream_id ?? '',
+        guardian_name:            student.guardian_name,
+        guardian_phone:           student.guardian_phone,
+        guardian_email:           student.guardian_email ?? '',
+        guardian_relationship:    student.guardian_relationship,
+        address:                  student.address ?? '',
+        nemis_number:             student.nemis_number ?? '',
+        birth_certificate_number: student.birth_certificate_number ?? '',
+        status:                   student.status,
+    })
+
+    const submit = (e) => {
+        e.preventDefault()
+        put(`/admin/students/${student.id}`)
+    }
+
+    return (
+        <>
+            <Head title={`Edit — ${student.full_name}`} />
+            <AdminLayout title="Edit Student">
+                <form onSubmit={submit} className="max-w-4xl space-y-5">
+                    <div className="page-header">
+                        <div>
+                            <h2 className="page-title">Edit: {student.full_name}</h2>
+                            <p className="page-subtitle">Admission No. {student.admission_number}</p>
+                        </div>
+                        <div className="flex gap-3">
+                            <Link href={`/admin/students/${student.id}`} className="btn-secondary">Cancel</Link>
+                            <button type="submit" disabled={processing} className="btn-primary">
+                                {processing ? 'Saving…' : 'Save Changes'}
+                            </button>
+                        </div>
+                    </div>
+
+                    {errors.general && (
+                        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
+                            {errors.general}
+                        </div>
+                    )}
+
+                    <StudentForm
+                        student={data}
+                        classes={classes}
+                        streams={streams}
+                        onSubmit={setData}
+                        processing={processing}
+                        errors={errors}
+                    />
+
+                    {/* Status */}
+                    <section className="card p-6">
+                        <h3 className="font-semibold text-slate-800 mb-4 pb-2 border-b border-slate-100">
+                            Enrolment Status
+                        </h3>
+                        <div className="w-48">
+                            <label className="label">Status</label>
+                            <select
+                                className="input"
+                                value={data.status}
+                                onChange={(e) => setData('status', e.target.value)}
+                            >
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                                <option value="transferred">Transferred</option>
+                                <option value="graduated">Graduated</option>
+                                <option value="suspended">Suspended</option>
+                                <option value="archived">Archived</option>
+                            </select>
+                        </div>
+                    </section>
+
+                    <div className="flex justify-end gap-3 pb-6">
+                        <Link href={`/admin/students/${student.id}`} className="btn-secondary">Cancel</Link>
+                        <button type="submit" disabled={processing} className="btn-primary">
+                            {processing ? 'Saving…' : 'Save Changes'}
+                        </button>
+                    </div>
+                </form>
+            </AdminLayout>
+        </>
+    )
+}
