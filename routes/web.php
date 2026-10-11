@@ -10,8 +10,6 @@ use App\Http\Controllers\Admin\ReportCardController;
 use App\Http\Controllers\Admin\ResultController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\FeeController;
-use App\Http\Controllers\Admin\TimetableController;
-use App\Http\Controllers\Teacher\TimetableController as TeacherTimetableController;
 use App\Http\Controllers\Admin\ProviderSettingsController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
@@ -88,19 +86,6 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
             Route::get('/expenses',                   [FeeController::class, 'expensesIndex'])->name('expenses');
             Route::post('/expenses',                  [FeeController::class, 'storeExpense'])->name('expenses.store');
             Route::post('/expenses/{expense}/decide',  [FeeController::class, 'decideExpense'])->name('expenses.decide');
-        });
-
-        // Timetable
-        Route::prefix('timetable')->name('timetable.')->group(function () {
-            Route::get('/periods',              [TimetableController::class, 'periodsIndex'])->name('periods');
-            Route::post('/periods',             [TimetableController::class, 'storePeriod'])->name('periods.store');
-            Route::put('/periods/{period}',     [TimetableController::class, 'updatePeriod'])->name('periods.update');
-            Route::delete('/periods/{period}',  [TimetableController::class, 'destroyPeriod'])->name('periods.destroy');
-
-            Route::get('/',                 [TimetableController::class, 'index'])->name('index');
-            Route::post('/',                [TimetableController::class, 'store'])->name('store');
-            Route::put('/{entry}',          [TimetableController::class, 'update'])->name('update');
-            Route::delete('/{entry}',       [TimetableController::class, 'destroy'])->name('destroy');
         });
 
         // Documents
@@ -281,9 +266,6 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
             Route::get('/sessions/{session}/entry',  [TeacherResultEntryController::class, 'entrySheet'])->name('entry');
             Route::post('/save',                     [TeacherResultEntryController::class, 'save'])->name('save');
         });
-
-        // My timetable — read-only.
-        Route::get('/timetable', [TeacherTimetableController::class, 'index'])->name('timetable.index');
     });
 
 /*

@@ -41,7 +41,7 @@ export default function SubjectForm({ data, setData, errors }) {
                             maxLength={20}
                             className="uppercase"
                         />
-                        <p className="text-xs text-slate-400 mt-1">Short code used in reports and timetables.</p>
+                        <p className="text-xs text-slate-400 mt-1">Short code used in reports and timetables (e.g. a connected timetable product).</p>
                     </Field>
 
                     <Field label="Category" error={errors?.category} required>

@@ -79,7 +79,7 @@ export default function SubjectsIndex({ subjects }) {
                         <div className="card">
                             <EmptyState
                                 title="No subjects yet"
-                                description="Create your first subject to start building timetables and recording results."
+                                description="Create your first subject to start recording results."
                                 action={<Link href="/admin/subjects/create" className="btn-primary">Create Subject</Link>}
                             />
                         </div>

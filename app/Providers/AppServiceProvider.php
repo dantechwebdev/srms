@@ -43,7 +43,6 @@ use App\Services\StudentService;
 use App\Services\SubjectService;
 use App\Services\TeacherAccessService;
 use App\Services\TeacherService;
-use App\Services\TimetableService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -86,7 +85,6 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(GuardianAccessService::class);
 
         $this->app->singleton(FeeService::class);
-        $this->app->singleton(TimetableService::class);
         $this->app->singleton(DocumentService::class);
 
         // Provider integration boundary
