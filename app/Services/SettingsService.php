@@ -85,6 +85,31 @@ class SettingsService
      * every screen that shows a stream name looks up this label once and
      * uses it wherever "Stream"/"Arm"/whatever would otherwise be printed.
      */
+    /**
+     * Everything the public school website (and the public API that
+     * serves the same data to a bespoke/external frontend — mandate
+     * Sections 13-14) needs. One place, so the website page, the public
+     * API, and anything else that needs to present the school never
+     * duplicate which keys matter.
+     */
+    public function websiteContent(): array
+    {
+        return [
+            'enabled'       => (bool) $this->get('website_enabled', true),
+            'school_name'   => (string) $this->get('school_name', 'School'),
+            'motto'         => (string) $this->get('school_motto', ''),
+            'tagline'       => (string) $this->get('website_tagline', ''),
+            'about'         => (string) $this->get('website_about', ''),
+            'admissions'    => (string) $this->get('website_admissions', ''),
+            'logo_path'     => (string) $this->get('school_logo_path', ''),
+            'hero_image'    => (string) $this->get('website_hero_image', ''),
+            'address'       => (string) $this->get('school_address', ''),
+            'phone'         => (string) $this->get('school_phone', ''),
+            'email'         => (string) $this->get('school_email', ''),
+            'website'       => (string) $this->get('school_website', ''),
+        ];
+    }
+
     public function terminology(): array
     {
         return [
@@ -157,6 +182,14 @@ class SettingsService
             ['key' => 'report_card_footer', 'value' => '', 'label' => 'Report Card Footer Text', 'group' => 'report_cards'],
             ['key' => 'principal_name',   'value' => '',                   'label' => "Principal's Name",    'group' => 'report_cards'],
             ['key' => 'principal_title',  'value' => 'Principal',          'label' => "Principal's Title",   'group' => 'report_cards'],
+            // Public website (mandate Section 12) — content shown on the
+            // school's own public-facing site, separate from the Nexora
+            // marketing site and from anything requiring a login.
+            ['key' => 'website_enabled',      'value' => '1',  'label' => 'Public Website Enabled',   'group' => 'website'],
+            ['key' => 'website_tagline',      'value' => '',   'label' => 'Tagline',                  'group' => 'website'],
+            ['key' => 'website_about',        'value' => '',   'label' => 'About the School',         'group' => 'website'],
+            ['key' => 'website_admissions',   'value' => '',   'label' => 'Admissions Information',   'group' => 'website'],
+            ['key' => 'website_hero_image',   'value' => '',   'label' => 'Hero Image',               'group' => 'website'],
         ];
 
         foreach ($defaults as $row) {

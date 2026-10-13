@@ -11,6 +11,8 @@ use App\Http\Controllers\Admin\ResultController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\FeeController;
 use App\Http\Controllers\Admin\ProviderSettingsController;
+use App\Http\Controllers\Admin\WebsiteSettingsController;
+use App\Http\Controllers\Public\WebsiteController as PublicWebsiteController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -94,6 +96,16 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
             Route::post('/',            [DocumentController::class, 'store'])->name('store');
             Route::get('/{document}/download', [DocumentController::class, 'download'])->name('download');
             Route::delete('/{document}', [DocumentController::class, 'destroy'])->name('destroy');
+        });
+
+        // Public website content + API key management (mandate Sections
+        // 12-14) — a different trust boundary from the provider
+        // integration below.
+        Route::prefix('website')->name('website.')->group(function () {
+            Route::get('/',                 [WebsiteSettingsController::class, 'index'])->name('index');
+            Route::put('/',                 [WebsiteSettingsController::class, 'update'])->name('update');
+            Route::post('/api-keys',        [WebsiteSettingsController::class, 'storeApiKey'])->name('api-keys.store');
+            Route::delete('/api-keys/{key}', [WebsiteSettingsController::class, 'revokeApiKey'])->name('api-keys.revoke');
         });
 
         // Provider integration boundary (Nexora Control Center management)
@@ -293,10 +305,17 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':pa
 
 /*
 |--------------------------------------------------------------------------
-| Root redirect
+| Public School Website (mandate Sections 12-14)
 |--------------------------------------------------------------------------
+|
+| The school's own public-facing homepage — not the Nexora marketing
+| site, and not a login screen. No authentication; content comes from
+| SettingsService::websiteContent() and published, public-audience
+| announcements. If a school has disabled its public website, this 404s
+| rather than silently showing a blank or broken page.
+|
 */
-Route::get('/', fn() => redirect()->route('auth.login'));
+Route::get('/', [PublicWebsiteController::class, 'index'])->name('public.website');
 
 /*
 |--------------------------------------------------------------------------

@@ -36,6 +36,7 @@ const ADMIN_NAV = [
         label: 'System',
         items: [
             { label: 'Fees',            href: '/admin/fees/invoices',     icon: CashIcon },
+            { label: 'Public Website',  href: '/admin/website',           icon: GlobeIcon },
             { label: 'Documents',       href: '/admin/documents',         icon: FolderIcon },
             { label: 'Announcements',   href: '/admin/cms/announcements', icon: BellIcon },
             { label: 'Settings',        href: '/admin/settings',          icon: GearIcon },
@@ -260,6 +261,9 @@ function CashIcon({ className }) {
 }
 function FolderIcon({ className }) {
     return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>
+}
+function GlobeIcon({ className }) {
+    return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12h18M12 3a15 15 0 010 18 15 15 0 010-18zM12 3a9 9 0 100 18 9 9 0 000-18z" /></svg>
 }
 function LogoutIcon({ className }) {
     return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
