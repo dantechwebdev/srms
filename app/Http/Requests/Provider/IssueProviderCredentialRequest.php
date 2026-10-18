@@ -27,6 +27,7 @@ class IssueProviderCredentialRequest extends FormRequest
                     'maintenance:queue',
                     'backup:read',
                     'maintenance:mode',
+                    'maintenance:service-status',
                 ]),
             ],
             'expires_at' => ['nullable', 'date', 'after:today'],

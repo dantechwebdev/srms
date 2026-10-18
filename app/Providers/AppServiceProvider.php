@@ -86,6 +86,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(FeeService::class);
         $this->app->singleton(DocumentService::class);
+        $this->app->singleton(\App\Services\DataExportService::class);
 
         // Provider integration boundary
         $this->app->singleton(InstallationService::class);

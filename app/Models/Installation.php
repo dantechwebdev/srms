@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ServiceStatus;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -15,6 +16,14 @@ use Illuminate\Database\Eloquent\Model;
  * nothing in this application ever queries a second installation's row.
  * It exists purely so a future external Nexora Control Center has a
  * stable, non-secret identifier to refer to this installation by.
+ *
+ * `service_status` (mandate Section 18) records where this installation
+ * sits in the Active → Renewal Due → Grace Period → Suspended → Archived
+ * progression. This application never changes it on its own — no code
+ * here ties the application's own availability to a clock, a domain, or
+ * anything it can check locally. Only an authenticated provider action
+ * (through the same boundary as every other provider action, fully
+ * audited) changes this value.
  */
 class Installation extends Model
 {
@@ -28,6 +37,10 @@ class Installation extends Model
         'installed_at',
         'last_provider_contact_at',
         'provider_integration_enabled',
+        'service_status',
+        'service_status_changed_at',
+        'grace_period_ends_at',
+        'service_status_note',
     ];
 
     protected function casts(): array
@@ -36,6 +49,9 @@ class Installation extends Model
             'installed_at'                 => 'datetime',
             'last_provider_contact_at'      => 'datetime',
             'provider_integration_enabled'  => 'boolean',
+            'service_status'                => ServiceStatus::class,
+            'service_status_changed_at'     => 'datetime',
+            'grace_period_ends_at'          => 'datetime',
         ];
     }
 }

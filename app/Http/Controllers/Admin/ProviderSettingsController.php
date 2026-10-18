@@ -123,6 +123,7 @@ class ProviderSettingsController extends Controller
             'maintenance:queue'  => 'Read queue status',
             'backup:read'        => 'Read backup status',
             'maintenance:mode'   => 'Enable/disable maintenance mode',
+            'maintenance:service-status' => 'Change subscription/service status',
         ];
     }
 }

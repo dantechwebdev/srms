@@ -178,4 +178,97 @@ class ProviderController extends Controller
 
         return response()->json(['outcome' => 'success'] + $result);
     }
+
+    /**
+     * Read the installation's current service status (mandate Section
+     * 18) — what a Control Center fleet dashboard would poll.
+     * Scope: installation:read
+     */
+    public function serviceStatus(Request $request): JsonResponse
+    {
+        $installation = $this->installations->current();
+
+        $this->audit->logSuccess(
+            $request->attributes->get('provider_credential'),
+            'service_status.read',
+        );
+
+        return response()->json([
+            'status'               => $installation->service_status->value,
+            'status_label'         => $installation->service_status->label(),
+            'changed_at'           => $installation->service_status_changed_at?->toIso8601String(),
+            'grace_period_ends_at' => $installation->grace_period_ends_at?->toIso8601String(),
+            'note'                 => $installation->service_status_note,
+        ]);
+    }
+
+    /**
+     * Transition the installation's service status. This is the only
+     * place in the entire application that changes service_status — the
+     * SMS never decides this for itself (see the Installation model's own
+     * docblock). Every transition is fully audited, including who/what
+     * requested it and why.
+     * Scope: maintenance:service-status
+     */
+    public function setServiceStatus(Request $request): JsonResponse
+    {
+        $request->validate([
+            'status'               => ['required', \Illuminate\Validation\Rule::enum(\App\Enums\ServiceStatus::class)],
+            'note'                 => ['nullable', 'string', 'max:1000'],
+            'grace_period_ends_at' => ['nullable', 'date'],
+        ]);
+
+        $status = \App\Enums\ServiceStatus::from($request->input('status'));
+        $graceEndsAt = $request->filled('grace_period_ends_at')
+            ? \Illuminate\Support\Carbon::parse($request->input('grace_period_ends_at'))
+            : null;
+
+        $this->installations->setServiceStatus($status, $request->input('note'), $graceEndsAt);
+
+        $this->audit->logSuccess(
+            $request->attributes->get('provider_credential'),
+            'service_status.change',
+            ['new_status' => $status->value],
+            $request->input('note'),
+        );
+
+        return response()->json(['outcome' => 'success', 'status' => $status->value]);
+    }
+
+    /**
+     * Generates a full data export on the school's behalf — used during
+     * an actual handover/decommission, always fully audited with the
+     * reason supplied. This produces the same export an admin can
+     * generate themselves at any time from /admin/data-export; it does
+     * not grant the provider boundary any access the school didn't
+     * already have to its own data.
+     * Scope: maintenance:service-status (the same scope that governs
+     * other decommission-adjacent actions, rather than inventing a
+     * separate one for what is, functionally, part of the same process)
+     */
+    public function triggerDataExport(Request $request, \App\Services\DataExportService $exports): JsonResponse
+    {
+        $reason = (string) $request->input('reason', '');
+
+        try {
+            $path = $exports->export();
+
+            $this->audit->logSuccess(
+                $request->attributes->get('provider_credential'),
+                'data_export.generate',
+                ['path' => basename($path)],
+                $reason ?: null,
+            );
+
+            return response()->json(['outcome' => 'success', 'file' => basename($path)]);
+        } catch (\Throwable $e) {
+            $this->audit->logError(
+                $request->attributes->get('provider_credential'),
+                'data_export.generate',
+                $e->getMessage(),
+            );
+
+            return response()->json(['outcome' => 'error', 'message' => 'Export failed.'], 500);
+        }
+    }
 }

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuthenticateProvider;
 use App\Http\Middleware\AuthenticatePublicApiKey;
+use App\Http\Middleware\EnforceServiceStatus;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RequireRole;
 use Illuminate\Foundation\Application;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'force.password.change' => ForcePasswordChange::class,
             'provider'              => AuthenticateProvider::class,
             'public-api'            => AuthenticatePublicApiKey::class,
+            'service.status'        => EnforceServiceStatus::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

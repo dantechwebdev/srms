@@ -53,4 +53,16 @@ Route::prefix('provider')->name('provider.')->group(function () {
     Route::middleware('provider:maintenance:mode')
         ->post('/maintenance/mode', [ProviderController::class, 'setMaintenanceMode'])
         ->name('maintenance.mode');
+
+    Route::middleware('provider:installation:read')
+        ->get('/service-status', [ProviderController::class, 'serviceStatus'])
+        ->name('service-status');
+
+    Route::middleware('provider:maintenance:service-status')
+        ->post('/service-status', [ProviderController::class, 'setServiceStatus'])
+        ->name('service-status.set');
+
+    Route::middleware('provider:maintenance:service-status')
+        ->post('/data-export', [ProviderController::class, 'triggerDataExport'])
+        ->name('data-export');
 });

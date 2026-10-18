@@ -2,6 +2,7 @@
 
 namespace App\Services\Provider;
 
+use App\Enums\ServiceStatus;
 use App\Models\Installation;
 use Illuminate\Support\Str;
 
@@ -50,6 +51,29 @@ class InstallationService
     public function recordProviderContact(): void
     {
         $this->current()->update(['last_provider_contact_at' => now()]);
+    }
+
+    public function serviceStatus(): ServiceStatus
+    {
+        return $this->current()->service_status;
+    }
+
+    /**
+     * Transitions the installation's service status (mandate Section 18).
+     * Only ever called from the provider boundary
+     * (ProviderController::setServiceStatus), never by the application
+     * acting on its own — there is no code anywhere that calls this based
+     * on a local clock check, a license-file expiry, or anything else the
+     * application could decide for itself.
+     */
+    public function setServiceStatus(ServiceStatus $status, ?string $note = null, ?\DateTimeInterface $graceEndsAt = null): void
+    {
+        $this->current()->update([
+            'service_status'             => $status,
+            'service_status_changed_at'  => now(),
+            'grace_period_ends_at'       => $graceEndsAt,
+            'service_status_note'        => $note,
+        ]);
     }
 
     private function generateId(): string

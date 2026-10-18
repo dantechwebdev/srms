@@ -2,10 +2,18 @@
     "name": "srms/school-result-management-system",
     "type": "project",
     "description": "Production-grade School Management System for Nigerian schools, built on Laravel 12, React, and Inertia.js.",
-    "keywords": ["laravel", "srms", "school", "results", "inertia", "react"],
+    "keywords": [
+        "laravel",
+        "srms",
+        "school",
+        "results",
+        "inertia",
+        "react"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "ext-zip": "*",
         "dompdf/dompdf": "^3.0",
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/framework": "^12.0",

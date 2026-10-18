@@ -41,6 +41,7 @@ const ADMIN_NAV = [
             { label: 'Announcements',   href: '/admin/cms/announcements', icon: BellIcon },
             { label: 'Settings',        href: '/admin/settings',          icon: GearIcon },
             { label: 'Provider Access', href: '/admin/provider',          icon: KeyIcon },
+            { label: 'Data Export',     href: '/admin/data-export',       icon: DownloadIcon },
         ],
     },
 ]
@@ -249,6 +250,9 @@ function GearIcon({ className }) {
 }
 function KeyIcon({ className }) {
     return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>
+}
+function DownloadIcon({ className }) {
+    return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-5l-4 4m0 0l-4-4m4 4V4" /></svg>
 }
 function GraduateIcon({ className }) {
     return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" /></svg>

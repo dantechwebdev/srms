@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ResultController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\FeeController;
 use App\Http\Controllers\Admin\ProviderSettingsController;
+use App\Http\Controllers\Admin\DataExportController;
 use App\Http\Controllers\Admin\WebsiteSettingsController;
 use App\Http\Controllers\Public\WebsiteController as PublicWebsiteController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Middleware\EnforceServiceStatus;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RequireRole;
 use Illuminate\Support\Facades\Route;
@@ -51,7 +53,7 @@ Route::middleware('auth')->group(function () {
 | Admin Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':admin'])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':admin', EnforceServiceStatus::class])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -106,6 +108,14 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
             Route::put('/',                 [WebsiteSettingsController::class, 'update'])->name('update');
             Route::post('/api-keys',        [WebsiteSettingsController::class, 'storeApiKey'])->name('api-keys.store');
             Route::delete('/api-keys/{key}', [WebsiteSettingsController::class, 'revokeApiKey'])->name('api-keys.revoke');
+        });
+
+        // Data export (mandate Section 25) — available unconditionally to
+        // the school's own admin, including while suspended.
+        Route::prefix('data-export')->name('data-export.')->group(function () {
+            Route::get('/',                 [DataExportController::class, 'index'])->name('index');
+            Route::post('/',                [DataExportController::class, 'store'])->name('store');
+            Route::get('/{filename}/download', [DataExportController::class, 'download'])->name('download');
         });
 
         // Provider integration boundary (Nexora Control Center management)
@@ -259,7 +269,7 @@ Route::get('/report-cards/{reportCard}/download', [ReportCardController::class, 
 | Teacher Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':teacher'])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':teacher', EnforceServiceStatus::class])
     ->prefix('teacher')
     ->name('teacher.')
     ->group(function () {
@@ -285,7 +295,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
 | Student Portal Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':student'])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':student', EnforceServiceStatus::class])
     ->prefix('portal')
     ->name('student.')
     ->group(function () {
@@ -295,7 +305,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':st
 // Parent/guardian self-service. A distinct `/parent` prefix, separate from
 // the public, unauthenticated `/portal` PIN-gated report-card access
 // further below — this group requires a real login.
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':parent'])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':parent', EnforceServiceStatus::class])
     ->prefix('parent')
     ->name('parent.')
     ->group(function () {
