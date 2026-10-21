@@ -2,7 +2,7 @@
 
 You are picking up a half-finished build. This file says exactly where it stopped, what is trustworthy, and what to do next. Authoritative requirements: `docs/handoff/MASTER_BUILD_PROMPT.md` (the latest mandate; its predecessor's constraints are summarised below and restated inside it).
 
-Snapshot at handoff: @@PHPFILES@@ PHP files in app/, @@TESTS@@ test methods, @@PAGES@@ React pages, @@MIGS@@ migrations, @@COMMITS@@ git commits (`git log` is included).
+Snapshot at handoff: 201 PHP files in app/, 257 test methods, 58 React pages, 22 migrations, 6 git commits (`git log` is included).
 
 ## 0. Non-negotiable constraints (violating these is a failed build)
 
@@ -16,7 +16,7 @@ Snapshot at handoff: @@PHPFILES@@ PHP files in app/, @@TESTS@@ test methods, @@P
 
 ## 1. Verification status — be honest with yourself about this
 
-- **No PHPUnit test has ever been executed.** Packagist/Composer were unreachable in the build sandbox, so `vendor/` was never installed. Every PHP file was checked only with `php -l` plus the four custom scripts in `tools/static-checks/`, and by reading Laravel's real APIs. The ~@@TESTS@@ tests were written but never run. **Your first action, once Composer works: `composer install && php artisan migrate:fresh --seed && php artisan test`.** Expect some failures (wrong assumptions about framework behaviour, factory gaps, Inertia assertion syntax); fix them rather than weakening tests.
+- **No PHPUnit test has ever been executed.** Packagist/Composer were unreachable in the build sandbox, so `vendor/` was never installed. Every PHP file was checked only with `php -l` plus the four custom scripts in `tools/static-checks/`, and by reading Laravel's real APIs. The ~257 tests were written but never run. **Your first action, once Composer works: `composer install && php artisan migrate:fresh --seed && php artisan test`.** Expect some failures (wrong assumptions about framework behaviour, factory gaps, Inertia assertion syntax); fix them rather than weakening tests.
 - **The frontend is genuinely verified:** `npm install && npx vite build` succeeds (npm registry was reachable). Tailwind runs (postcss config was added).
 - **A sandbox reset happened mid-build** and wiped the working tree; work was restored from an earlier zip and re-applied. `git log` shows the reapplied commits.
 - SQLite is the test DB (phpunit.xml); MySQL is production. Enum columns are CHECK constraints on SQLite, so adding an enum value means editing the ORIGINAL migration for fresh installs AND adding an ALTER for existing MySQL DBs (see how `users.role` gained `parent`).
