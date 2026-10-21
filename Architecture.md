@@ -67,7 +67,6 @@ Examples:
 - AttendanceService
 - ReportCardService
 - FeeService
-- TimetableService
 - TeacherAccessService / GuardianAccessService (object-level authorization
   — "is this user allowed to act on this specific class/student", not just
   "is this user a teacher")

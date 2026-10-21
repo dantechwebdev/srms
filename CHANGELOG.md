@@ -80,12 +80,7 @@ never rewrites an already-issued invoice), payments (voided with a
 required reason, never edited in place), waivers, and a term financial
 summary. Basic expense recording with an approval workflow.
 
-**Timetable** — configurable school periods, and timetable entries with
-teacher/class-stream/room conflict detection. The teacher-conflict rule
-is a real database unique constraint; the class-stream and room rules are
-enforced in `TimetableService` instead, because both involve a nullable
-column and a naive unique constraint would silently fail to catch real
-conflicts (see `Database_standard.md`'s new section on this).
+**Timetable — removed.** A timetable module was built and then deliberately deleted when the later build mandate (item 15) said this product must NOT include one; a separate timetable product may integrate through the API instead. Do not rebuild it.
 
 **Documents** — private-disk file storage (never the public disk, never a
 guessable URL) with `DocumentPolicy`-enforced access (owner-only, staff,

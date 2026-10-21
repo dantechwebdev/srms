@@ -75,7 +75,6 @@ You will be required to change this password on first login — **do this immedi
 - Configurable grading: a school defines its own grading scale and score bands (WAEC-style A1–F9 ships as the default) — nothing about the grade boundaries is hardcoded in PHP
 - The report-card engine: Draft → Generated → Locked → Published → Revoked, immutable JSON snapshots with SHA-256 content hashing, full audit trail, and a rate-limited PIN-gated public portal for parents/students to view results without a full login
 - Attendance, recorded per class/term, with the same object-level authorization as results
-- A full weekly timetable with database- and service-enforced conflict checks (a teacher, a class/stream, and a room can each only be in one place per period)
 
 **Operations:**
 - Fees: categories, per-class/per-term structures, invoices generated from them (and never silently rewritten if the structure changes later), payments (void-with-reason, never edited in place), waivers, and a term financial summary

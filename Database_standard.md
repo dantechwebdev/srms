@@ -90,10 +90,7 @@ a whole-class timetable entry with no specific stream, or an entry with
 no room assigned), do not rely on a unique index for that rule. Enforce
 it explicitly in the service instead, where NULL can be given its actual
 meaning (a whole-class entry conflicts with every stream of that class,
-not just other NULL rows). See TimetableService::checkConflicts() and its
-own migration comment for a worked example, and
-tests/Feature/Timetable/TimetableServiceTest.php for the matrix of cases
-it must get right.
+not just other NULL rows). The module that taught this lesson (timetable) was later removed by mandate; the lesson stands for any future table with a nullable column in a uniqueness rule.
 
 ---
 
@@ -146,9 +143,6 @@ report_card_audit_logs, report_pins
 
 Attendance:
 attendances
-
-Timetable:
-periods, timetable_entries
 
 Fees and expenses:
 fee_categories, fee_structures, invoices, invoice_items, payments,
