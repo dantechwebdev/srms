@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\DTO\RecordTransferDTO;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Transfer\RecordIncomingTransferRequest;
+use App\Http\Requests\Transfer\RecordOutgoingTransferRequest;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Services\TransferService;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class TransferController extends Controller
+{
+    public function __construct(private readonly TransferService $transfers) {}
+
+    public function index(): Response
+    {
+        return Inertia::render('Transfers/Index', [
+            'students' => Student::whereNotIn('status', ['transferred', 'graduated'])
+                ->orderBy('first_name')->get(['id', 'first_name', 'last_name', 'admission_number', 'class_id']),
+            'classes' => SchoolClass::orderBy('name')->get(['id', 'name']),
+            'transfers' => $this->transfers->recent(100),
+        ]);
+    }
+
+    public function incoming(RecordIncomingTransferRequest $request): RedirectResponse
+    {
+        $transfer = $this->transfers->recordIncoming(RecordTransferDTO::fromRequest($request->validated(), $request->user()->id));
+        return back()->with('success', "Incoming transfer recorded for {$transfer->student->full_name}.");
+    }
+
+    public function outgoing(RecordOutgoingTransferRequest $request): RedirectResponse
+    {
+        $transfer = $this->transfers->recordOutgoing(RecordTransferDTO::fromRequest($request->validated(), $request->user()->id));
+        return back()->with('success', "Outgoing transfer recorded for {$transfer->student->full_name}. The student is now marked as transferred.");
+    }
+}
