@@ -60,15 +60,25 @@ class TransferService
 
     public function recordIncoming(RecordTransferDTO $dto): StudentTransfer
     {
-        return StudentTransfer::create([
-            'student_id'         => $dto->studentId,
+        return DB::transaction(function () use ($dto): StudentTransfer {
+            $student = Student::whereKey($dto->studentId)->lockForUpdate()->firstOrFail();
+            if ($student->status === StudentStatus::Transferred) {
+                throw TransferException::cannotTransferOutAlreadyTransferredStudent();
+            }
+            if ($dto->classId) {
+                $student->update(['class_id' => $dto->classId]);
+            }
+
+            return StudentTransfer::create([
+            'student_id'         => $student->id,
             'direction'          => 'incoming',
             'other_school_name'  => $dto->otherSchoolName,
             'transfer_date'      => $dto->transferDate,
             'reason'             => $dto->reason,
-            'class_id'           => $dto->classId,
+            'class_id'           => $dto->classId ?? $student->class_id,
             'processed_by'       => $dto->processedBy,
-        ]);
+            ])->load(['student', 'class', 'processedBy']);
+        });
     }
 
     public function historyForStudent(int $studentId): Collection
