@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\AdmissionController;
+use App\Http\Controllers\Admin\TransferController;
 use App\Http\Controllers\Admin\ClassController;
 use App\Http\Controllers\Admin\CmsController;
 use App\Http\Controllers\Admin\PinController;
@@ -127,6 +129,22 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
             Route::put('/toggle',     [ProviderSettingsController::class, 'toggle'])->name('toggle');
             Route::post('/credentials', [ProviderSettingsController::class, 'store'])->name('credentials.store');
             Route::delete('/credentials/{credential}', [ProviderSettingsController::class, 'revoke'])->name('credentials.revoke');
+        });
+
+        Route::prefix('admissions')->name('admissions.')->group(function () {
+            Route::get('/', [AdmissionController::class, 'index'])->name('index');
+            Route::get('/create', [AdmissionController::class, 'create'])->name('create');
+            Route::post('/', [AdmissionController::class, 'store'])->name('store');
+            Route::get('/{admission}', [AdmissionController::class, 'show'])->name('show');
+            Route::post('/{admission}/review', [AdmissionController::class, 'startReview'])->name('review');
+            Route::post('/{admission}/decide', [AdmissionController::class, 'decide'])->name('decide');
+            Route::post('/{admission}/withdraw', [AdmissionController::class, 'withdraw'])->name('withdraw');
+        });
+
+        Route::prefix('transfers')->name('transfers.')->group(function () {
+            Route::get('/', [TransferController::class, 'index'])->name('index');
+            Route::post('/incoming', [TransferController::class, 'incoming'])->name('incoming');
+            Route::post('/outgoing', [TransferController::class, 'outgoing'])->name('outgoing');
         });
 
         // Students
