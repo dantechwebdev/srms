@@ -62,7 +62,7 @@ class AdmissionService
      */
     public function approve(Admission $admission, int $reviewerId, ?string $notes = null): Student
     {
-        if ($admission->status === 'admitted') {
+        if (in_array($admission->status, ['admitted', 'rejected', 'withdrawn'], true)) {
             throw AdmissionException::alreadyDecided('admitted');
         }
 
@@ -108,7 +108,7 @@ class AdmissionService
      */
     public function reject(Admission $admission, int $reviewerId, string $notes): Admission
     {
-        if (in_array($admission->status, ['admitted', 'rejected'], true)) {
+        if (in_array($admission->status, ['admitted', 'rejected', 'withdrawn'], true)) {
             throw AdmissionException::alreadyDecided($admission->status);
         }
 
@@ -124,8 +124,10 @@ class AdmissionService
 
     public function withdraw(Admission $admission): Admission
     {
+        if (in_array($admission->status, ['admitted', 'rejected', 'withdrawn'], true)) {
+            throw AdmissionException::alreadyDecided($admission->status);
+        }
         $admission->update(['status' => 'withdrawn']);
-
         return $admission->fresh();
     }
 
