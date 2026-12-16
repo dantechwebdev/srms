@@ -140,4 +140,24 @@ class AdmissionAndTransferTest extends TestCase
             'student_id' => 999999, 'other_school_name' => '', 'transfer_date' => 'not-a-date',
         ])->assertSessionHasErrors(['student_id', 'other_school_name', 'transfer_date']);
     }
+
+    public function test_admin_can_start_review_and_withdraw_an_open_application(): void
+    {
+        $admission = Admission::create($this->payload() + [
+            'reference_number' => 'ADM-APP-'.now()->year.'-9004', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/review')->assertRedirect();
+        $this->assertSame('under_review', $admission->fresh()->status);
+
+        $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/withdraw')->assertRedirect();
+        $this->assertSame('withdrawn', $admission->fresh()->status);
+    }
+
+    public function test_admin_can_open_transfer_management_screen(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/transfers')
+            ->assertOk()->assertInertia(fn ($page) => $page->component('Transfers/Index'));
+    }
+
 }
