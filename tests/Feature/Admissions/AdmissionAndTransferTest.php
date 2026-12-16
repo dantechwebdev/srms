@@ -1,0 +1,143 @@
+<?php
+
+namespace Tests\Feature\Admissions;
+
+use App\Enums\UserRole;
+use App\Models\Admission;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AdmissionAndTransferTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+    private SchoolClass $class;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false]);
+        $this->class = SchoolClass::factory()->create();
+    }
+
+    private function payload(): array
+    {
+        return [
+            'first_name' => 'Ada', 'last_name' => 'Okafor', 'date_of_birth' => '2012-04-10',
+            'gender' => 'female', 'intended_class_id' => $this->class->id,
+            'guardian_name' => 'Chika Okafor', 'guardian_phone' => '+2348012345678',
+            'guardian_relationship' => 'Mother', 'previous_school' => 'Bright Future School',
+        ];
+    }
+
+    public function test_admin_can_submit_and_view_application_without_creating_student(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/admissions', $this->payload());
+        $admission = Admission::firstOrFail();
+        $this->assertSame('pending', $admission->status);
+        $this->assertStringStartsWith('ADM-APP-', $admission->reference_number);
+        $this->assertDatabaseCount('students', 0);
+        $this->actingAs($this->admin)->get('/admin/admissions/'.$admission->id)
+            ->assertOk()->assertInertia(fn ($page) => $page->component('Admissions/Show'));
+    }
+
+    public function test_approval_creates_and_links_student_exactly_once(): void
+    {
+        $admission = Admission::create($this->payload() + [
+            'reference_number' => 'ADM-APP-'.now()->year.'-9001', 'status' => 'pending',
+        ]);
+        $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/decide', [
+            'decision' => 'approve', 'notes' => 'Verified',
+        ])->assertRedirect();
+        $admission->refresh();
+        $this->assertSame('admitted', $admission->status);
+        $this->assertNotNull($admission->student_id);
+        $this->assertDatabaseHas('students', ['id' => $admission->student_id, 'first_name' => 'Ada', 'class_id' => $this->class->id]);
+        $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/decide', ['decision' => 'approve'])
+            ->assertSessionHasErrors('general');
+        $this->assertDatabaseCount('students', 1);
+    }
+
+    public function test_application_without_class_cannot_be_approved(): void
+    {
+        $payload = $this->payload();
+        $payload['intended_class_id'] = null;
+        $admission = Admission::create($payload + ['reference_number' => 'ADM-APP-'.now()->year.'-9002', 'status' => 'pending']);
+        $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/decide', ['decision' => 'approve'])
+            ->assertSessionHasErrors('general');
+        $this->assertSame('pending', $admission->fresh()->status);
+        $this->assertDatabaseCount('students', 0);
+    }
+
+    public function test_rejected_application_cannot_later_be_approved(): void
+    {
+        $admission = Admission::create($this->payload() + ['reference_number' => 'ADM-APP-'.now()->year.'-9003', 'status' => 'pending']);
+        $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/decide', [
+            'decision' => 'reject', 'notes' => 'Incomplete documents',
+        ])->assertRedirect();
+        $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/decide', ['decision' => 'approve'])
+            ->assertSessionHasErrors('general');
+        $this->assertSame('rejected', $admission->fresh()->status);
+        $this->assertDatabaseCount('students', 0);
+    }
+
+    public function test_submission_requires_valid_applicant_and_guardian_fields(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/admissions', [])
+            ->assertSessionHasErrors(['first_name', 'last_name', 'date_of_birth', 'gender', 'guardian_name', 'guardian_phone']);
+    }
+
+    public function test_teacher_cannot_access_admission_or_transfer_admin_screens(): void
+    {
+        $teacher = User::factory()->create(['role' => UserRole::Teacher, 'is_active' => true, 'force_password_change' => false]);
+        $this->actingAs($teacher)->get('/admin/admissions')->assertForbidden();
+        $this->actingAs($teacher)->get('/admin/transfers')->assertForbidden();
+    }
+
+    public function test_incoming_transfer_records_origin_and_updates_class(): void
+    {
+        $student = Student::factory()->create();
+        $destination = SchoolClass::factory()->create();
+        $this->actingAs($this->admin)->post('/admin/transfers/incoming', [
+            'student_id' => $student->id, 'other_school_name' => 'Unity College',
+            'transfer_date' => now()->toDateString(), 'class_id' => $destination->id,
+        ])->assertRedirect();
+        $this->assertDatabaseHas('student_transfers', [
+            'student_id' => $student->id, 'direction' => 'incoming',
+            'other_school_name' => 'Unity College', 'class_id' => $destination->id,
+        ]);
+        $this->assertSame($destination->id, $student->fresh()->class_id);
+    }
+
+    public function test_outgoing_transfer_records_destination_and_changes_student_status(): void
+    {
+        $student = Student::factory()->create();
+        $this->actingAs($this->admin)->post('/admin/transfers/outgoing', [
+            'student_id' => $student->id, 'other_school_name' => 'New Horizons',
+            'transfer_date' => now()->toDateString(),
+        ])->assertRedirect();
+        $this->assertDatabaseHas('student_transfers', ['student_id' => $student->id, 'direction' => 'outgoing']);
+        $this->assertSame('transferred', $student->fresh()->status->value);
+    }
+
+    public function test_transferred_student_cannot_be_transferred_out_again(): void
+    {
+        $student = Student::factory()->create(['status' => 'transferred']);
+        $this->actingAs($this->admin)->post('/admin/transfers/outgoing', [
+            'student_id' => $student->id, 'other_school_name' => 'Another School',
+            'transfer_date' => now()->toDateString(),
+        ])->assertSessionHasErrors('general');
+        $this->assertDatabaseCount('student_transfers', 0);
+    }
+
+    public function test_transfer_request_validates_student_school_and_date(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/transfers/outgoing', [
+            'student_id' => 999999, 'other_school_name' => '', 'transfer_date' => 'not-a-date',
+        ])->assertSessionHasErrors(['student_id', 'other_school_name', 'transfer_date']);
+    }
+}
