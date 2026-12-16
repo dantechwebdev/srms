@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\DTO\RecordTransferDTO;
+use App\Exceptions\TransferException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transfer\RecordIncomingTransferRequest;
 use App\Http\Requests\Transfer\RecordOutgoingTransferRequest;
@@ -29,13 +30,21 @@ class TransferController extends Controller
 
     public function incoming(RecordIncomingTransferRequest $request): RedirectResponse
     {
-        $transfer = $this->transfers->recordIncoming(RecordTransferDTO::fromRequest($request->validated(), $request->user()->id));
-        return back()->with('success', "Incoming transfer recorded for {$transfer->student->full_name}.");
+        try {
+            $transfer = $this->transfers->recordIncoming(RecordTransferDTO::fromRequest($request->validated(), $request->user()->id));
+            return back()->with('success', "Incoming transfer recorded for {$transfer->student->full_name}.");
+        } catch (TransferException $e) {
+            return back()->withErrors(['general' => $e->getMessage()]);
+        }
     }
 
     public function outgoing(RecordOutgoingTransferRequest $request): RedirectResponse
     {
-        $transfer = $this->transfers->recordOutgoing(RecordTransferDTO::fromRequest($request->validated(), $request->user()->id));
-        return back()->with('success', "Outgoing transfer recorded for {$transfer->student->full_name}. The student is now marked as transferred.");
+        try {
+            $transfer = $this->transfers->recordOutgoing(RecordTransferDTO::fromRequest($request->validated(), $request->user()->id));
+            return back()->with('success', "Outgoing transfer recorded for {$transfer->student->full_name}. The student is now marked as transferred.");
+        } catch (TransferException $e) {
+            return back()->withErrors(['general' => $e->getMessage()]);
+        }
     }
 }
