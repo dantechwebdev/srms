@@ -12,6 +12,8 @@ const ADMIN_NAV = [
         label: 'People',
         items: [
             { label: 'Students',  href: '/admin/students',  icon: UsersIcon },
+            { label: 'Admissions', href: '/admin/admissions', icon: UsersIcon },
+            { label: 'Transfers', href: '/admin/transfers', icon: UsersIcon },
             { label: 'Teachers',  href: '/admin/teachers',  icon: TeacherIcon },
         ],
     },
