@@ -31,7 +31,7 @@ class TransferController extends Controller
     public function incoming(RecordIncomingTransferRequest $request): RedirectResponse
     {
         try {
-            $transfer = $this->transfers->recordIncoming(RecordTransferDTO::fromRequest($request->validated(), $request->user()->id));
+            $transfer = $this->transfers->recordIncoming(RecordTransferDTO::fromRequest(array_merge($request->validated(), ['direction' => 'incoming']), $request->user()->id));
             return back()->with('success', "Incoming transfer recorded for {$transfer->student->full_name}.");
         } catch (TransferException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
@@ -41,7 +41,7 @@ class TransferController extends Controller
     public function outgoing(RecordOutgoingTransferRequest $request): RedirectResponse
     {
         try {
-            $transfer = $this->transfers->recordOutgoing(RecordTransferDTO::fromRequest($request->validated(), $request->user()->id));
+            $transfer = $this->transfers->recordOutgoing(RecordTransferDTO::fromRequest(array_merge($request->validated(), ['direction' => 'outgoing']), $request->user()->id));
             return back()->with('success', "Outgoing transfer recorded for {$transfer->student->full_name}. The student is now marked as transferred.");
         } catch (TransferException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
