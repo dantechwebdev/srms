@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\GradeBand;
 use App\Models\GradingScale;
+use App\Services\GradingService;
 use Illuminate\Database\Seeder;
 
 /**
@@ -24,8 +25,12 @@ class GradingScaleSeeder extends Seeder
             ['is_active' => true],
         );
 
-        // Deactivate any other scale so exactly one is active.
-        GradingScale::where('id', '!=', $scale->id)->update(['is_active' => false]);
+        // Seed a default only when no scale is active. Re-running db:seed
+        // must never deactivate a scale that an administrator deliberately
+        // selected in Settings.
+        if (! GradingScale::active()->exists()) {
+            $scale->update(['is_active' => true]);
+        }
 
         $bands = [
             ['min' => 75, 'max' => 100, 'grade' => 'A1', 'point' => 9, 'desc' => 'Excellent',       'pass' => true],
@@ -54,6 +59,8 @@ class GradingScaleSeeder extends Seeder
                 ],
             );
         }
+
+        GradingService::forgetCache();
 
         $this->command?->info("Seeded default grading scale '{$scale->name}' with " . count($bands) . ' bands.');
     }
