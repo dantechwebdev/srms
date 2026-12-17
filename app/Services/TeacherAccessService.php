@@ -76,6 +76,7 @@ class TeacherAccessService
         $classAssignment = DB::table('teacher_classes')
             ->where('teacher_id', $teacher->id)
             ->where('class_id', $student->class_id)
+            ->where('is_class_teacher', true)
             ->exists();
 
         if ($classAssignment) {
