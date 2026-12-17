@@ -28,7 +28,7 @@ class CreateTeacherRequest extends FormRequest
             'password'      => ['nullable', Password::min(8)],
             'qualification' => ['nullable', 'string', 'max:200'],
             'specialization'=> ['nullable', 'string', 'max:200'],
-            'external_registration_number' => ['nullable', 'string', 'max:50', 'unique:teachers,external_registration_number'],
+            'external_registration_number' => ['nullable', 'string', 'max:50', Rule::unique('teachers', 'external_registration_number')->whereNull('deleted_at')],
             'national_id'   => ['nullable', 'string', 'max:20'],
             'address'       => ['nullable', 'string', 'max:500'],
         ];
