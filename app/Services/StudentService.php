@@ -124,7 +124,11 @@ class StudentService
             throw StudentException::cannotDeleteWithResults();
         }
 
-        $student->delete();
+        DB::transaction(function () use ($student): void {
+            // A deleted student must not retain a usable portal account.
+            $student->user?->update(['is_active' => false]);
+            $student->delete();
+        });
     }
 
     /**
