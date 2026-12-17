@@ -105,7 +105,7 @@ class TeacherResultEntryDataIsolationTest extends TestCase
                 ->has('students', 1)
                 ->where('students.0.id', $scienceStudent->id)
                 ->has('existing', 1)
-                ->where('existing.0.student_id', $scienceStudent->id)
+                ->where("existing.{$scienceStudent->id}.student_id", $scienceStudent->id)
             );
     }
 }
