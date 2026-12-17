@@ -30,6 +30,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Create test environment file
+        run: cp .env.example .env
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -92,6 +95,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Create test environment file
+        run: cp .env.example .env
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
