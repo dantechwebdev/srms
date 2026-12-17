@@ -78,7 +78,7 @@ class TeacherManagementTest extends TestCase
 
     public function test_duplicate_external_registration_number_is_rejected(): void
     {
-        Teacher::factory()->create(['tsc_number' => 'TSC-001']);
+        Teacher::factory()->create(['external_registration_number' => 'TSC-001']);
 
         $response = $this->actingAs($this->admin)->post('/admin/teachers', [
             'first_name'    => 'Mary',
@@ -88,10 +88,10 @@ class TeacherManagementTest extends TestCase
             'date_joined'   => now()->toDateString(),
             'phone'         => '+254700000002',
             'email'         => 'mary@school.edu.ng',
-            'tsc_number'    => 'TSC-001',
+            'external_registration_number' => 'TSC-001',
         ]);
 
-        $response->assertSessionHasErrors('tsc_number');
+        $response->assertSessionHasErrors('external_registration_number');
     }
 
     public function test_admin_can_update_teacher(): void
