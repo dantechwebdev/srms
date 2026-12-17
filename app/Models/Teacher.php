@@ -17,6 +17,8 @@ class Teacher extends Model
 
     protected $appends = ['full_name'];
 
+    protected $hidden = ['active_external_registration_number'];
+
     protected $fillable = [
         'user_id',
         'employee_number',
