@@ -21,11 +21,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $this->dropUniqueIndexForColumn('subjects', 'name');
-        $this->dropUniqueIndexForColumn('subjects', 'code');
-        $this->dropUniqueIndexForColumn('students', 'external_registration_number');
-        $this->dropUniqueIndexForColumn('teachers', 'external_registration_number');
-
+        // Add the replacement constraints before dropping the old ones.
+        // If generated-column/index creation fails, the original unique
+        // constraints still protect the data.
         $this->addActiveUniqueColumn('subjects', 'name', 150, 'active_name', 'subjects_active_name_unique');
         $this->addActiveUniqueColumn('subjects', 'code', 20, 'active_code', 'subjects_active_code_unique');
         $this->addActiveUniqueColumn(
@@ -42,23 +40,18 @@ return new class extends Migration
             'active_external_registration_number',
             'teachers_active_external_registration_number_unique'
         );
+
+        $this->dropUniqueIndexForColumn('subjects', 'name');
+        $this->dropUniqueIndexForColumn('subjects', 'code');
+        $this->dropUniqueIndexForColumn('students', 'external_registration_number');
+        $this->dropUniqueIndexForColumn('teachers', 'external_registration_number');
     }
 
     public function down(): void
     {
-        $this->removeActiveUniqueColumn('subjects', 'active_name', 'subjects_active_name_unique');
-        $this->removeActiveUniqueColumn('subjects', 'active_code', 'subjects_active_code_unique');
-        $this->removeActiveUniqueColumn(
-            'students',
-            'active_external_registration_number',
-            'students_active_external_registration_number_unique'
-        );
-        $this->removeActiveUniqueColumn(
-            'teachers',
-            'active_external_registration_number',
-            'teachers_active_external_registration_number_unique'
-        );
-
+        // Restore the original constraints first. If records have reused
+        // identifiers since this migration ran, rollback stops here and keeps
+        // the active-only constraints in place rather than losing uniqueness.
         Schema::table('subjects', function (Blueprint $table) {
             $table->unique('name', 'subjects_name_unique');
             $table->unique('code', 'subjects_code_unique');
@@ -71,6 +64,19 @@ return new class extends Migration
         Schema::table('teachers', function (Blueprint $table) {
             $table->unique('external_registration_number', 'teachers_tsc_number_unique');
         });
+
+        $this->removeActiveUniqueColumn('subjects', 'active_name', 'subjects_active_name_unique');
+        $this->removeActiveUniqueColumn('subjects', 'active_code', 'subjects_active_code_unique');
+        $this->removeActiveUniqueColumn(
+            'students',
+            'active_external_registration_number',
+            'students_active_external_registration_number_unique'
+        );
+        $this->removeActiveUniqueColumn(
+            'teachers',
+            'active_external_registration_number',
+            'teachers_active_external_registration_number_unique'
+        );
     }
 
     private function dropUniqueIndexForColumn(string $tableName, string $columnName): void
