@@ -99,10 +99,14 @@ class TeacherController extends Controller
 
     public function restore(int $id): RedirectResponse
     {
-        $teacher = $this->teacherService->restore($id);
+        try {
+            $teacher = $this->teacherService->restore($id);
 
-        return redirect()->route('admin.teachers.show', $teacher)
-            ->with('success', 'Teacher record restored.');
+            return redirect()->route('admin.teachers.show', $teacher)
+                ->with('success', 'Teacher record restored.');
+        } catch (TeacherException $e) {
+            return back()->withErrors(['general' => $e->getMessage()]);
+        }
     }
 
     public function assignClass(AssignClassRequest $request, Teacher $teacher): RedirectResponse
