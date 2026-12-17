@@ -145,10 +145,18 @@ class StudentService
      */
     public function restore(int $id): Student
     {
-        $student = Student::withTrashed()->findOrFail($id);
-        $student->restore();
-        $student->update(['status' => StudentStatus::Active]);
-        return $student->fresh(['class', 'stream', 'user']);
+        return DB::transaction(function () use ($id): Student {
+            $student = Student::withTrashed()->lockForUpdate()->findOrFail($id);
+            $student->restore();
+
+            // Preserve the student's pre-deletion status. Only active
+            // students should have an enabled portal account after restore.
+            $student->user?->update([
+                'is_active' => $student->status === StudentStatus::Active,
+            ]);
+
+            return $student->fresh(['class', 'stream', 'user']);
+        });
     }
 
     /**
