@@ -13,6 +13,8 @@ class Subject extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected $hidden = ['active_name', 'active_code'];
+
     protected $fillable = [
         'name',
         'code',
