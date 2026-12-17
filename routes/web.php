@@ -50,6 +50,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/change-password', [AuthController::class, 'changePassword'])->name('auth.password.change.submit');
 });
 
+// DocumentPolicy decides whether the authenticated owner, guardian, teacher,
+// or other permitted user may download a specific private document.
+Route::middleware(['auth', ForcePasswordChange::class, EnforceServiceStatus::class])
+    ->get('/documents/{document}/download', [DocumentController::class, 'download'])
+    ->name('documents.download');
+
 /*
 |--------------------------------------------------------------------------
 | Admin Routes
