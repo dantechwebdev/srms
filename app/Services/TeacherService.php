@@ -176,7 +176,8 @@ class TeacherService
     }
 
     /**
-     * Restore a soft-deleted teacher and reactivate their account.
+     * Restore a teacher without changing their employment status.
+     * Portal access is enabled only when the restored teacher is active.
      */
     public function restore(int $id): Teacher
     {
