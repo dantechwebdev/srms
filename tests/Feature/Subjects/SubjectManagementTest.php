@@ -91,7 +91,7 @@ class SubjectManagementTest extends TestCase
             $this->validPayload(['pass_mark' => 110, 'max_mark' => 100])
         );
 
-        $response->assertSessionHasErrors('general');
+        $response->assertSessionHasErrors('pass_mark');
     }
 
     public function test_admin_can_update_subject(): void
