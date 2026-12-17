@@ -22,7 +22,9 @@ class AdminSeeder extends Seeder
             );
         }
 
-        $password ??= 'Admin@12345';
+        if (! filled($password)) {
+            $password = 'Admin@12345';
+        }
 
         User::firstOrCreate(
             ['email' => $email],
