@@ -45,11 +45,11 @@ class SubjectService
      */
     public function create(CreateSubjectDTO $dto): Subject
     {
-        if (Subject::->where('code', $dto->code)->exists()) {
+        if (Subject::where('code', $dto->code)->exists()) {
             throw SubjectException::codeExists($dto->code);
         }
 
-        if (Subject::->where('name', $dto->name)->exists()) {
+        if (Subject::where('name', $dto->name)->exists()) {
             throw SubjectException::nameExists($dto->name);
         }
 
@@ -76,16 +76,14 @@ class SubjectService
      */
     public function update(Subject $subject, UpdateSubjectDTO $dto): Subject
     {
-        if (Subject::
-            ->where('code', $dto->code)
+        if (Subject::where('code', $dto->code)
             ->where('id', '!=', $subject->id)
             ->exists()
         ) {
             throw SubjectException::codeExists($dto->code);
         }
 
-        if (Subject::
-            ->where('name', $dto->name)
+        if (Subject::where('name', $dto->name)
             ->where('id', '!=', $subject->id)
             ->exists()
         ) {
