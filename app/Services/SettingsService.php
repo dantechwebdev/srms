@@ -172,7 +172,9 @@ class SettingsService
             ['key' => 'school_email',     'value' => '',                   'label' => 'Email',               'group' => 'contact'],
             ['key' => 'school_website',   'value' => '',                   'label' => 'Website',             'group' => 'contact'],
             // Academic
-            ['key' => 'pass_mark',        'value' => '40',                 'label' => 'Default Pass Mark',   'group' => 'academic'],
+            ['key' => 'current_year',     'value' => date('Y'),            'label' => 'Current Academic Year', 'group' => 'academic'],
+            ['key' => 'current_term',     'value' => 'First Term',          'label' => 'Current Term',          'group' => 'academic'],
+            ['key' => 'pass_mark',        'value' => '40',                 'label' => 'Default Pass Mark',     'group' => 'academic'],
             // Terminology / presentation labels (mandate Section 12)
             ['key' => 'label_class',      'value' => 'Class',              'label' => 'Label: Class',        'group' => 'terminology'],
             ['key' => 'label_stream',     'value' => 'Arm',                'label' => 'Label: Arm/Stream',   'group' => 'terminology'],
