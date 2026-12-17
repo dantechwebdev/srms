@@ -6,6 +6,7 @@ on:
       - feature/admissions-transfers
     paths:
       - composer.json
+      - config/database.php
       - .github/workflows/resolve-lock.yml
 
 permissions:
