@@ -3,6 +3,7 @@
 use App\Http\Middleware\AuthenticateProvider;
 use App\Http\Middleware\AuthenticatePublicApiKey;
 use App\Http\Middleware\EnforceServiceStatus;
+use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RequireRole;
 use Illuminate\Foundation\Application;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Share Inertia props on every response
         $middleware->web(append: [
+            EnsureActiveUser::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
 
