@@ -30,7 +30,8 @@ class TeacherDashboardController extends Controller
 
         $markedClassIds = Attendance::whereDate('date', $today)
             ->whereIn('class_id', $attendanceClassIds)
-            ->distinct('class_id')
+            ->select('class_id')
+            ->distinct()
             ->pluck('class_id');
 
         $pendingAttendance = $attendanceClasses
