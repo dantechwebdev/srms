@@ -113,15 +113,48 @@ class AdmissionAndTransferTest extends TestCase
         $this->assertSame($destination->id, $student->fresh()->class_id);
     }
 
-    public function test_outgoing_transfer_records_destination_and_changes_student_status(): void
+    public function test_outgoing_transfer_records_destination_changes_status_and_disables_portal_access(): void
     {
-        $student = Student::factory()->create();
+        $studentUser = User::factory()->create([
+            'role' => UserRole::Student,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+        $student = Student::factory()->create(['user_id' => $studentUser->id]);
+
         $this->actingAs($this->admin)->post('/admin/transfers/outgoing', [
             'student_id' => $student->id, 'other_school_name' => 'New Horizons',
             'transfer_date' => now()->toDateString(),
         ])->assertRedirect();
+
         $this->assertDatabaseHas('student_transfers', ['student_id' => $student->id, 'direction' => 'outgoing']);
         $this->assertSame('transferred', $student->fresh()->status->value);
+        $this->assertFalse($studentUser->fresh()->is_active);
+    }
+
+    public function test_returning_transferred_student_is_reactivated_by_incoming_transfer(): void
+    {
+        $studentUser = User::factory()->create([
+            'role' => UserRole::Student,
+            'is_active' => false,
+            'force_password_change' => false,
+        ]);
+        $student = Student::factory()->create([
+            'user_id' => $studentUser->id,
+            'status' => 'transferred',
+        ]);
+        $destination = SchoolClass::factory()->create();
+
+        $this->actingAs($this->admin)->post('/admin/transfers/incoming', [
+            'student_id' => $student->id,
+            'other_school_name' => 'Returning from Unity College',
+            'transfer_date' => now()->toDateString(),
+            'class_id' => $destination->id,
+        ])->assertRedirect();
+
+        $this->assertSame('active', $student->fresh()->status->value);
+        $this->assertSame($destination->id, $student->fresh()->class_id);
+        $this->assertTrue($studentUser->fresh()->is_active);
     }
 
     public function test_transferred_student_cannot_be_transferred_out_again(): void
