@@ -78,9 +78,9 @@ class StudentManagementTest extends TestCase
         $this->assertCount(2, $numbers->unique());
     }
 
-    public function test_duplicate_nemis_number_is_rejected(): void
+    public function test_duplicate_external_registration_number_is_rejected(): void
     {
-        Student::factory()->create(['nemis_number' => 'NEM123']);
+        Student::factory()->create(['external_registration_number' => 'NEM123']);
 
         $payload = [
             'first_name'            => 'Bob',
@@ -91,11 +91,11 @@ class StudentManagementTest extends TestCase
             'guardian_name'         => 'John Otieno',
             'guardian_phone'        => '+254700000002',
             'guardian_relationship' => 'Father',
-            'nemis_number'          => 'NEM123',
+            'external_registration_number' => 'NEM123',
         ];
 
         $response = $this->actingAs($this->admin)->post('/admin/students', $payload);
-        $response->assertSessionHasErrors('nemis_number');
+        $response->assertSessionHasErrors('external_registration_number');
     }
 
     public function test_admin_can_update_student(): void
