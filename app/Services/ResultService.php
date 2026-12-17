@@ -87,9 +87,10 @@ class ResultService
         }
 
         $submittedIds = array_keys($dto->entries);
-        $validIds = \App\Models\Student::query()
+        $validIds = Student::query()
             ->where('class_id', $session->class_id)
             ->when($dto->streamId, fn ($q) => $q->where('stream_id', $dto->streamId))
+            ->active()
             ->whereIn('id', $submittedIds)
             ->pluck('id')
             ->all();
