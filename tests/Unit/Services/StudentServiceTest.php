@@ -39,7 +39,7 @@ class StudentServiceTest extends TestCase
             guardianEmail:         null,
             guardianRelationship:  'Mother',
             address:               null,
-            nemisNumber:           $overrides['nemis_number'] ?? null,
+            externalRegistrationNumber: $overrides['external_registration_number'] ?? null,
             birthCertificateNumber: null,
             email:                 null,
             password:              null,
@@ -62,12 +62,12 @@ class StudentServiceTest extends TestCase
         $this->assertNotEquals($s1->admission_number, $s2->admission_number);
     }
 
-    public function test_create_throws_on_duplicate_nemis(): void
+    public function test_create_throws_on_duplicate_external_registration_number(): void
     {
-        Student::factory()->create(['nemis_number' => 'NEM-001']);
+        Student::factory()->create(['external_registration_number' => 'NEM-001']);
 
         $this->expectException(StudentException::class);
-        $this->service->create($this->makeDTO(['nemis_number' => 'NEM-001']));
+        $this->service->create($this->makeDTO(['external_registration_number' => 'NEM-001']));
     }
 
     public function test_archive_sets_status_to_archived(): void
