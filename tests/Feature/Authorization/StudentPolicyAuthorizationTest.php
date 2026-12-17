@@ -34,7 +34,7 @@ class StudentPolicyAuthorizationTest extends TestCase
         DB::table('teacher_classes')->insert([
             'teacher_id' => $teacher->id,
             'class_id' => $assignedClass->id,
-            'is_class_teacher' => false,
+            'is_class_teacher' => true,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
