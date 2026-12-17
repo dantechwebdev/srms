@@ -72,9 +72,10 @@ class AuthServiceTest extends TestCase
             UserRole::Admin->value => route('admin.dashboard'),
             UserRole::Teacher->value => route('teacher.dashboard'),
             UserRole::Student->value => route('student.dashboard'),
+            UserRole::Parent->value => route('parent.dashboard'),
         ];
 
-        foreach ([UserRole::Admin, UserRole::Teacher, UserRole::Student] as $role) {
+        foreach ([UserRole::Admin, UserRole::Teacher, UserRole::Student, UserRole::Parent] as $role) {
             $user = User::factory()->create(['role' => $role]);
 
             $this->assertSame(
