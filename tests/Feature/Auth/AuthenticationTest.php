@@ -126,10 +126,10 @@ class AuthenticationTest extends TestCase
         User::factory()->create(['email' => 'target@test.com']);
 
         for ($i = 0; $i < 5; $i++) {
-            $this->post('/login', ['email' => 'target@test.com', 'password' => 'wrong']);
+            $this->post('/login', ['email' => 'target@test.com', 'password' => 'wrong-password']);
         }
 
-        $response = $this->post('/login', ['email' => 'target@test.com', 'password' => 'wrong']);
+        $response = $this->post('/login', ['email' => 'target@test.com', 'password' => 'wrong-password']);
         $response->assertSessionHasErrors('email');
         $this->assertStringContainsString('Too many', session('errors')->get('email')[0]);
     }
