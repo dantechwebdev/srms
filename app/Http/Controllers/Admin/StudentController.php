@@ -113,9 +113,13 @@ class StudentController extends Controller
 
     public function restore(int $id): RedirectResponse
     {
-        $student = $this->studentService->restore($id);
+        try {
+            $student = $this->studentService->restore($id);
 
-        return redirect()->route('admin.students.show', $student)
-            ->with('success', 'Student record restored.');
+            return redirect()->route('admin.students.show', $student)
+                ->with('success', 'Student record restored.');
+        } catch (StudentException $e) {
+            return back()->withErrors(['general' => $e->getMessage()]);
+        }
     }
 }
