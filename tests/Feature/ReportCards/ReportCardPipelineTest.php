@@ -14,6 +14,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
+use Database\Seeders\GradingScaleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -31,6 +32,8 @@ class ReportCardPipelineTest extends TestCase
             'is_active'             => true,
             'force_password_change' => false,
         ]);
+
+        $this->seed(GradingScaleSeeder::class);
     }
 
     private function makeSessionWithResults(): array
@@ -87,7 +90,7 @@ class ReportCardPipelineTest extends TestCase
         $this->assertNotNull($card);
         $this->assertNotEmpty($card->snapshot);
         $this->assertEquals($student->full_name, $card->snapshot['student']['full_name']);
-        $this->assertEquals('B+', $card->snapshot['results']['subjects'][0]['grade']);
+        $this->assertEquals('A1', $card->snapshot['results']['subjects'][0]['grade']);
     }
 
     public function test_full_pipeline_draft_to_published(): void
