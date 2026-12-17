@@ -103,8 +103,20 @@ jobs:
       - name: Validate Composer manifests
         run: composer validate --no-check-publish
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
       - name: Install PHP dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build frontend assets
+        run: npm run build
 
       - name: Run test suite against MySQL
         run: php artisan test
