@@ -76,7 +76,7 @@ class TeacherManagementTest extends TestCase
         $this->assertTrue($user->force_password_change);
     }
 
-    public function test_duplicate_tsc_number_is_rejected(): void
+    public function test_duplicate_external_registration_number_is_rejected(): void
     {
         Teacher::factory()->create(['tsc_number' => 'TSC-001']);
 
