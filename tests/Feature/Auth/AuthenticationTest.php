@@ -46,7 +46,7 @@ class AuthenticationTest extends TestCase
 
         $response = $this->post('/login', [
             'email'    => 'admin@test.com',
-            'password' => 'wrong',
+            'password' => 'wrong-password',
         ]);
 
         $response->assertSessionHasErrors('email');
