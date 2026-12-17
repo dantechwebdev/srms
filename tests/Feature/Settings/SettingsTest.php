@@ -3,9 +3,11 @@
 namespace Tests\Feature\Settings;
 
 use App\Enums\UserRole;
+use App\Models\GradingScale;
 use App\Models\SchoolInfo;
 use App\Models\User;
 use App\Services\SettingsService;
+use Database\Seeders\GradingScaleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -89,6 +91,40 @@ class SettingsTest extends TestCase
 
         // Re-read — should get fresh value not cached
         $this->assertEquals('Busted', $service->get('school_name'));
+    }
+
+    public function test_grading_scale_seeder_preserves_an_administrators_active_scale(): void
+    {
+        $default = GradingScale::create([
+            'name' => 'WAEC 9-Point',
+            'is_active' => false,
+        ]);
+        $custom = GradingScale::create([
+            'name' => 'School 5-Point',
+            'is_active' => true,
+        ]);
+
+        $this->seed(GradingScaleSeeder::class);
+
+        $this->assertFalse($default->fresh()->is_active);
+        $this->assertTrue($custom->fresh()->is_active);
+    }
+
+    public function test_invalid_grading_scale_activation_does_not_deactivate_current_scale(): void
+    {
+        $active = GradingScale::create([
+            'name' => 'Current Scale',
+            'is_active' => true,
+        ]);
+
+        try {
+            app(SettingsService::class)->activateGradingScale(999999);
+            $this->fail('Expected a missing grading scale to be rejected.');
+        } catch (\\Illuminate\\Database\\Eloquent\\ModelNotFoundException) {
+            // Expected: no changes should be made for an invalid ID.
+        }
+
+        $this->assertTrue($active->fresh()->is_active);
     }
 
     public function test_teacher_cannot_access_settings(): void
