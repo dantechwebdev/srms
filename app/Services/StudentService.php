@@ -141,7 +141,8 @@ class StudentService
     }
 
     /**
-     * Restore a soft-deleted student.
+     * Restore a student without changing their pre-deletion status.
+     * Portal access is enabled only when the restored student is active.
      */
     public function restore(int $id): Student
     {
