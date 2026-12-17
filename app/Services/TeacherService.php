@@ -180,13 +180,18 @@ class TeacherService
      */
     public function restore(int $id): Teacher
     {
-        $teacher = Teacher::withTrashed()->findOrFail($id);
-        DB::transaction(function () use ($teacher): void {
+        return DB::transaction(function () use ($id): Teacher {
+            $teacher = Teacher::withTrashed()->lockForUpdate()->findOrFail($id);
             $teacher->restore();
-            $teacher->update(['status' => TeacherStatus::Active]);
-            $teacher->user?->update(['is_active' => true]);
+
+            // Do not turn an inactive, suspended, resigned, or retired
+            // teacher into an active one merely by restoring the record.
+            $teacher->user?->update([
+                'is_active' => $teacher->status === TeacherStatus::Active,
+            ]);
+
+            return $teacher->fresh(['user', 'classes', 'subjects']);
         });
-        return $teacher->fresh(['user', 'classes', 'subjects']);
     }
 
     /**
