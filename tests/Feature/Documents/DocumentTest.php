@@ -78,7 +78,7 @@ class DocumentTest extends TestCase
             'owner_type' => Student::class, 'owner_id' => $student->id, 'visibility' => 'owner_only',
         ]);
 
-        $this->actingAs($studentUser)->get("/admin/documents/{$document->id}/download")->assertOk();
+        $this->actingAs($studentUser)->get("/documents/{$document->id}/download")->assertOk();
     }
 
     public function test_student_cannot_view_another_students_owner_only_document(): void
@@ -92,7 +92,7 @@ class DocumentTest extends TestCase
             'owner_type' => Student::class, 'owner_id' => $otherStudent->id, 'visibility' => 'owner_only',
         ]);
 
-        $this->actingAs($studentUser)->get("/admin/documents/{$document->id}/download")->assertForbidden();
+        $this->actingAs($studentUser)->get("/documents/{$document->id}/download")->assertForbidden();
     }
 
     public function test_parent_can_view_their_childs_owner_only_document(): void
@@ -107,7 +107,7 @@ class DocumentTest extends TestCase
             'owner_type' => Student::class, 'owner_id' => $student->id, 'visibility' => 'owner_only',
         ]);
 
-        $this->actingAs($parentUser)->get("/admin/documents/{$document->id}/download")->assertOk();
+        $this->actingAs($parentUser)->get("/documents/{$document->id}/download")->assertOk();
     }
 
     public function test_parent_cannot_view_an_unrelated_students_document(): void
@@ -121,7 +121,7 @@ class DocumentTest extends TestCase
             'owner_type' => Student::class, 'owner_id' => $otherStudent->id, 'visibility' => 'owner_only',
         ]);
 
-        $this->actingAs($parentUser)->get("/admin/documents/{$document->id}/download")->assertForbidden();
+        $this->actingAs($parentUser)->get("/documents/{$document->id}/download")->assertForbidden();
     }
 
     public function test_staff_visibility_allows_teachers_but_not_students(): void
@@ -130,12 +130,12 @@ class DocumentTest extends TestCase
 
         $teacherUser = User::factory()->create(['role' => UserRole::Teacher]);
         Teacher::factory()->create(['user_id' => $teacherUser->id]);
-        $this->actingAs($teacherUser)->get("/admin/documents/{$document->id}/download")->assertOk();
+        $this->actingAs($teacherUser)->get("/documents/{$document->id}/download")->assertOk();
 
         $class = SchoolClass::factory()->create();
         $studentUser = User::factory()->create(['role' => UserRole::Student]);
         Student::factory()->create(['class_id' => $class->id, 'status' => 'active', 'user_id' => $studentUser->id]);
-        $this->actingAs($studentUser)->get("/admin/documents/{$document->id}/download")->assertForbidden();
+        $this->actingAs($studentUser)->get("/documents/{$document->id}/download")->assertForbidden();
     }
 
     public function test_public_visibility_allows_any_authenticated_role(): void
@@ -145,7 +145,7 @@ class DocumentTest extends TestCase
         $studentUser = User::factory()->create(['role' => UserRole::Student]);
         Student::factory()->create(['class_id' => $class->id, 'status' => 'active', 'user_id' => $studentUser->id]);
 
-        $this->actingAs($studentUser)->get("/admin/documents/{$document->id}/download")->assertOk();
+        $this->actingAs($studentUser)->get("/documents/{$document->id}/download")->assertOk();
     }
 
     public function test_only_admin_can_upload_or_delete(): void
