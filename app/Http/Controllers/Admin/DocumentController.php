@@ -11,6 +11,8 @@ use App\Models\Teacher;
 use App\Services\DocumentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -62,9 +64,16 @@ class DocumentController extends Controller
     {
         $this->authorize('view', $document);
 
-        return response($this->documents->streamableContents($document))
-            ->header('Content-Type', $document->mime_type ?? 'application/octet-stream')
-            ->header('Content-Disposition', 'inline; filename="' . ($document->original_filename ?? 'document') . '"');
+        $filename = $document->original_filename ?: 'document';
+
+        return response($this->documents->streamableContents($document), 200, [
+            'Content-Type' => $document->mime_type ?: 'application/octet-stream',
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                'inline',
+                $filename,
+                Str::ascii($filename)
+            ),
+        ]);
     }
 
     public function destroy(Document $document): RedirectResponse
