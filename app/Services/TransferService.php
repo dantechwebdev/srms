@@ -30,6 +30,7 @@ class TransferService
                 'processed_by' => $dto->processedBy,
             ]);
             $student->update(['status' => StudentStatus::Transferred]);
+            $student->user?->update(['is_active' => false]);
 
             return $transfer->load(['student', 'class', 'processedBy']);
         });
@@ -39,11 +40,15 @@ class TransferService
     {
         return DB::transaction(function () use ($dto): StudentTransfer {
             $student = Student::whereKey($dto->studentId)->lockForUpdate()->firstOrFail();
-            if ($student->status === StudentStatus::Transferred) {
-                throw TransferException::cannotTransferOutAlreadyTransferredStudent();
-            }
+            $wasTransferred = $student->status === StudentStatus::Transferred;
+
             if ($dto->classId) {
                 $student->update(['class_id' => $dto->classId]);
+            }
+
+            if ($wasTransferred) {
+                $student->update(['status' => StudentStatus::Active]);
+                $student->user?->update(['is_active' => true]);
             }
 
             return StudentTransfer::create([
