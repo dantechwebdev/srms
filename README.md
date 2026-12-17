@@ -40,11 +40,11 @@ npm run build  # production build
 php artisan serve
 ```
 
-Visit `http://localhost:8000` and log in with:
+Visit `http://localhost:8000` and log in with the local-development fallback:
 - **Email:** admin@example.com
 - **Password:** Admin@12345
 
-You will be required to change this password on first login — **do this immediately** before putting any real school data into the system.
+This fallback is for local development only. On a production installation, set `SRMS_ADMIN_EMAIL` and a strong `SRMS_ADMIN_PASSWORD` in the server environment before seeding. The production seeder refuses to create the first administrator without an explicit password. The account is still required to change its password on first login.
 
 ## Project Documentation
 
@@ -113,4 +113,4 @@ Tests are organised under `tests/Feature` (HTTP-level, per module) and `tests/Un
 |---|---|---|
 | Admin | admin@example.com | Admin@12345 |
 
-Change this password, and this email address, immediately on any real installation.
+These are local-development fallback credentials only. Production installations must set `SRMS_ADMIN_EMAIL` and `SRMS_ADMIN_PASSWORD` before the initial seed.
