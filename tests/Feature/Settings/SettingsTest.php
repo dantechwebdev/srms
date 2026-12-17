@@ -120,7 +120,7 @@ class SettingsTest extends TestCase
         try {
             app(SettingsService::class)->activateGradingScale(999999);
             $this->fail('Expected a missing grading scale to be rejected.');
-        } catch (\\Illuminate\\Database\\Eloquent\\ModelNotFoundException) {
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
             // Expected: no changes should be made for an invalid ID.
         }
 
