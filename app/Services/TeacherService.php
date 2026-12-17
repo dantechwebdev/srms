@@ -183,6 +183,15 @@ class TeacherService
     {
         return DB::transaction(function () use ($id): Teacher {
             $teacher = Teacher::withTrashed()->lockForUpdate()->findOrFail($id);
+
+            if ($teacher->external_registration_number
+                && Teacher::where('external_registration_number', $teacher->external_registration_number)
+                    ->where('id', '!=', $teacher->id)
+                    ->exists()
+            ) {
+                throw TeacherException::externalRegistrationNumberExists($teacher->external_registration_number);
+            }
+
             $teacher->restore();
 
             // Do not turn an inactive, suspended, resigned, or retired
