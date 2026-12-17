@@ -38,7 +38,7 @@ class TeacherServiceTest extends TestCase
             phone:          '+254700000000',
             qualification:  'B.Ed',
             specialization: 'Mathematics',
-            tscNumber:      $overrides['tsc_number'] ?? null,
+            externalRegistrationNumber: $overrides['external_registration_number'] ?? null,
             nationalId:     null,
             address:        null,
             email:          $overrides['email'] ?? "teacher{$i}@school.edu.ng",
@@ -59,11 +59,11 @@ class TeacherServiceTest extends TestCase
         $this->assertNotEquals($t1->employee_number, $t2->employee_number);
     }
 
-    public function test_create_throws_on_duplicate_tsc(): void
+    public function test_create_throws_on_duplicate_external_registration_number(): void
     {
-        Teacher::factory()->create(['tsc_number' => 'TSC-999']);
+        Teacher::factory()->create(['external_registration_number' => 'TSC-999']);
         $this->expectException(TeacherException::class);
-        $this->service->create($this->makeDTO(['tsc_number' => 'TSC-999']));
+        $this->service->create($this->makeDTO(['external_registration_number' => 'TSC-999']));
     }
 
     public function test_create_also_creates_portal_user(): void
