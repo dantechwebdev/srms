@@ -31,7 +31,7 @@ class UpdateTeacherRequest extends FormRequest
             'specialization'=> ['nullable', 'string', 'max:200'],
             'external_registration_number' => [
                 'nullable', 'string', 'max:50',
-                Rule::unique('teachers', 'external_registration_number')->ignore($teacherId),
+                Rule::unique('teachers', 'external_registration_number')->whereNull('deleted_at')->ignore($teacherId),
             ],
             'national_id'   => ['nullable', 'string', 'max:20'],
             'address'       => ['nullable', 'string', 'max:500'],
