@@ -130,7 +130,7 @@ php artisan migrate --force
 php artisan db:seed --force
 
 # Verify the configured administrator account exists
-php artisan tinker --execute="echo App\Models\User::where('email', env('SRMS_ADMIN_EMAIL'))->count();"
+php artisan tinker --execute="dump(App\Models\User::where('role', 'admin')->pluck('email'));"
 ```
 
 ---
