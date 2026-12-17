@@ -148,6 +148,15 @@ class StudentService
     {
         return DB::transaction(function () use ($id): Student {
             $student = Student::withTrashed()->lockForUpdate()->findOrFail($id);
+
+            if ($student->external_registration_number
+                && Student::where('external_registration_number', $student->external_registration_number)
+                    ->where('id', '!=', $student->id)
+                    ->exists()
+            ) {
+                throw StudentException::externalRegistrationNumberExists($student->external_registration_number);
+            }
+
             $student->restore();
 
             // Preserve the student's pre-deletion status. Only active
