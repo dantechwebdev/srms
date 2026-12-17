@@ -30,7 +30,7 @@ class CreateStudentRequest extends FormRequest
             'guardian_email'         => ['nullable', 'email', 'max:255'],
             'guardian_relationship'  => ['required', 'string', 'max:50'],
             'address'                => ['nullable', 'string', 'max:500'],
-            'external_registration_number' => ['nullable', 'string', 'max:50', 'unique:students,external_registration_number'],
+            'external_registration_number' => ['nullable', 'string', 'max:50', Rule::unique('students', 'external_registration_number')->whereNull('deleted_at')],
             'birth_certificate_number' => ['nullable', 'string', 'max:50'],
             // Portal account (optional)
             'email'                  => ['nullable', 'email', 'unique:users,email'],
