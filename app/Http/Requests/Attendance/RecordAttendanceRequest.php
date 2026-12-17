@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Attendance;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,11 +11,8 @@ class RecordAttendanceRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return in_array(
-            $this->user()->role->value,
-            ['admin', 'teacher'],
-            true
-        );
+        return $this->user() !== null
+            && in_array($this->user()->role, [UserRole::Admin, UserRole::Teacher], true);
     }
 
     public function rules(): array
