@@ -8,6 +8,8 @@ use App\Exceptions\StudentException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\CreateStudentRequest;
 use App\Http\Requests\Student\UpdateStudentRequest;
+use App\Models\SchoolClass;
+use App\Models\Stream;
 use App\Models\Student;
 use App\Services\StudentService;
 use Illuminate\Http\RedirectResponse;
@@ -30,13 +32,21 @@ class StudentController extends Controller
 
         return Inertia::render('Students/Index', [
             'students' => $students,
-            'filters'  => $request->only(['search', 'class_id', 'status', 'stream_id']),
+            'filters' => $request->only(['search', 'class_id', 'status', 'stream_id']),
         ]);
     }
 
     public function create(): Response
     {
-        return Inertia::render('Students/Create');
+        return Inertia::render('Students/Create', [
+            'classes' => SchoolClass::active()
+                ->orderBy('name')
+                ->get(['id', 'name']),
+
+            'streams' => Stream::active()
+                ->orderBy('name')
+                ->get(['id', 'name', 'class_id']),
+        ]);
     }
 
     public function store(CreateStudentRequest $request): RedirectResponse
@@ -86,6 +96,7 @@ class StudentController extends Controller
     {
         try {
             $this->studentService->delete($student);
+
             return redirect()->route('admin.students.index')
                 ->with('success', 'Student record deleted.');
         } catch (StudentException $e) {
@@ -96,12 +107,14 @@ class StudentController extends Controller
     public function archive(Student $student): RedirectResponse
     {
         $this->studentService->archive($student);
+
         return back()->with('success', 'Student has been archived.');
     }
 
     public function restore(int $id): RedirectResponse
     {
         $student = $this->studentService->restore($id);
+
         return redirect()->route('admin.students.show', $student)
             ->with('success', 'Student record restored.');
     }

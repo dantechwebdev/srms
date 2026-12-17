@@ -26,7 +26,7 @@ class SchoolClass extends Model
     {
         return [
             'is_active' => 'boolean',
-            'capacity'  => 'integer',
+            'capacity' => 'integer',
         ];
     }
 
@@ -43,21 +43,21 @@ class SchoolClass extends Model
 
     public function teachers(): BelongsToMany
     {
-        return $this->belongsToMany(Teacher::class, 'teacher_classes')
-                    ->withPivot('is_class_teacher')
-                    ->withTimestamps();
+        return $this->belongsToMany(Teacher::class, 'teacher_classes', 'class_id', 'teacher_id')
+            ->withPivot('is_class_teacher')
+            ->withTimestamps();
     }
 
     public function classTeacher()
     {
-        return $this->belongsToMany(Teacher::class, 'teacher_classes')
-                    ->wherePivot('is_class_teacher', true)
-                    ->withTimestamps();
+        return $this->belongsToMany(Teacher::class, 'teacher_classes', 'class_id', 'teacher_id')
+            ->wherePivot('is_class_teacher', true)
+            ->withTimestamps();
     }
 
     public function subjects(): BelongsToMany
     {
-        return $this->belongsToMany(Subject::class, 'class_subjects')->withTimestamps();
+        return $this->belongsToMany(Subject::class, 'class_subjects', 'class_id', 'subject_id')->withTimestamps();
     }
 
     // Scopes

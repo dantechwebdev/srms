@@ -13,7 +13,7 @@ export default function TeachersEdit({ teacher }) {
         phone:          teacher.phone,
         qualification:  teacher.qualification ?? '',
         specialization: teacher.specialization ?? '',
-        tsc_number:     teacher.tsc_number ?? '',
+        external_registration_number:     teacher.external_registration_number ?? '',
         national_id:    teacher.national_id ?? '',
         address:        teacher.address ?? '',
         status:         teacher.status,

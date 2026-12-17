@@ -27,26 +27,31 @@ class Subject extends Model
     protected function casts(): array
     {
         return [
-            'is_active'     => 'boolean',
+            'is_active' => 'boolean',
             'is_compulsory' => 'boolean',
-            'pass_mark'     => 'integer',
-            'max_mark'      => 'integer',
-            'category'      => SubjectCategory::class,
+            'pass_mark' => 'integer',
+            'max_mark' => 'integer',
+            'category' => SubjectCategory::class,
         ];
     }
 
     // Relationships
+
     public function classes(): BelongsToMany
     {
-        return $this->belongsToMany(SchoolClass::class, 'class_subjects')
-                    ->withTimestamps();
+        return $this->belongsToMany(
+            SchoolClass::class,
+            'class_subjects',
+            'subject_id',
+            'class_id'
+        )->withTimestamps();
     }
 
     public function teachers(): BelongsToMany
     {
         return $this->belongsToMany(Teacher::class, 'teacher_subjects')
-                    ->withPivot('class_id', 'stream_id')
-                    ->withTimestamps();
+            ->withPivot('class_id', 'stream_id')
+            ->withTimestamps();
     }
 
     public function results(): HasMany
@@ -69,7 +74,7 @@ class Subject extends Model
     {
         return $query->where(function ($q) use ($term) {
             $q->where('name', 'like', "%{$term}%")
-              ->orWhere('code', 'like', "%{$term}%");
+                ->orWhere('code', 'like', "%{$term}%");
         });
     }
 

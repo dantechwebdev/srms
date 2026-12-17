@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\ServiceProvider;
 
 return [
 
@@ -53,12 +54,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
-    'providers' => [
-        /*
-         * Laravel Framework Service Providers...
-         * Auto-discovered via composer.json extra.laravel — kept minimal here.
-         */
-    ],
+    'providers' => ServiceProvider::defaultProviders()->toArray(),
 
     'aliases' => Facade::defaultAliases()->merge([
         // 'Example' => App\Facades\Example::class,

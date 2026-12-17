@@ -41,9 +41,9 @@ class Teacher extends Model
     {
         return [
             'date_of_birth' => 'date',
-            'date_joined'   => 'date',
-            'status'        => TeacherStatus::class,
-            'gender'        => Gender::class,
+            'date_joined' => 'date',
+            'status' => TeacherStatus::class,
+            'gender' => Gender::class,
         ];
     }
 
@@ -56,15 +56,15 @@ class Teacher extends Model
     public function subjects(): BelongsToMany
     {
         return $this->belongsToMany(Subject::class, 'teacher_subjects')
-                    ->withPivot('class_id', 'stream_id')
-                    ->withTimestamps();
+            ->withPivot('class_id', 'stream_id')
+            ->withTimestamps();
     }
 
     public function classes(): BelongsToMany
     {
-        return $this->belongsToMany(SchoolClass::class, 'teacher_classes')
-                    ->withPivot('is_class_teacher')
-                    ->withTimestamps();
+        return $this->belongsToMany(SchoolClass::class, 'teacher_classes', 'teacher_id', 'class_id')
+            ->withPivot('is_class_teacher')
+            ->withTimestamps();
     }
 
     public function classTeacherOf(): HasMany
@@ -82,10 +82,10 @@ class Teacher extends Model
     {
         return $query->where(function ($q) use ($term) {
             $q->where('first_name', 'like', "%{$term}%")
-              ->orWhere('last_name', 'like', "%{$term}%")
-              ->orWhere('employee_number', 'like', "%{$term}%")
-              ->orWhere('external_registration_number', 'like', "%{$term}%")
-              ->orWhere('email', 'like', "%{$term}%");
+                ->orWhere('last_name', 'like', "%{$term}%")
+                ->orWhere('employee_number', 'like', "%{$term}%")
+                ->orWhere('external_registration_number', 'like', "%{$term}%")
+                ->orWhere('email', 'like', "%{$term}%");
         });
     }
 
