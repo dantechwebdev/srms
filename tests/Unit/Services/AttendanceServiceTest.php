@@ -148,20 +148,21 @@ class AttendanceServiceTest extends TestCase
             AttendanceStatus::Present,
             AttendanceStatus::Absent,
         ];
+        $endDate = Carbon::parse('2025-01-10');
 
         foreach ($statuses as $i => $status) {
             Attendance::create([
                 'student_id' => $student->id,
                 'class_id'   => $class->id,
-                'date'       => now()->subDays($i)->toDateString(),
+                'date'       => $endDate->copy()->subDays($i)->toDateString(),
                 'status'     => $status,
             ]);
         }
 
         $summary = $this->service->studentSummary(
             $student->id,
-            now()->subDays(10)->toDateString(),
-            now()->toDateString(),
+            '2025-01-01',
+            '2025-01-10',
         );
 
         $this->assertEquals(4, $summary['total']);
@@ -178,14 +179,14 @@ class AttendanceServiceTest extends TestCase
         Attendance::create([
             'student_id' => $student->id,
             'class_id'   => $class->id,
-            'date'       => today()->toDateString(),
+            'date'       => '2025-01-10',
             'status'     => AttendanceStatus::Late,
         ]);
 
         $summary = $this->service->studentSummary(
             $student->id,
-            today()->toDateString(),
-            today()->toDateString(),
+            '2025-01-10',
+            '2025-01-10',
         );
 
         $this->assertEquals(100.0, $summary['percentage']);
