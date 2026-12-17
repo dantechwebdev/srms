@@ -7,8 +7,10 @@ use App\Enums\UserRole;
 use App\Models\Attendance;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AttendanceTest extends TestCase
@@ -142,27 +144,37 @@ class AttendanceTest extends TestCase
         ]);
     }
 
-    public function test_teacher_can_record_attendance(): void
+    public function test_class_teacher_can_record_attendance_for_an_assigned_class(): void
     {
-        $teacher = User::factory()->teacher()->create([
+        $teacherUser = User::factory()->teacher()->create([
             'is_active' => true, 'force_password_change' => false,
         ]);
-        $class    = $this->makeClass();
+        $teacher = Teacher::factory()->create(['user_id' => $teacherUser->id]);
+        $class = $this->makeClass();
         $students = $this->makeStudents($class);
-        $date     = today()->toDateString();
+        $date = today()->toDateString();
+
+        DB::table('teacher_classes')->insert([
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'is_class_teacher' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $entries = [];
-        foreach ($students as $s) {
-            $entries[$s->id] = ['status' => 'present'];
+        foreach ($students as $student) {
+            $entries[$student->id] = ['status' => 'present'];
         }
 
-        $response = $this->actingAs($teacher)->post('/admin/attendance', [
+        $response = $this->actingAs($teacherUser)->post('/teacher/attendance', [
             'class_id' => $class->id,
-            'date'     => $date,
-            'entries'  => $entries,
+            'date' => $date,
+            'entries' => $entries,
         ]);
 
         $response->assertRedirect();
+        $this->assertDatabaseCount('attendances', $students->count());
     }
 
     public function test_student_cannot_record_attendance(): void
