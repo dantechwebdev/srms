@@ -41,6 +41,7 @@ class StudentService
         return DB::transaction(function () use ($dto): Student {
             $student = Student::create([
                 'user_id'                => null,
+            'school_level_id'        => $dto->schoolLevelId,
                 'admission_number'       => $this->generateAdmissionNumber(),
                 'first_name'             => $dto->firstName,
                 'last_name'              => $dto->lastName,
@@ -82,8 +83,6 @@ class StudentService
             'middle_name'            => $dto->middleName,
             'date_of_birth'          => $dto->dateOfBirth,
             'gender'                 => $dto->gender,
-            'class_id'               => $dto->classId,
-            'stream_id'              => $dto->streamId,
             'guardian_name'          => $dto->guardianName,
             'guardian_phone'         => $dto->guardianPhone,
             'guardian_email'         => $dto->guardianEmail,
