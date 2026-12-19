@@ -73,7 +73,7 @@ class AuthService
             UserRole::Admin => route('admin.dashboard'),
             UserRole::Teacher => route('teacher.dashboard'),
             UserRole::Student => route('student.dashboard'),
-            UserRole::Parent => route('parent.dashboard'),
+            UserRole::Parent => route('auth.login'),
         };
     }
 
