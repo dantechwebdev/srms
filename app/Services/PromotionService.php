@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Enums\PromotionStatus;
 use App\Enums\StudentStatus;
+use App\Models\AcademicSession;
+use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentPromotion;
@@ -78,6 +80,26 @@ class PromotionService
                 'approved_by'    => $approvedBy,
                 'promoted_at'    => now(),
             ]);
+
+            if ($targetClass && in_array($status, [PromotionStatus::Promoted, PromotionStatus::Repeated], true)) {
+                $targetSession = AcademicSession::where('start_year', $toYear)->first();
+                if (! $targetSession) {
+                    throw new InvalidArgumentException('Create the destination academic session before approving this promotion.');
+                }
+
+                Enrollment::updateOrCreate(
+                    [
+                        'student_id' => $student->id,
+                        'academic_session_id' => $targetSession->id,
+                    ],
+                    [
+                        'class_id' => $targetClass->id,
+                        'stream_id' => $toStreamId,
+                        'status' => 'active',
+                        'enrolled_on' => now()->toDateString(),
+                    ]
+                );
+            }
 
             // Update student record
             $newStatus = match($status) {
