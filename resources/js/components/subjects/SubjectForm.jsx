@@ -27,7 +27,8 @@ export default function SubjectForm({ data, setData, errors, schoolLevels = [] }
                             value={data.school_level_id}
                             onChange={e => {
                                 setData('school_level_id', e.target.value)
-                                setData('section', '')
+                                const nextLevel = schoolLevels.find((level) => String(level.id) === e.target.value)
+                                setData('section', nextLevel?.code === 'secondary' ? '' : 'general')
                             }}
                             error={errors?.school_level_id}
                         >
