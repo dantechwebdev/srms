@@ -14,7 +14,7 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable, SoftDeletes;
 
-    protected $appends = ['is_admin', 'is_teacher', 'is_student', 'is_parent'];
+    protected $appends = ['is_admin', 'is_level_admin', 'is_teacher', 'is_student', 'is_parent'];
 
     protected $fillable = [
         'name',
@@ -84,6 +84,11 @@ class User extends Authenticatable
     public function getIsAdminAttribute(): bool
     {
         return $this->role === UserRole::Admin;
+    }
+
+    public function getIsLevelAdminAttribute(): bool
+    {
+        return $this->role === UserRole::LevelAdmin;
     }
 
     public function getIsTeacherAttribute(): bool
