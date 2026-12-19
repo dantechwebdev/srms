@@ -66,14 +66,14 @@ This fallback is for local development only. On a production installation, set `
 - School-facing terminology (e.g. calling a stream an "Arm" or a "House") is a presentation label under Settings, not a second code path — the underlying domain concept never changes
 
 **People and access:**
-- Admin, Teacher, Student, and Parent/Guardian roles, each with their own dashboard and routes
-- A student may have more than one linked guardian; a guardian may have more than one child — both are real, tested cases, not assumptions
-- Object-level authorization throughout, enforced in services, not just at the route-middleware layer: a teacher acts only on classes/subjects they're actually assigned to; a parent sees only their own linked children; provider access is entirely separate from school-user authentication
+- Super Admin, Level Admin, Class Teacher, and Student roles, with role-scoped dashboards and routes
+- Guardian/contact records can link to students for emergency, pickup, and school-office use; guardians do not have login accounts or a parent portal
+- Object-level authorization throughout, enforced in services, not just at the route-middleware layer: a teacher acts only on classes/subjects they're actually assigned to; student access is restricted to the student's own records; guardian contact records grant no portal access; provider access is entirely separate from school-user authentication
 
 **Academics:**
 - Per-session enrollment history (`enrollments`) alongside the existing promotion ledger, so "what class was this student in during session X" is a direct query, not a reconstruction
 - Configurable grading: a school defines its own grading scale and score bands (WAEC-style A1–F9 ships as the default) — nothing about the grade boundaries is hardcoded in PHP
-- The report-card engine: Draft → Generated → Locked → Published → Revoked, immutable JSON snapshots with SHA-256 content hashing, full audit trail, and a rate-limited PIN-gated public portal for parents/students to view results without a full login
+- The report-card engine: Draft → Generated → Locked → Published → Revoked, immutable JSON snapshots with SHA-256 content hashing, full audit trail, and a rate-limited PIN-gated report-card access flow, controlled by Super Admin settings; no parent portal exists
 - Attendance, recorded per class/term, with the same object-level authorization as results
 
 **Operations:**
@@ -114,3 +114,8 @@ Tests are organised under `tests/Feature` (HTTP-level, per module) and `tests/Un
 | Admin | admin@example.com | Admin@12345 |
 
 These are local-development fallback credentials only. Production installations must set `SRMS_ADMIN_EMAIL` and `SRMS_ADMIN_PASSWORD` before the initial seed.
+
+
+## Guardian records and portal policy
+
+SRMS deliberately has **no parent/guardian portal**. Guardian information is maintained as contact, emergency, and pickup data in student records only. Student attendance, historical information, and published results belong in the student portal; report-card PIN access remains configurable by Super Admin. Public school announcements are displayed on the public-facing website. Legacy parent-role values are retained only for safe compatibility with existing databases and do not enable login or portal access.
