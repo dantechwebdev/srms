@@ -339,6 +339,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::get('/teachers/assignments', [LevelAdminTeacherAssignmentController::class, 'index'])->name('teachers.assignments');
         Route::post('/teachers/class-teacher', [LevelAdminTeacherAssignmentController::class, 'assignClassTeacher'])->name('teachers.class-teacher');
         Route::post('/teachers/subject', [LevelAdminTeacherAssignmentController::class, 'assignSubjectTeacher'])->name('teachers.subject');
+        Route::delete('/teachers/assignments/{assignmentId}', [LevelAdminTeacherAssignmentController::class, 'endAssignment'])->whereNumber('assignmentId')->name('teachers.assignments.end');
 
     });
 
