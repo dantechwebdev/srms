@@ -14,10 +14,13 @@ class ClassManagementTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+    private SchoolLevel $primary;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
         $this->admin = User::factory()->create([
             'role'                  => UserRole::Admin,
             'is_active'             => true,
@@ -38,13 +41,14 @@ class ClassManagementTest extends TestCase
     {
         $response = $this->actingAs($this->admin)->post('/admin/classes', [
             'name'      => 'JSS1',
-            'level'     => 'JSS1',
+            'level'     => 'Primary 1',
+            'school_level_id' => $this->primary->id,
             'capacity'  => 45,
             'is_active' => true,
         ]);
 
         $response->assertRedirect();
-        $this->assertDatabaseHas('school_classes', ['name' => 'JSS1', 'capacity' => 45]);
+        $this->assertDatabaseHas('school_classes', ['name' => 'JSS1', 'school_level_id' => $this->primary->id, 'capacity' => 45]);
     }
 
     public function test_duplicate_class_name_rejected(): void
@@ -53,6 +57,7 @@ class ClassManagementTest extends TestCase
 
         $response = $this->actingAs($this->admin)->post('/admin/classes', [
             'name'     => 'JSS1',
+            'school_level_id' => $this->primary->id,
             'capacity' => 40,
         ]);
 
@@ -65,6 +70,8 @@ class ClassManagementTest extends TestCase
 
         $response = $this->actingAs($this->admin)->put("/admin/classes/{$class->id}", [
             'name'      => 'JSS1 Updated',
+            'school_level_id' => $this->primary->id,
+            'section' => null,
             'capacity'  => 50,
             'is_active' => true,
         ]);
