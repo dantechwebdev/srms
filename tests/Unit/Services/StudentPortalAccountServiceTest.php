@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services;
 
 use App\Enums\UserRole;
+use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Services\StudentPortalAccountService;
@@ -16,17 +17,19 @@ class StudentPortalAccountServiceTest extends TestCase
     use RefreshDatabase;
 
     private SchoolLevel $primary;
+    private SchoolClass $class;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->primary->update(['is_active' => true]);
+        $this->class = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
     }
 
     public function test_level_admin_account_issuance_generates_one_time_credentials(): void
     {
-        $student = Student::factory()->create(['status' => 'active', 'user_id' => null, 'school_level_id' => $this->primary->id]);
+        $student = Student::factory()->create(['status' => 'active', 'user_id' => null, 'school_level_id' => $this->primary->id, 'class_id' => $this->class->id]);
         $result = app(StudentPortalAccountService::class)->issue($student);
 
         $this->assertStringStartsWith('SRM-STU-', $result->loginId);
