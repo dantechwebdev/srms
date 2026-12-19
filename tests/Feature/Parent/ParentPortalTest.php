@@ -1,11 +1,11 @@
 <?php
 
-namespace Tests\\Feature\\Parent;
+namespace Tests\Feature\Parent;
 
-use App\\Enums\\UserRole;
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Tests\\TestCase;
+use App\Enums\UserRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class ParentPortalTest extends TestCase
 {
