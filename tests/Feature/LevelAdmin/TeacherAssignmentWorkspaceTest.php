@@ -103,7 +103,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
     public function test_level_admin_cannot_assign_class_teacher_to_another_level(): void
     {
-        $this->session();
+        $this->currentAcademicSession();
         $class = SchoolClass::factory()->create([
             'school_level_id' => $this->secondary->id,
             'section' => 'junior',
@@ -124,7 +124,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
     public function test_level_admin_can_assign_subject_teacher_for_offered_subject(): void
     {
-        $this->session();
+        $this->currentAcademicSession();
         $class = SchoolClass::factory()->create([
             'school_level_id' => $this->primary->id,
             'section' => 'general',
@@ -156,7 +156,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
     public function test_level_admin_can_replace_class_teacher_while_preserving_inactive_history(): void
     {
-        $session = $this->session();
+        $session = $this->currentAcademicSession();
         $class = SchoolClass::factory()->create([
             'school_level_id' => $this->primary->id,
             'section' => 'general',
@@ -200,7 +200,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
     public function test_level_admin_can_end_class_teacher_assignment_without_deleting_history(): void
     {
-        $session = $this->session();
+        $session = $this->currentAcademicSession();
         $class = SchoolClass::factory()->create([
             'school_level_id' => $this->primary->id,
             'section' => 'general',
