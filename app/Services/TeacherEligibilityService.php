@@ -189,6 +189,24 @@ class TeacherEligibilityService
                 ]);
             }
 
+            // The existing teacher dashboard and object-level access use
+            // teacher_classes as the teacher's class-membership projection.
+            // Add membership without ever demoting an existing Class Teacher.
+            $teacherClass = DB::table('teacher_classes')
+                ->where('teacher_id', $teacher->id)
+                ->where('class_id', $class->id)
+                ->first();
+
+            if (! $teacherClass) {
+                DB::table('teacher_classes')->insert([
+                    'teacher_id' => $teacher->id,
+                    'class_id' => $class->id,
+                    'is_class_teacher' => false,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
             return $assignment;
         });
     }
