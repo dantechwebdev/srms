@@ -123,7 +123,7 @@ export default function SubjectsIndex({ subjects }) {
                                                                 {subject.code}
                                                             </code>
                                                         </td>
-                                                        <td className="text-slate-600 text-xs">{subject.schoolLevel?.name ?? 'Unassigned'}{subject.section ? ` · ${subject.section === 'junior' ? 'Junior' : 'Senior'}` : ''}</td>
+                                                        <td className="text-slate-600 text-xs">{subject.school_level?.name ?? 'Unassigned'}{subject.section ? ` · ${subject.section === 'junior' ? 'Junior' : 'Senior'}` : ''}</td>
                                                         <td className="text-slate-600 text-xs">
                                                             {subject.pass_mark} / {subject.max_mark}
                                                         </td>
