@@ -185,7 +185,7 @@ export default function AdminLayout({ children, title }) {
                 {(flash?.success || flash?.error || flash?.warning) && (
                     <div className="px-6 pt-4">
                         {flash.success && (
-                            <div className="flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800 mb-2">
+                            <div className="flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800 mb-2 whitespace-pre-line">
                                 <CheckCircleIcon className="w-4 h-4 shrink-0" />
                                 {flash.success}
                             </div>
