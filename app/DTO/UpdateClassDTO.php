@@ -7,6 +7,8 @@ final readonly class UpdateClassDTO
     public function __construct(
         public string  $name,
         public ?string $level,
+        public int $schoolLevelId,
+        public ?string $section,
         public int     $capacity,
         public bool    $isActive,
     ) {}
@@ -16,6 +18,8 @@ final readonly class UpdateClassDTO
         return new self(
             name:     $data['name'],
             level:    $data['level'] ?? null,
+            schoolLevelId: (int) $data['school_level_id'],
+            section: $data['section'] ?? null,
             capacity: (int) $data['capacity'],
             isActive: (bool) ($data['is_active'] ?? true),
         );
