@@ -4,6 +4,7 @@ namespace Tests\Feature\Promotions;
 
 use App\Enums\UserRole;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Models\StudentPromotion;
 use App\Models\User;
@@ -15,10 +16,13 @@ class PromotionTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+    private SchoolLevel $primary;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
         $this->admin = User::factory()->create([
             'role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false,
         ]);
@@ -26,11 +30,11 @@ class PromotionTest extends TestCase
 
     public function test_bulk_promotion_moves_all_active_students(): void
     {
-        $from = SchoolClass::factory()->create(['name' => 'JSS1']);
-        $to   = SchoolClass::factory()->create(['name' => 'JSS2']);
+        $from = SchoolClass::factory()->create(['name' => 'JSS1', 'school_level_id' => $this->primary->id]);
+        $to   = SchoolClass::factory()->create(['name' => 'JSS2', 'school_level_id' => $this->primary->id]);
 
-        Student::factory()->count(5)->create(['class_id' => $from->id, 'status' => 'active']);
-        Student::factory()->create(['class_id' => $from->id, 'status' => 'archived']); // should not be promoted
+        Student::factory()->count(5)->create(['class_id' => $from->id, 'school_level_id' => $this->primary->id, 'status' => 'active']);
+        Student::factory()->create(['class_id' => $from->id, 'school_level_id' => $this->primary->id, 'status' => 'archived']); // should not be promoted
 
         $response = $this->actingAs($this->admin)->post('/admin/promotions/bulk', [
             'from_class_id' => $from->id,
@@ -47,7 +51,7 @@ class PromotionTest extends TestCase
 
     public function test_cannot_promote_to_same_class(): void
     {
-        $class = SchoolClass::factory()->create();
+        $class = SchoolClass::factory()->create(['school_level_id' => $this->primary->id]);
 
         $response = $this->actingAs($this->admin)->post('/admin/promotions/bulk', [
             'from_class_id' => $class->id,
