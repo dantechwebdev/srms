@@ -72,6 +72,8 @@ export default function SchoolLevelsIndex({ levels = [] }) {
                                             {level.admin && (
                                                 <span className="mt-2 block text-xs text-slate-500">
                                                     Assigned: {level.admin.name} · {level.admin.login_id}
+                                                    <br />Recovery: {level.admin.recovery_method ? `${level.admin.recovery_method}: ${level.admin.recovery_contact}` : 'Not configured'}
+                                                    <br />{level.admin.recovery_verified_at ? 'Recovery verified' : 'Recovery unverified'}
                                                 </span>
                                             )}
                                         </span>
