@@ -144,6 +144,11 @@ class TeacherEligibilityTest extends TestCase
             'subject_id' => $subject->id,
             'class_id' => $class->id,
         ]);
+        $this->assertDatabaseHas('teacher_classes', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'is_class_teacher' => false,
+        ]);
     }
 
     public function test_session_class_teacher_assignment_updates_live_attendance_authority(): void
