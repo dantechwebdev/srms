@@ -63,6 +63,23 @@ class PromotionService
             $student, $fromClassId, $toClassId, $fromStreamId, $toStreamId,
             $fromYear, $toYear, $approvedBy, $status, $remarks
         ): StudentPromotion {
+            $previousEnrollmentStatus = match ($status) {
+                PromotionStatus::Graduated => 'graduated',
+                PromotionStatus::Withdrawn => 'withdrawn',
+                PromotionStatus::Repeated => 'repeated',
+                default => 'promoted',
+            };
+
+            $previousSession = AcademicSession::where('start_year', $fromYear)->first();
+            if ($previousSession) {
+                Enrollment::where('student_id', $student->id)
+                    ->where('academic_session_id', $previousSession->id)
+                    ->update([
+                        'status' => $previousEnrollmentStatus,
+                        'left_on' => now()->toDateString(),
+                    ]);
+            }
+
             $targetClass = $status === PromotionStatus::Graduated ? null : SchoolClass::findOrFail($toClassId);
             if ($targetClass && ! $targetClass->school_level_id) {
                 throw new InvalidArgumentException('The destination class must belong to a school level before promotion.');
