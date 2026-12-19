@@ -19,6 +19,7 @@ use App\Http\Controllers\Public\WebsiteController as PublicWebsiteController;
 use App\Http\Controllers\LevelAdmin\DashboardController as LevelAdminDashboardController;
 use App\Http\Controllers\LevelAdmin\StudentController as LevelAdminStudentController;
 use App\Http\Controllers\LevelAdmin\TeacherAssignmentController as LevelAdminTeacherAssignmentController;
+use App\Http\Controllers\LevelAdmin\CalendarController as LevelAdminCalendarController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -342,6 +343,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::get('/students', [LevelAdminStudentController::class, 'index'])->name('students.index');
         Route::put('/students/{student}/class', [LevelAdminStudentController::class, 'assignClass'])->name('students.assign-class');
         Route::post('/students/{student}/portal-account', [LevelAdminStudentController::class, 'issuePortalAccount'])->name('students.portal-account');
+        Route::get('/calendar', [LevelAdminCalendarController::class, 'index'])->name('calendar.index');
         Route::get('/teachers/assignments', [LevelAdminTeacherAssignmentController::class, 'index'])->name('teachers.assignments');
         Route::post('/teachers/class-teacher', [LevelAdminTeacherAssignmentController::class, 'assignClassTeacher'])->name('teachers.class-teacher');
         Route::post('/teachers/subject', [LevelAdminTeacherAssignmentController::class, 'assignSubjectTeacher'])->name('teachers.subject');
