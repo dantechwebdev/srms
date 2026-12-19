@@ -197,4 +197,29 @@ class TeacherAssignmentWorkspaceTest extends TestCase
         ]);
     }
 
+
+    public function test_level_admin_can_end_class_teacher_assignment_without_deleting_history(): void
+    {
+        $session = $this->session();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $teacher = $this->eligibleTeacher($class);
+        $assignment = app(TeacherEligibilityService::class)->assignClassTeacher($teacher, $class, $session);
+
+        $this->actingAs($this->levelAdmin)->delete('/level-admin/teachers/assignments/'.$assignment->id)
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'id' => $assignment->id,
+            'is_active' => false,
+        ]);
+        $this->assertDatabaseHas('teacher_classes', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'is_class_teacher' => false,
+        ]);
+    }
+
 }
