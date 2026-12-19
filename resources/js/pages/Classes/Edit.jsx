@@ -7,7 +7,7 @@ export default function ClassesEdit({ class: cls, schoolLevels = [] }) {
         name:      cls.name,
         level:     cls.level ?? '',
         school_level_id: String(cls.school_level_id ?? ''),
-        section: cls.section ?? '',
+        section: cls.section ?? (cls.schoolLevel?.code === 'secondary' ? '' : 'general'),
         capacity:  cls.capacity,
         is_active: cls.is_active,
     })
@@ -52,7 +52,8 @@ export default function ClassesEdit({ class: cls, schoolLevels = [] }) {
                                 value={data.school_level_id}
                                 onChange={(e) => {
                                     setData('school_level_id', e.target.value)
-                                    setData('section', '')
+                                    const nextLevel = schoolLevels.find((level) => String(level.id) === e.target.value)
+                                    setData('section', nextLevel?.code === 'secondary' ? '' : 'general')
                                 }}
                             >
                                 <option value="">Choose a level</option>
