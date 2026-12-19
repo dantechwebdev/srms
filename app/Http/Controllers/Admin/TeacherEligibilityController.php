@@ -1,16 +1,16 @@
 <?php
 
-namespace App\\Http\\Controllers\\Admin;
+namespace App\Http\Controllers\Admin;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\SchoolLevel;
-use App\\Models\\Subject;
-use App\\Models\\Teacher;
-use App\\Services\\TeacherEligibilityService;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
-use Inertia\\Inertia;
-use Inertia\\Response;
+use App\Http\Controllers\Controller;
+use App\Models\SchoolLevel;
+use App\Models\Subject;
+use App\Models\Teacher;
+use App\Services\TeacherEligibilityService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class TeacherEligibilityController extends Controller
 {
