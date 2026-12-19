@@ -52,7 +52,7 @@ class LevelAdminStudentManagementTest extends TestCase
 
     public function test_level_admin_can_assign_student_to_a_class_in_their_level(): void
     {
-        AcademicSession::create([
+        $session = AcademicSession::create([
             'name' => '2026/2027',
             'start_year' => 2026,
             'end_year' => 2027,
@@ -75,7 +75,7 @@ class LevelAdminStudentManagementTest extends TestCase
         $this->assertSame($class->id, $student->fresh()->class_id);
         $this->assertDatabaseHas('enrollments', [
             'student_id' => $student->id,
-            'academic_session_id' => 1,
+            'academic_session_id' => $session->id,
             'class_id' => $class->id,
         ]);
     }
