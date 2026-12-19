@@ -188,6 +188,8 @@ class SubjectService
             throw SubjectException::levelMismatch();
         }
 
+        app(TeacherEligibilityService::class)->assertEligibleForClass($teacher, $class, $subject);
+
         // Allow a teacher to teach same subject in different classes (unique: teacher+subject+class)
         $exists = DB::table('teacher_subjects')
             ->where('teacher_id', $teacher->id)
