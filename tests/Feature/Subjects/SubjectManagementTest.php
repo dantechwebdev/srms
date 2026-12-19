@@ -13,6 +13,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -32,6 +33,21 @@ class SubjectManagementTest extends TestCase
             'role'                  => UserRole::Admin,
             'is_active'             => true,
             'force_password_change' => false,
+        ]);
+    }
+
+    private function qualifyTeacherForSubject(Teacher $teacher, SchoolClass $class, Subject $subject): void
+    {
+        $class->update(['school_level_id' => $this->primary->id, 'section' => 'general']);
+        $subject->update(['school_level_id' => $this->primary->id, 'section' => 'general']);
+        $class->subjects()->syncWithoutDetaching([$subject->id]);
+        DB::table('teacher_level_eligibilities')->insert([
+            'teacher_id' => $teacher->id, 'school_level_id' => $this->primary->id, 'section' => 'general',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('teacher_subject_eligibilities')->insert([
+            'teacher_id' => $teacher->id, 'subject_id' => $subject->id,
+            'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 
@@ -171,6 +187,7 @@ class SubjectManagementTest extends TestCase
         $subject = Subject::factory()->create();
         $class   = SchoolClass::factory()->create();
         $teacher = Teacher::factory()->create();
+        $this->qualifyTeacherForSubject($teacher, $class, $subject);
 
         $response = $this->actingAs($this->admin)->post(
             "/admin/subjects/teachers/{$teacher->id}/assign",
