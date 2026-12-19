@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\ProviderSettingsController;
 use App\Http\Controllers\Admin\DataExportController;
 use App\Http\Controllers\Admin\WebsiteSettingsController;
 use App\Http\Controllers\Public\WebsiteController as PublicWebsiteController;
+use App\Http\Controllers\LevelAdmin\DashboardController as LevelAdminDashboardController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -310,6 +311,18 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
             Route::get('/sessions/{session}/entry',  [TeacherResultEntryController::class, 'entrySheet'])->name('entry');
             Route::post('/save',                     [TeacherResultEntryController::class, 'save'])->name('save');
         });
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Level Admin Workspace
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':level_admin', EnforceServiceStatus::class])
+    ->prefix('level-admin')
+    ->name('level-admin.')
+    ->group(function () {
+        Route::get('/dashboard', [LevelAdminDashboardController::class, 'index'])->name('dashboard');
     });
 
 /*
