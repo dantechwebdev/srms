@@ -7,6 +7,7 @@ use App\DTO\SubmitAdmissionDTO;
 use App\Enums\Gender;
 use App\Exceptions\AdmissionException;
 use App\Models\Admission;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,11 @@ class AdmissionService
                 throw AdmissionException::cannotApproveWithoutClass();
             }
 
+            $intendedClass = SchoolClass::findOrFail($record->intended_class_id);
+            if (! $intendedClass->school_level_id) {
+                throw AdmissionException::intendedClassNotAllocatedToLevel();
+            }
+
             $student = $this->students->create(new CreateStudentDTO(
                 firstName: $record->first_name,
                 lastName: $record->last_name,
@@ -69,8 +75,7 @@ class AdmissionService
                 dateOfBirth: $record->date_of_birth,
                 gender: Gender::from($record->gender),
                 admissionDate: now(),
-                classId: $record->intended_class_id,
-                streamId: null,
+                schoolLevelId: (int) $intendedClass->school_level_id,
                 guardianName: $record->guardian_name,
                 guardianPhone: $record->guardian_phone,
                 guardianEmail: $record->guardian_email,
