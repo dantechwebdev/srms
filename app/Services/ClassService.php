@@ -8,6 +8,7 @@ use App\DTO\UpdateClassDTO;
 use App\DTO\UpdateStreamDTO;
 use App\Exceptions\ClassException;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Stream;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,10 @@ class ClassService
      */
     public function createClass(CreateClassDTO $dto): SchoolClass
     {
+        if (! SchoolLevel::active()->whereKey($dto->schoolLevelId)->exists()) {
+            throw new \\InvalidArgumentException('Choose an active school level for this class.');
+        }
+
         if (SchoolClass::where('name', $dto->name)->exists()) {
             throw ClassException::nameExists($dto->name);
         }
@@ -58,6 +63,10 @@ class ClassService
      */
     public function updateClass(SchoolClass $class, UpdateClassDTO $dto): SchoolClass
     {
+        if (! SchoolLevel::active()->whereKey($dto->schoolLevelId)->exists()) {
+            throw new \\InvalidArgumentException('Choose an active school level for this class.');
+        }
+
         if (SchoolClass::where('name', $dto->name)
             ->where('id', '!=', $class->id)
             ->exists()
