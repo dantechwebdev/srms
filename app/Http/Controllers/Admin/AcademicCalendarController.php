@@ -62,8 +62,8 @@ class AcademicCalendarController extends Controller
     public function updateSharedTerm(Request $request, Term $term): RedirectResponse
     {
         $data = $request->validate([
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date'],
+            'start_date' => ['present', 'nullable', 'date'],
+            'end_date' => ['present', 'nullable', 'date'],
         ]);
 
         if ($data['start_date'] && $data['end_date'] && $data['start_date'] > $data['end_date']) {
