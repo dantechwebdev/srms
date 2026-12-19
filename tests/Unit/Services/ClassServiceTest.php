@@ -6,6 +6,7 @@ use App\DTO\CreateClassDTO;
 use App\DTO\CreateStreamDTO;
 use App\Exceptions\ClassException;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Services\ClassService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
