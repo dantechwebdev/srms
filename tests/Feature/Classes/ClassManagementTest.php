@@ -51,6 +51,37 @@ class ClassManagementTest extends TestCase
         $this->assertDatabaseHas('school_classes', ['name' => 'JSS1', 'school_level_id' => $this->primary->id, 'capacity' => 45]);
     }
 
+    public function test_secondary_classes_require_junior_or_senior_section(): void
+    {
+        $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $secondary->update(['is_active' => true]);
+
+        $response = $this->actingAs($this->admin)->post('/admin/classes', [
+            'name' => 'JSS1',
+            'level' => 'JSS1',
+            'school_level_id' => $secondary->id,
+            'capacity' => 40,
+            'is_active' => true,
+        ]);
+
+        $response->assertSessionHasErrors('section');
+
+        $this->actingAs($this->admin)->post('/admin/classes', [
+            'name' => 'JSS1',
+            'level' => 'JSS1',
+            'school_level_id' => $secondary->id,
+            'section' => 'junior',
+            'capacity' => 40,
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('school_classes', [
+            'name' => 'JSS1',
+            'school_level_id' => $secondary->id,
+            'section' => 'junior',
+        ]);
+    }
+
     public function test_duplicate_class_name_rejected(): void
     {
         SchoolClass::factory()->create(['name' => 'JSS1']);
