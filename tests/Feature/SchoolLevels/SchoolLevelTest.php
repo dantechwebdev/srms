@@ -68,6 +68,31 @@ class SchoolLevelTest extends TestCase
         ]);
     }
 
+    public function test_level_admin_dashboard_only_counts_records_in_its_assigned_level(): void
+    {
+        $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $level->update(['is_active' => true]);
+
+        $user = User::factory()->create([
+            'role' => UserRole::LevelAdmin,
+            'school_level_id' => $level->id,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+
+        $class = SchoolClass::factory()->create(['school_level_id' => $level->id]);
+        \\App\\Models\\Student::factory()->create(['class_id' => $class->id]);
+
+        $response = $this->actingAs($user)->get('/level-admin/dashboard');
+
+        $response->assertOk()->assertInertia(fn ($page) => $page
+            ->component('LevelAdmin/Dashboard')
+            ->where('schoolLevel.code', 'primary')
+            ->where('stats.classes', 1)
+            ->where('stats.students', 1)
+        );
+    }
+
     public function test_level_admin_user_and_class_can_be_scoped_to_a_school_level(): void
     {
         $level = SchoolLevel::where('code', 'secondary')->firstOrFail();
