@@ -5,6 +5,8 @@ namespace Tests\Feature\Teachers;
 use App\Enums\UserRole;
 use App\Models\SchoolClass;
 use App\Models\Teacher;
+use App\Models\SchoolLevel;
+use Illuminate\Support\Facades\DB;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,6 +24,16 @@ class TeacherManagementTest extends TestCase
             'role'                  => UserRole::Admin,
             'is_active'             => true,
             'force_password_change' => false,
+        ]);
+    }
+
+    private function qualify(Teacher $teacher, SchoolClass $class): void
+    {
+        $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $class->update(['school_level_id' => $level->id, 'section' => 'general']);
+        DB::table('teacher_level_eligibilities')->insert([
+            'teacher_id' => $teacher->id, 'school_level_id' => $level->id, 'section' => 'general',
+            'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 
@@ -123,6 +135,7 @@ class TeacherManagementTest extends TestCase
     {
         $teacher = Teacher::factory()->create();
         $class   = SchoolClass::factory()->create();
+        $this->qualify($teacher, $class);
 
         $this->actingAs($this->admin)->post("/admin/teachers/{$teacher->id}/assign-class", [
             'class_id'        => $class->id,
@@ -140,6 +153,8 @@ class TeacherManagementTest extends TestCase
         $teacher1 = Teacher::factory()->create();
         $teacher2 = Teacher::factory()->create();
         $class    = SchoolClass::factory()->create();
+        $this->qualify($teacher1, $class);
+        $this->qualify($teacher2, $class);
 
         $this->actingAs($this->admin)->post("/admin/teachers/{$teacher1->id}/assign-class", [
             'class_id' => $class->id, 'is_class_teacher' => true,
