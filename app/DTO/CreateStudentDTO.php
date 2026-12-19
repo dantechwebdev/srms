@@ -23,8 +23,6 @@ final readonly class CreateStudentDTO
         public ?string        $address,
         public ?string        $externalRegistrationNumber,
         public ?string        $birthCertificateNumber,
-        public ?string        $email,
-        public ?string        $password,
     ) {}
 
     public static function fromRequest(array $data): self
@@ -45,8 +43,6 @@ final readonly class CreateStudentDTO
             address:               $data['address'] ?? null,
             externalRegistrationNumber: $data['external_registration_number'] ?? null,
             birthCertificateNumber: $data['birth_certificate_number'] ?? null,
-            email:                 $data['email'] ?? null,
-            password:              $data['password'] ?? null,
         );
     }
 }
