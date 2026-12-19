@@ -77,11 +77,15 @@ class AuthService
         };
     }
 
-    public function updatePassword(User $user, string $newPassword): void
+    public function updatePassword(User $user, string $newPassword, ?string $recoveryMethod = null, ?string $recoveryContact = null): void
     {
         $user->update([
             'password' => Hash::make($newPassword),
             'force_password_change' => false,
+            'account_activated_at' => now(),
+            'recovery_method' => $recoveryMethod,
+            'recovery_contact' => $recoveryContact,
+            'recovery_verified_at' => null,
         ]);
     }
 
