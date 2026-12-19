@@ -48,12 +48,13 @@ class TeacherController extends Controller
     public function store(CreateTeacherRequest $request): RedirectResponse
     {
         try {
-            $teacher = $this->teacherService->create(
+            $creation = $this->teacherService->createWithCredentials(
                 CreateTeacherDTO::fromRequest($request->validated())
             );
+            $teacher = $creation->teacher;
 
             return redirect()->route('admin.teachers.show', $teacher)
-                ->with('success', "Teacher {$teacher->full_name} registered. Employee No: {$teacher->employee_number}");
+                ->with('success', "Teacher {$teacher->full_name} registered. Employee No: {$teacher->employee_number}.\n\nInitial Login ID: {$creation->loginId}\nTemporary password: {$creation->temporaryPassword}\n\nCopy these credentials now. The temporary password will not be shown again and must be changed on first login.");
         } catch (TeacherException|\InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
