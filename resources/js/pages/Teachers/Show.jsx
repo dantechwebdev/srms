@@ -85,6 +85,24 @@ export default function TeachersShow({ teacher, classes = [] }) {
                         </dl>
                     </div>
 
+                    {/* Portal access and recovery details */}
+                    {teacher.user && (
+                        <div className="card p-6">
+                            <h3 className="font-semibold text-slate-800 mb-4">Portal Access</h3>
+                            <dl className="space-y-3">
+                                <InfoRow label="Login ID" value={teacher.user.login_id} />
+                                <InfoRow label="Account status" value={teacher.user.is_active ? 'Active' : 'Disabled'} />
+                                <InfoRow label="Activation" value={teacher.user.account_activated_at ? new Date(teacher.user.account_activated_at).toLocaleString() : 'First login pending'} />
+                                <InfoRow label="Recovery method" value={teacher.user.recovery_method} />
+                                <InfoRow label="Recovery contact" value={teacher.user.recovery_contact} />
+                                <InfoRow label="Recovery verification" value={teacher.user.recovery_verified_at ? 'Verified' : 'Not verified'} />
+                            </dl>
+                            <p className="mt-3 text-xs text-slate-500">
+                                Only the initial temporary password is shown when the account is issued. Current passwords are never retrievable.
+                            </p>
+                        </div>
+                    )}
+
                     {/* Class Assignments */}
                     <div className="card p-6">
                         <h3 className="font-semibold text-slate-800 mb-4">Class Assignments</h3>
