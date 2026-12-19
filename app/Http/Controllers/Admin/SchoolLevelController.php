@@ -28,6 +28,10 @@ class SchoolLevelController extends Controller
                     'name' => $level->users->first()->name,
                     'login_id' => $level->users->first()->login_id,
                     'is_active' => $level->users->first()->is_active,
+                    'recovery_method' => $level->users->first()->recovery_method,
+                    'recovery_contact' => $level->users->first()->recovery_contact,
+                    'recovery_verified_at' => $level->users->first()->recovery_verified_at,
+                    'account_activated_at' => $level->users->first()->account_activated_at,
                 ]
                 : null,
         ]);
