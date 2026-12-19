@@ -61,7 +61,6 @@ class StudentController extends Controller
     {
         return Inertia::render('Students/Show', [
             'student' => $student->load(['class', 'stream', 'user', 'schoolLevel']),
-            'schoolLevels' => SchoolLevel::orderBy('sort_order')->get(['id', 'code', 'name']),
         ]);
     }
 
@@ -69,6 +68,7 @@ class StudentController extends Controller
     {
         return Inertia::render('Students/Edit', [
             'student' => $student->load(['class', 'stream', 'user', 'schoolLevel']),
+            'schoolLevels' => SchoolLevel::orderBy('sort_order')->get(['id', 'code', 'name']),
         ]);
     }
 
