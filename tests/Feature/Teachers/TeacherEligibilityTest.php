@@ -221,4 +221,45 @@ class TeacherEligibilityTest extends TestCase
         $service->assertEligibleForClass($crossSectionTeacher, $seniorClass);
     }
 
+
+    public function test_active_subject_assignment_prevents_revoking_required_eligibility(): void
+    {
+        $teacher = Teacher::factory()->create();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $subject = Subject::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+            'is_active' => true,
+        ]);
+        $class->subjects()->attach($subject->id);
+        $session = AcademicSession::create([
+            'name' => '2092/2093',
+            'start_year' => 2092,
+            'end_year' => 2093,
+            'is_current' => true,
+        ]);
+        $service = app(TeacherEligibilityService::class);
+        $service->syncEligibility($teacher, [
+            ['school_level_id' => $this->primary->id, 'sections' => []],
+        ], [$subject->id]);
+        $service->assignSubject($teacher, $class, $subject, $session);
+
+        try {
+            $service->syncEligibility($teacher, [
+                ['school_level_id' => $this->primary->id, 'sections' => []],
+            ], []);
+            $this->fail('Active subject assignments must not lose their required subject eligibility.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('subject_ids', $exception->errors());
+        }
+
+        $this->assertDatabaseHas('teacher_subject_eligibilities', [
+            'teacher_id' => $teacher->id,
+            'subject_id' => $subject->id,
+        ]);
+    }
+
 }
