@@ -326,18 +326,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':st
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
     });
 
-// Parent/guardian self-service. A distinct `/parent` prefix, separate from
-// the public, unauthenticated `/portal` PIN-gated report-card access
-// further below — this group requires a real login.
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':parent', EnforceServiceStatus::class])
-    ->prefix('parent')
-    ->name('parent.')
-    ->group(function () {
-        Route::get('/dashboard',             [ParentDashboardController::class, 'index'])->name('dashboard');
-        Route::get('/students/{student}',    [ParentStudentController::class, 'show'])->name('students.show');
-    });
-
-/*
+// No parent portal routes: guardians remain student contact records only.\n\n/*
 |--------------------------------------------------------------------------
 | Public School Website (mandate Sections 12-14)
 |--------------------------------------------------------------------------
