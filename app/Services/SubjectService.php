@@ -13,6 +13,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class SubjectService
 {
@@ -47,7 +48,7 @@ class SubjectService
     public function create(CreateSubjectDTO $dto): Subject
     {
         if (! SchoolLevel::active()->whereKey($dto->schoolLevelId)->exists()) {
-            throw new \\InvalidArgumentException('Choose an active school level for this subject.');
+            throw new InvalidArgumentException('Choose an active school level for this subject.');
         }
 
         if (Subject::where('code', $dto->code)->where('school_level_id', $dto->schoolLevelId)->where('section', $dto->section)->exists()) {
@@ -84,7 +85,7 @@ class SubjectService
     public function update(Subject $subject, UpdateSubjectDTO $dto): Subject
     {
         if (! SchoolLevel::active()->whereKey($dto->schoolLevelId)->exists()) {
-            throw new \\InvalidArgumentException('Choose an active school level for this subject.');
+            throw new InvalidArgumentException('Choose an active school level for this subject.');
         }
 
         if (Subject::where('code', $dto->code)
@@ -97,6 +98,8 @@ class SubjectService
         }
 
         if (Subject::where('name', $dto->name)
+            ->where('school_level_id', $dto->schoolLevelId)
+            ->where('section', $dto->section)
             ->where('id', '!=', $subject->id)
             ->exists()
         ) {
@@ -177,6 +180,14 @@ class SubjectService
      */
     public function assignToTeacher(Teacher $teacher, AssignSubjectToTeacherDTO $dto): void
     {
+        $subject = Subject::findOrFail($dto->subjectId);
+        $class = SchoolClass::findOrFail($dto->classId);
+        if (($subject->school_level_id || $class->school_level_id)
+            && ($subject->school_level_id !== $class->school_level_id || $subject->section !== $class->section)
+        ) {
+            throw SubjectException::levelMismatch();
+        }
+
         // Allow a teacher to teach same subject in different classes (unique: teacher+subject+class)
         $exists = DB::table('teacher_subjects')
             ->where('teacher_id', $teacher->id)
