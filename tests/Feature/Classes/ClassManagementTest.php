@@ -4,6 +4,7 @@ namespace Tests\Feature\Classes;
 
 use App\Enums\UserRole;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
