@@ -25,6 +25,7 @@ class User extends Authenticatable
         'account_activated_at',
         'password',
         'role',
+        'school_level_id',
         'is_active',
         'last_login_at',
         'force_password_change',
@@ -47,6 +48,11 @@ class User extends Authenticatable
             'force_password_change' => 'boolean',
             'role'              => UserRole::class,
         ];
+    }
+
+    public function schoolLevel(): BelongsTo
+    {
+        return $this->belongsTo(SchoolLevel::class);
     }
 
     public function student(): HasOne
