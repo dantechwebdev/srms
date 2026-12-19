@@ -27,6 +27,14 @@ class DocumentTest extends TestCase
         $this->admin = User::factory()->create(['role' => UserRole::Admin]);
     }
 
+    private function createDocumentWithFile(array $attributes = []): Document
+    {
+        $document = Document::factory()->create($attributes);
+        Storage::disk('local')->put($document->file_path, 'Test document contents');
+
+        return $document;
+    }
+
     public function test_admin_can_upload_a_document(): void
     {
         $file = UploadedFile::fake()->create('notice.pdf', 500, 'application/pdf');
@@ -74,7 +82,7 @@ class DocumentTest extends TestCase
         $studentUser = User::factory()->create(['role' => UserRole::Student]);
         $student = Student::factory()->create(['class_id' => $class->id, 'status' => 'active', 'user_id' => $studentUser->id]);
 
-        $document = Document::factory()->create([
+        $document = $this->createDocumentWithFile([
             'owner_type' => Student::class, 'owner_id' => $student->id, 'visibility' => 'owner_only',
         ]);
 
