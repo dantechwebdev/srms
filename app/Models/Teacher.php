@@ -74,6 +74,21 @@ class Teacher extends Model
         return $this->hasMany(TeacherClass::class)->where('is_class_teacher', true);
     }
 
+    public function levelEligibilities(): HasMany
+    {
+        return $this->hasMany(TeacherLevelEligibility::class);
+    }
+
+    public function subjectEligibilities(): HasMany
+    {
+        return $this->hasMany(TeacherSubjectEligibility::class);
+    }
+
+    public function sessionAssignments(): HasMany
+    {
+        return $this->hasMany(TeacherAssignment::class);
+    }
+
     // Scopes
     public function scopeActive($query)
     {
