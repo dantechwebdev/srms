@@ -71,7 +71,7 @@ export default function SchoolLevelsIndex({ levels = [] }) {
                                             </span>
                                             {level.admin && (
                                                 <span className="mt-2 block text-xs text-slate-500">
-                                                    Assigned: {level.admin.name}
+                                                    Assigned: {level.admin.name} · {level.admin.login_id}
                                                 </span>
                                             )}
                                         </span>
