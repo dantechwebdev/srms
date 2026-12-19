@@ -2,15 +2,13 @@ import { Head, Link, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import StudentForm from '../../components/students/StudentForm'
 
-export default function StudentsEdit({ student, classes = [], streams = [] }) {
+export default function StudentsEdit({ student, schoolLevels = [] }) {
     const { data, setData, put, processing, errors } = useForm({
         first_name:               student.first_name,
         last_name:                student.last_name,
         middle_name:              student.middle_name ?? '',
         date_of_birth:            student.date_of_birth,
         gender:                   student.gender,
-        class_id:                 student.class_id ?? '',
-        stream_id:                student.stream_id ?? '',
         guardian_name:            student.guardian_name,
         guardian_phone:           student.guardian_phone,
         guardian_email:           student.guardian_email ?? '',
@@ -52,8 +50,8 @@ export default function StudentsEdit({ student, classes = [], streams = [] }) {
 
                     <StudentForm
                         student={data}
-                        classes={classes}
-                        streams={streams}
+                        schoolLevels={schoolLevels}
+                        isEdit
                         onSubmit={setData}
                         processing={processing}
                         errors={errors}
