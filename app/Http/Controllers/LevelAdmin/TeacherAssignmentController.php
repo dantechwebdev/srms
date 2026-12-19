@@ -25,6 +25,7 @@ class TeacherAssignmentController extends Controller
         $session = AcademicSession::current()->first();
         $classes = SchoolClass::active()
             ->where('school_level_id', $levelId)
+            ->with('subjects:id,name,code,school_level_id,section')
             ->orderBy('name')
             ->get(['id', 'name', 'section', 'school_level_id']);
 
@@ -45,6 +46,7 @@ class TeacherAssignmentController extends Controller
                 });
             })
             ->orderBy('first_name')
+            ->with(['levelEligibilities:id,teacher_id,school_level_id,section', 'subjectEligibilities:id,teacher_id,subject_id'])
             ->orderBy('last_name')
             ->get(['id', 'first_name', 'last_name', 'employee_number']);
 
