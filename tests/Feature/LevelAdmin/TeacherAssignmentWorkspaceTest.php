@@ -153,4 +153,48 @@ class TeacherAssignmentWorkspaceTest extends TestCase
             'is_active' => true,
         ]);
     }
+
+    public function test_level_admin_can_replace_class_teacher_while_preserving_inactive_history(): void
+    {
+        $session = $this->session();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $previousTeacher = $this->eligibleTeacher($class);
+        $nextTeacher = $this->eligibleTeacher($class);
+
+        app(TeacherEligibilityService::class)->assignClassTeacher($previousTeacher, $class, $session);
+
+        $this->actingAs($this->levelAdmin)->post('/level-admin/teachers/class-teacher', [
+            'teacher_id' => $nextTeacher->id,
+            'class_id' => $class->id,
+            'term_id' => null,
+            'replace_existing' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'teacher_id' => $previousTeacher->id,
+            'class_id' => $class->id,
+            'assignment_type' => 'class_teacher',
+            'is_active' => false,
+        ]);
+        $this->assertDatabaseHas('teacher_assignments', [
+            'teacher_id' => $nextTeacher->id,
+            'class_id' => $class->id,
+            'assignment_type' => 'class_teacher',
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseHas('teacher_classes', [
+            'teacher_id' => $nextTeacher->id,
+            'class_id' => $class->id,
+            'is_class_teacher' => true,
+        ]);
+        $this->assertDatabaseMissing('teacher_classes', [
+            'teacher_id' => $previousTeacher->id,
+            'class_id' => $class->id,
+            'is_class_teacher' => true,
+        ]);
+    }
+
 }
