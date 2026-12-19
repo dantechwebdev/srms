@@ -4,7 +4,7 @@ import { Field, Input } from '../../components/ui'
 
 export default function ClassesCreate({ schoolLevels = [] }) {
     const { data, setData, post, processing, errors } = useForm({
-        name: '', level: '', school_level_id: schoolLevels[0]?.id?.toString() ?? '', section: '', capacity: 40, is_active: true,
+        name: '', level: '', school_level_id: schoolLevels[0]?.id?.toString() ?? '', section: schoolLevels[0]?.code === 'secondary' ? '' : 'general', capacity: 40, is_active: true,
     })
 
     const selectedLevel = schoolLevels.find((level) => String(level.id) === String(data.school_level_id))
@@ -56,7 +56,8 @@ export default function ClassesCreate({ schoolLevels = [] }) {
                                 value={data.school_level_id}
                                 onChange={(e) => {
                                     setData('school_level_id', e.target.value)
-                                    setData('section', '')
+                                    const nextLevel = schoolLevels.find((level) => String(level.id) === e.target.value)
+                                    setData('section', nextLevel?.code === 'secondary' ? '' : 'general')
                                 }}
                             >
                                 <option value="">Choose a level</option>
