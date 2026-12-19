@@ -115,7 +115,7 @@ class DocumentTest extends TestCase
             'owner_type' => Student::class, 'owner_id' => $student->id, 'visibility' => 'owner_only',
         ]);
 
-        $this->actingAs($parentUser)->get("/documents/{$document->id}/download")->assertOk();
+        $this->actingAs($parentUser)->get("/documents/{$document->id}/download")->assertForbidden();
     }
 
     public function test_parent_cannot_view_an_unrelated_students_document(): void
