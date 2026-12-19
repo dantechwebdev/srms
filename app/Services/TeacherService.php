@@ -148,6 +148,8 @@ class TeacherService
      */
     public function assignToClass(Teacher $teacher, SchoolClass $class, bool $isClassTeacher = false): void
     {
+        app(TeacherEligibilityService::class)->assertEligibleForClass($teacher, $class);
+
         if ($isClassTeacher) {
             // Ensure no other teacher is class teacher for this class
             $existing = $class->teachers()
