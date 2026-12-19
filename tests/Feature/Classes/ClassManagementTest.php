@@ -44,6 +44,7 @@ class ClassManagementTest extends TestCase
             'name'      => 'JSS1',
             'level'     => 'Primary 1',
             'school_level_id' => $this->primary->id,
+            'section' => 'general',
             'capacity'  => 45,
             'is_active' => true,
         ]);
@@ -103,7 +104,7 @@ class ClassManagementTest extends TestCase
         $response = $this->actingAs($this->admin)->put("/admin/classes/{$class->id}", [
             'name'      => 'JSS1 Updated',
             'school_level_id' => $this->primary->id,
-            'section' => null,
+            'section' => 'general',
             'capacity'  => 50,
             'is_active' => true,
         ]);
