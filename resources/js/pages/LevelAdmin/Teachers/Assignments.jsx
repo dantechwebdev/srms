@@ -67,6 +67,7 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                     </div>
 
                     {!session && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">There is no active academic session. Ask the Super Admin to set the current session before making assignments.</div>}
+                    {!classes.length && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">No active classes are configured for this level yet. The Super Admin must set up classes and their offered subjects first.</div>}
 
                     <div className="grid gap-5 lg:grid-cols-2">
                         <section className="card space-y-4 p-6">
@@ -97,7 +98,7 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                         {terms.map(term => <option key={term.id} value={term.id}>{term.name}</option>)}
                                     </select>
                                 </Field>
-                                <button disabled={!session || classTeacherForm.processing} className="btn-primary w-full">{classTeacherForm.processing ? 'Saving…' : 'Appoint Class Teacher'}</button>
+                                <button disabled={!session || !classes.length || classTeacherForm.processing} className="btn-primary w-full">{classTeacherForm.processing ? 'Saving…' : 'Appoint Class Teacher'}</button>
                             </form>
                         </section>
 
@@ -137,7 +138,7 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                         {terms.map(term => <option key={term.id} value={term.id}>{term.name}</option>)}
                                     </select>
                                 </Field>
-                                <button disabled={!session || subjectTeacherForm.processing} className="btn-primary w-full">{subjectTeacherForm.processing ? 'Saving…' : 'Assign Subject Teacher'}</button>
+                                <button disabled={!session || !classes.length || subjectTeacherForm.processing} className="btn-primary w-full">{subjectTeacherForm.processing ? 'Saving…' : 'Assign Subject Teacher'}</button>
                             </form>
                         </section>
                     </div>
