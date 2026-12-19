@@ -134,4 +134,31 @@ class AcademicCalendarTest extends TestCase
             'notes' => null,
         ], $this->admin->id);
     }
+
+    public function test_attendance_term_resolution_uses_level_specific_calendar_dates(): void
+    {
+        $secondTerm = Term::create([
+            'academic_session_id' => $this->session->id,
+            'name' => 'Second Term',
+            'sequence' => 2,
+            'start_date' => '2095-01-10',
+            'end_date' => '2095-04-10',
+            'is_current' => true,
+        ]);
+        $this->term->update(['is_current' => false]);
+
+        app(AcademicCalendarService::class)->saveLevelCalendarOverride($this->primary, $this->term, [
+            'start_date' => '2094-09-05',
+            'end_date' => '2094-12-18',
+            'holiday_dates' => [],
+            'midterm_start_date' => null,
+            'midterm_end_date' => null,
+            'notes' => null,
+        ], $this->admin->id);
+
+        $calendar = app(AcademicCalendarService::class);
+        $this->assertSame($this->term->id, $calendar->termForDate('2094-09-03', $this->secondary)?->id);
+        $this->assertSame($secondTerm->id, $calendar->termForDate('2094-09-03', $this->primary)?->id);
+    }
+
 }
