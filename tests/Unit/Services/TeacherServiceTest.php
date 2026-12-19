@@ -75,6 +75,18 @@ class TeacherServiceTest extends TestCase
         $this->assertTrue($teacher->user->force_password_change);
     }
 
+    public function test_initial_credentials_are_returned_once_and_only_the_hash_is_stored(): void
+    {
+        $creation = $this->service->createWithCredentials($this->makeDTO());
+
+        $this->assertStringStartsWith('SRM-TCH-', $creation->loginId);
+        $this->assertNotEmpty($creation->temporaryPassword);
+        $this->assertSame($creation->loginId, $creation->teacher->user->login_id);
+        $this->assertTrue(Hash::check($creation->temporaryPassword, $creation->teacher->user->password));
+        $this->assertNotSame($creation->temporaryPassword, $creation->teacher->user->password);
+        $this->assertTrue($creation->teacher->user->force_password_change);
+    }
+
     public function test_assign_to_class_creates_pivot_record(): void
     {
         $teacher = Teacher::factory()->create();
