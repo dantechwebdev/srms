@@ -81,6 +81,35 @@ class TeacherEligibilityService
                 }
             }
 
+            $activeAssignments = TeacherAssignment::query()
+                ->with(['schoolClass:id,school_level_id,section', 'subject:id,school_level_id,section'])
+                ->where('teacher_id', $teacher->id)
+                ->where('is_active', true)
+                ->get();
+
+            foreach ($activeAssignments as $assignment) {
+                $class = $assignment->schoolClass;
+                $classSection = $class?->section ?: 'general';
+                $stillLevelEligible = collect($levelRows)->contains(fn (array $row): bool =>
+                    (int) $row['school_level_id'] === (int) $class?->school_level_id
+                    && $row['section'] === $classSection
+                );
+
+                if (! $stillLevelEligible) {
+                    throw ValidationException::withMessages([
+                        'eligibility' => 'End or reassign this teacher’s active class/session allocations before removing the level or section qualification they depend on.',
+                    ]);
+                }
+
+                if ($assignment->assignment_type === 'subject'
+                    && ! in_array((int) $assignment->subject_id, array_map('intval', array_unique($subjectIds)), true)
+                ) {
+                    throw ValidationException::withMessages([
+                        'subject_ids' => 'End or reassign this teacher’s active subject allocations before removing a subject qualification.',
+                    ]);
+                }
+            }
+
             DB::table('teacher_level_eligibilities')->where('teacher_id', $teacher->id)->delete();
             if ($levelRows !== []) {
                 DB::table('teacher_level_eligibilities')->insert($levelRows);
