@@ -51,7 +51,7 @@ export default function StudentsShow({ student }) {
                                 <StatusBadge status={student.status} />
                             </div>
                             <div className="flex flex-wrap gap-4 mt-2 text-sm text-slate-600">
-                                <span>{student.schoolLevel?.name ?? 'Level not assigned'}</span>
+                                <span>{student.school_level?.name ?? 'Level not assigned'}</span>
                                 <span>· {student.class?.name ?? 'Awaiting class placement'}</span>
                                 {student.stream && <span>· {student.stream.name}</span>}
                                 <span>· {student.gender}</span>
@@ -70,7 +70,7 @@ export default function StudentsShow({ student }) {
                         <h3 className="font-semibold text-slate-800 mb-4">Personal Details</h3>
                         <dl className="space-y-3">
                             <InfoRow label="Full name"      value={student.full_name} />
-                            <InfoRow label="School level" value={student.schoolLevel?.name} />
+                            <InfoRow label="School level" value={student.school_level?.name} />
                             <InfoRow label="Date of birth"  value={new Date(student.date_of_birth).toLocaleDateString()} />
                             <InfoRow label="Gender"         value={student.gender} />
                             <InfoRow label="Admitted"       value={new Date(student.admission_date).toLocaleDateString()} />
