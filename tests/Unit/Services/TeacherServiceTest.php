@@ -70,7 +70,9 @@ class TeacherServiceTest extends TestCase
     {
         $teacher = $this->service->create($this->makeDTO(['email' => 'newteacher@school.edu.ng']));
         $this->assertNotNull($teacher->user);
-        $this->assertEquals('newteacher@school.edu.ng', $teacher->user->email);
+        $this->assertNull($teacher->user->email);
+        $this->assertStringStartsWith('SRM-TCH-', $teacher->user->login_id);
+        $this->assertTrue($teacher->user->force_password_change);
     }
 
     public function test_assign_to_class_creates_pivot_record(): void
