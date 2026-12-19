@@ -80,6 +80,51 @@ export default function StudentsShow({ student }) {
                         </dl>
                     </div>
 
+                    {/* Placement history */}
+                    <div className="card p-6">
+                        <h3 className="font-semibold text-slate-800 mb-4">Academic Placement History</h3>
+                        {student.enrollments?.length ? (
+                            <div className="space-y-4">
+                                {student.enrollments.map((enrollment) => (
+                                    <div key={enrollment.id} className="border-b border-slate-100 pb-3 last:border-0">
+                                        <p className="font-medium text-sm text-slate-800">
+                                            {enrollment.academic_session?.name ?? 'Academic session'}
+                                        </p>
+                                        <p className="text-sm text-slate-600">
+                                            {enrollment.class?.name ?? 'Class not recorded'}
+                                            {enrollment.stream?.name ? ` · ${enrollment.stream.name}` : ''}
+                                        </p>
+                                        <p className="text-xs text-slate-500 mt-1">
+                                            {enrollment.status} · {enrollment.enrolled_on ?? 'Start date not recorded'}
+                                            {enrollment.left_on ? ` to ${enrollment.left_on}` : ''}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-sm text-slate-500">No session enrollment history recorded yet.</p>
+                        )}
+
+                        {student.enrollment_changes?.length > 0 && (
+                            <div className="mt-5 border-t border-slate-100 pt-4">
+                                <h4 className="text-sm font-semibold text-slate-800 mb-3">Class reassignment log</h4>
+                                <div className="space-y-3">
+                                    {student.enrollment_changes.map((change) => (
+                                        <div key={change.id} className="text-sm">
+                                            <p className="text-slate-800">
+                                                {change.previous_class?.name ?? 'Unassigned'} → {change.new_class?.name ?? 'Unknown class'}
+                                            </p>
+                                            <p className="text-xs text-slate-500">
+                                                {new Date(change.changed_at).toLocaleString()} · {change.changed_by?.name ?? 'Administrator'}
+                                            </p>
+                                            {change.reason && <p className="text-xs text-slate-600 mt-1">{change.reason}</p>}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
                     {/* Guardian */}
                     <div className="card p-6">
                         <h3 className="font-semibold text-slate-800 mb-4">Guardian / Parent</h3>
