@@ -78,8 +78,6 @@ class AdmissionService
                 address: $record->address,
                 externalRegistrationNumber: null,
                 birthCertificateNumber: null,
-                email: null,
-                password: null,
             ));
 
             $record->update([
