@@ -80,7 +80,7 @@ class ClassController extends Controller
 
             return redirect()->route('admin.classes.show', $updated)
                 ->with('success', 'Class updated successfully.');
-        } catch (ClassException $e) {
+        } catch (ClassException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
     }
@@ -92,7 +92,7 @@ class ClassController extends Controller
 
             return redirect()->route('admin.classes.index')
                 ->with('success', 'Class deleted.');
-        } catch (ClassException $e) {
+        } catch (ClassException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
     }
@@ -116,7 +116,7 @@ class ClassController extends Controller
 
             return redirect()->route('admin.classes.show', $stream->class_id)
                 ->with('success', "Stream '{$stream->name}' added.");
-        } catch (ClassException $e) {
+        } catch (ClassException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
     }
@@ -131,7 +131,7 @@ class ClassController extends Controller
 
             return redirect()->route('admin.classes.show', $stream->class_id)
                 ->with('success', 'Stream updated.');
-        } catch (ClassException $e) {
+        } catch (ClassException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
     }
@@ -144,7 +144,7 @@ class ClassController extends Controller
 
             return redirect()->route('admin.classes.show', $classId)
                 ->with('success', 'Stream removed.');
-        } catch (ClassException $e) {
+        } catch (ClassException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
     }
