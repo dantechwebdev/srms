@@ -5,6 +5,7 @@ namespace Tests\Feature\People;
 use App\DTO\CreateSubjectDTO;
 use App\Exceptions\StudentException;
 use App\Exceptions\TeacherException;
+use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -20,9 +21,13 @@ class SoftDeleteIdentifierReuseTest extends TestCase
 
     public function test_deleted_subject_name_and_code_can_be_reused(): void
     {
+        $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $level->update(['is_active' => true]);
         $deleted = Subject::factory()->create([
             'name' => 'Mathematics',
             'code' => 'MATH',
+            'school_level_id' => $level->id,
+            'section' => null,
         ]);
         $category = $deleted->category;
         $deleted->delete();
@@ -30,6 +35,8 @@ class SoftDeleteIdentifierReuseTest extends TestCase
         $created = app(SubjectService::class)->create(new CreateSubjectDTO(
             name: 'Mathematics',
             code: 'MATH',
+            schoolLevelId: $level->id,
+            section: null,
             category: $category,
             description: null,
             isActive: true,
