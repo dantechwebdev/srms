@@ -5,6 +5,7 @@ namespace Tests\Feature\SchoolLevels;
 use App\Enums\UserRole;
 use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -81,7 +82,7 @@ class SchoolLevelTest extends TestCase
         ]);
 
         $class = SchoolClass::factory()->create(['school_level_id' => $level->id]);
-        \\App\\Models\\Student::factory()->create(['class_id' => $class->id]);
+        Student::factory()->create(['class_id' => $class->id]);
 
         $response = $this->actingAs($user)->get('/level-admin/dashboard');
 
