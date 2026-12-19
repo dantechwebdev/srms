@@ -43,7 +43,7 @@ class StudentPortalAccountServiceTest extends TestCase
 
     public function test_a_student_cannot_receive_a_second_portal_account(): void
     {
-        $student = Student::factory()->create(['status' => 'active', 'user_id' => null]);
+        $student = Student::factory()->create(['status' => 'active', 'user_id' => null, 'school_level_id' => $this->primary->id, 'class_id' => $this->class->id]);
         $service = app(StudentPortalAccountService::class);
         $service->issue($student);
 
@@ -53,7 +53,7 @@ class StudentPortalAccountServiceTest extends TestCase
 
     public function test_inactive_students_cannot_receive_portal_accounts(): void
     {
-        $student = Student::factory()->create(['status' => 'archived', 'user_id' => null, 'school_level_id' => $this->primary->id]);
+        $student = Student::factory()->create(['status' => 'archived', 'user_id' => null, 'school_level_id' => $this->primary->id, 'class_id' => $this->class->id]);
 
         $this->expectException(InvalidArgumentException::class);
         app(StudentPortalAccountService::class)->issue($student);
