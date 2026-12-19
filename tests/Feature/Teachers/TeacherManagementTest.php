@@ -50,6 +50,7 @@ class TeacherManagementTest extends TestCase
 
         $response = $this->actingAs($this->admin)->post('/admin/teachers', $payload);
         $response->assertRedirect();
+        $response->assertSessionHas('success', fn ($message) => str_contains($message, 'Initial Login ID: SRM-TCH-') && str_contains($message, 'Temporary password:') && str_contains($message, 'Copy these credentials now.'));
 
         $this->assertDatabaseHas('teachers', ['first_name' => 'Jane', 'last_name' => 'Mwangi']);
         $teacher = Teacher::where('first_name', 'Jane')->firstOrFail();
