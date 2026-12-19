@@ -34,7 +34,7 @@ class TeacherAssignmentController extends Controller
             'section' => $class->section ?: 'general',
         ])->unique(fn ($item) => $item['school_level_id'].'|'.$item['section'])->values();
 
-        $teachers = Teacher::active()
+        $teachers = $classSections->isEmpty() ? collect() : Teacher::active()
             ->whereHas('levelEligibilities', function ($query) use ($classSections) {
                 $query->where(function ($eligibility) use ($classSections) {
                     foreach ($classSections as $scope) {
