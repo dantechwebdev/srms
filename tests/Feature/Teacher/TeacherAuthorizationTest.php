@@ -399,6 +399,7 @@ class TeacherAuthorizationTest extends TestCase
         $level->update(['is_active' => true]);
         $this->classA->update(['school_level_id' => $level->id, 'section' => 'general']);
         $this->maths->update(['school_level_id' => $level->id, 'section' => 'general', 'is_active' => true]);
+        $this->classA->subjects()->attach($this->maths->id);
         $session = AcademicSession::create([
             'name' => '2095/2096',
             'start_year' => 2095,
