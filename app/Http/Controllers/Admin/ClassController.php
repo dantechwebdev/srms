@@ -49,7 +49,7 @@ class ClassController extends Controller
 
             return redirect()->route('admin.classes.show', $class)
                 ->with('success', "Class '{$class->name}' created successfully.");
-        } catch (ClassException $e) {
+        } catch (ClassException|\\InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
     }
@@ -57,7 +57,7 @@ class ClassController extends Controller
     public function show(SchoolClass $class): Response
     {
         return Inertia::render('Classes/Show', [
-            'class' => $class->load(['streams.students', 'teachers', 'subjects']),
+            'class' => $class->load(['streams.students', 'teachers', 'subjects', 'schoolLevel']),
         ]);
     }
 
