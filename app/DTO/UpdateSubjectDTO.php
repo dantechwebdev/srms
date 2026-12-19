@@ -9,6 +9,8 @@ final readonly class UpdateSubjectDTO
     public function __construct(
         public string          $name,
         public string          $code,
+        public int             $schoolLevelId,
+        public ?string        $section,
         public SubjectCategory $category,
         public ?string         $description,
         public bool            $isActive,
@@ -22,6 +24,8 @@ final readonly class UpdateSubjectDTO
         return new self(
             name:         $data['name'],
             code:         strtoupper(trim($data['code'])),
+            schoolLevelId: (int) $data['school_level_id'],
+            section:      $data['section'] ?? null,
             category:     SubjectCategory::from($data['category']),
             description:  $data['description'] ?? null,
             isActive:     (bool) ($data['is_active'] ?? true),
