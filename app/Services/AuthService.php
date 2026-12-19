@@ -16,8 +16,7 @@ class AuthService
     public function __construct(private readonly AuthManager $auth) {}
 
     /**
-     * Administrators authenticate with email. Teacher and student portal
-     * accounts authenticate with their permanent school-issued Login ID.
+     * Administrators authenticate with email. Teacher, student and Level Admin accounts authenticate with their permanent school-issued Login ID.
      *
      * @throws AuthenticationException
      */
