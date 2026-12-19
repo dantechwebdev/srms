@@ -63,6 +63,7 @@ class StudentController extends Controller
                 'class', 'stream', 'user', 'schoolLevel',
                 'enrollments.academicSession', 'enrollments.class', 'enrollments.stream',
                 'enrollmentChanges.previousClass', 'enrollmentChanges.newClass', 'enrollmentChanges.changedBy',
+                'promotions.fromClass', 'promotions.toClass', 'promotions.approvedBy',
             ]),
         ]);
     }
