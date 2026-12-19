@@ -60,6 +60,7 @@ export default function SubjectsShow({ subject, classes = [], teachers = [] }) {
                                     </code>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
+                                    {subject.schoolLevel?.name && <span className="badge-blue">{subject.schoolLevel.name}{subject.section ? ` · ${subject.section === 'junior' ? 'Junior' : 'Senior'}` : ''}</span>}
                                     <span className="badge-blue">{CATEGORY_LABELS[subject.category] ?? subject.category}</span>
                                     {subject.is_compulsory && <span className="badge-purple">Compulsory</span>}
                                     <span className={subject.is_active ? 'badge-green' : 'badge-gray'}>
