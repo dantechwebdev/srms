@@ -25,7 +25,19 @@ class AttendanceService
      */
     public function getRegister(int $classId, string $date, ?int $streamId = null): array
     {
-        $class = SchoolClass::with(['streams'])->findOrFail($classId);
+        $class = SchoolClass::with(['streams', 'schoolLevel'])->findOrFail($classId);
+        $term = $this->calendar->termForDate($date, $class->schoolLevel);
+        $levelCalendar = $term && $class->schoolLevel
+            ? $this->calendar->calendarForLevel($term, $class->schoolLevel)
+            : null;
+        $calendarInfo = $levelCalendar ? [
+            'term_name' => $term->name,
+            'is_holiday' => in_array(Carbon::parse($date)->toDateString(), $levelCalendar['holiday_dates'], true),
+            'midterm_start_date' => $levelCalendar['midterm_start_date'],
+            'midterm_end_date' => $levelCalendar['midterm_end_date'],
+            'is_midterm' => $levelCalendar['midterm_start_date'] && $levelCalendar['midterm_end_date']
+                && $date >= $levelCalendar['midterm_start_date'] && $date <= $levelCalendar['midterm_end_date'],
+        ] : null;
 
         $students = Student::where('class_id', $classId)
             ->when($streamId, fn($q) => $q->where('stream_id', $streamId))
@@ -43,6 +55,7 @@ class AttendanceService
         return [
             'class'    => $class,
             'date'     => $date,
+            'calendar' => $calendarInfo,
             'students' => $students,
             'records'  => $existing,
             'recorded' => $existing->isNotEmpty(),
