@@ -60,7 +60,7 @@ class AttendanceService
             throw AttendanceException::futureDateNotAllowed();
         }
 
-        $class = SchoolClass::findOrFail($dto->classId);
+        $class = SchoolClass::with('schoolLevel')->findOrFail($dto->classId);
 
         if (empty($dto->entries)) {
             throw AttendanceException::classHasNoStudents($class->name);
@@ -88,7 +88,7 @@ class AttendanceService
 
         // Stamp the term this date falls in so attendance can be reported
         // per term/session (null only if no terms are configured at all).
-        $termId = $this->calendar->termForDate($dto->date)?->id;
+        $termId = $this->calendar->termForDate($dto->date, $class->schoolLevel)?->id;
 
         return DB::transaction(function () use ($dto, $termId): Collection {
             $saved = collect();
