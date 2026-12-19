@@ -12,6 +12,19 @@ class UpdateClassRequest extends FormRequest
         return $this->user()->is_admin;
     }
 
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $level = SchoolLevel::find($this->input('school_level_id'));
+            if ($level?->code === 'secondary' && ! in_array($this->input('section'), ['junior', 'senior'], true)) {
+                $validator->errors()->add('section', 'Choose Junior or Senior for a Secondary class.');
+            }
+            if ($level && $level->code !== 'secondary' && $this->filled('section')) {
+                $validator->errors()->add('section', 'Only Secondary classes use a section.');
+            }
+        });
+    }
+
     public function rules(): array
     {
         $classId = $this->route('class')->id;
@@ -19,6 +32,8 @@ class UpdateClassRequest extends FormRequest
         return [
             'name'      => ['required', 'string', 'max:100', Rule::unique('school_classes', 'name')->ignore($classId)],
             'level'     => ['nullable', 'string', 'max:50'],
+            'school_level_id' => ['required', 'integer', Rule::exists('school_levels', 'id')->where('is_active', true)],
+            'section' => ['nullable', Rule::in(['junior', 'senior'])],
             'capacity'  => ['required', 'integer', 'min:1', 'max:200'],
             'is_active' => ['boolean'],
         ];
