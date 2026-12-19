@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\LevelAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicSession;
 use App\Models\SchoolClass;
+use App\Models\TeacherAssignment;
 use App\Models\Student;
 use App\Models\Teacher;
 use Illuminate\Http\Request;
@@ -16,6 +18,7 @@ class DashboardController extends Controller
     {
         $user = $request->user()->load('schoolLevel');
         $level = $user->schoolLevel;
+        $session = AcademicSession::current()->first();
 
         abort_unless($level && $level->is_active, 403, 'Your school-level workspace is not active.');
 
@@ -28,8 +31,11 @@ class DashboardController extends Controller
             'stats' => [
                 'classes' => SchoolClass::where('school_level_id', $level->id)->count(),
                 'students' => Student::where('school_level_id', $level->id)->active()->count(),
-                'teachers' => Teacher::whereHas('classes', fn ($query) => $query->where('school_level_id', $level->id))
-                    ->active()->count(),
+                'teachers' => $session
+                    ? TeacherAssignment::query()->where('academic_session_id', $session->id)->where('is_active', true)
+                        ->whereHas('schoolClass', fn ($query) => $query->where('school_level_id', $level->id))
+                        ->distinct('teacher_id')->count('teacher_id')
+                    : Teacher::whereHas('classes', fn ($query) => $query->where('school_level_id', $level->id))->active()->count(),
             ],
         ]);
     }
