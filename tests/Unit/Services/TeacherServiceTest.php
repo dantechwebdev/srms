@@ -10,6 +10,7 @@ use App\Models\Teacher;
 use App\Services\TeacherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class TeacherServiceTest extends TestCase
