@@ -18,6 +18,11 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'login_id',
+        'recovery_method',
+        'recovery_contact',
+        'recovery_verified_at',
+        'account_activated_at',
         'password',
         'role',
         'is_active',
@@ -34,6 +39,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'recovery_verified_at' => 'datetime',
+            'account_activated_at' => 'datetime',
             'last_login_at'     => 'datetime',
             'password'          => 'hashed',
             'is_active'         => 'boolean',
@@ -42,7 +49,6 @@ class User extends Authenticatable
         ];
     }
 
-    // Relationships
     public function student(): HasOne
     {
         return $this->hasOne(Student::class);
@@ -58,7 +64,6 @@ class User extends Authenticatable
         return $this->hasOne(Guardian::class);
     }
 
-    // Scopes
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
@@ -69,7 +74,6 @@ class User extends Authenticatable
         return $query->where('role', $role);
     }
 
-    // Accessors
     public function getIsAdminAttribute(): bool
     {
         return $this->role === UserRole::Admin;
