@@ -37,7 +37,7 @@ class SubjectServiceTest extends TestCase
             name:         $overrides['name'] ?? 'Mathematics',
             code:         $overrides['code'] ?? 'MATH',
             schoolLevelId: $this->primary->id,
-            section: null,
+            section: 'general',
             category:     SubjectCategory::Core,
             description:  null,
             isActive:     true,
@@ -108,7 +108,7 @@ class SubjectServiceTest extends TestCase
         $secondary->update(['is_active' => true]);
         $subject = Subject::factory()->create([
             'school_level_id' => $this->primary->id,
-            'section' => null,
+            'section' => 'general',
         ]);
         $class = SchoolClass::factory()->create([
             'school_level_id' => $secondary->id,
