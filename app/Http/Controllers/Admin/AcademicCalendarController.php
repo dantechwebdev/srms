@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\SchoolLevel;
 use App\Models\Term;
+use App\Models\Term;
 use App\Services\AcademicCalendarService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,4 +59,21 @@ class AcademicCalendarController extends Controller
 
         return back()->with('success', "{$schoolLevel->name} calendar saved. Shared term dates remain inherited wherever an override is cleared.");
     }
+
+    public function updateSharedTerm(Request $request, Term $term): RedirectResponse
+    {
+        $data = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+        ]);
+
+        if ($data['start_date'] && $data['end_date'] && $data['start_date'] > $data['end_date']) {
+            return back()->withErrors(['end_date' => 'The shared term end date must be on or after its start date.']);
+        }
+
+        $term->update($data);
+
+        return back()->with('success', 'Shared term dates saved. Levels without explicit overrides inherit the updated dates automatically.');
+    }
+
 }
