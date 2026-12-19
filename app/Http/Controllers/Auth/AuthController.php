@@ -52,7 +52,7 @@ class AuthController extends Controller
         return redirect()->route('auth.login');
     }
 
-    public function showChangePassword(\\Illuminate\\Http\\Request $request): Response
+    public function showChangePassword(Request $request): Response
     {
         abort_unless($request->user()->force_password_change, 403);
 
