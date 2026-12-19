@@ -2,10 +2,12 @@ import { Head, Link, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import SubjectForm from '../../components/subjects/SubjectForm'
 
-export default function SubjectsEdit({ subject }) {
+export default function SubjectsEdit({ subject, schoolLevels = [] }) {
     const { data, setData, put, processing, errors } = useForm({
         name:          subject.name,
         code:          subject.code,
+        school_level_id: String(subject.school_level_id ?? ''),
+        section: subject.section ?? '',
         category:      subject.category,
         description:   subject.description ?? '',
         is_active:     subject.is_active,
@@ -47,7 +49,7 @@ export default function SubjectsEdit({ subject }) {
                         </div>
                     )}
 
-                    <SubjectForm data={data} setData={setData} errors={errors} />
+                    <SubjectForm data={data} setData={setData} errors={errors} schoolLevels={schoolLevels} />
 
                     <div className="flex justify-end gap-3 pb-6">
                         <Link href={`/admin/subjects/${subject.id}`} className="btn-secondary">Cancel</Link>
