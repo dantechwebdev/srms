@@ -32,6 +32,42 @@ class SchoolLevelTest extends TestCase
         ]);
     }
 
+    public function test_super_admin_can_activate_a_level_and_issue_its_admin_account_once(): void
+    {
+        $superAdmin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+        $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+
+        $this->actingAs($superAdmin)->put('/admin/school-levels', [
+            'levels' => ['primary'],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('school_levels', [
+            'id' => $level->id,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($superAdmin)->post('/admin/level-admins', [
+            'school_level_id' => $level->id,
+            'name' => 'Primary Level Admin',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success', fn ($message) =>
+            str_contains($message, 'Login ID: SRM-LVL-PRI-')
+            && str_contains($message, 'Temporary password:')
+        );
+
+        $this->assertDatabaseHas('users', [
+            'role' => UserRole::LevelAdmin->value,
+            'school_level_id' => $level->id,
+            'name' => 'Primary Level Admin',
+        ]);
+    }
+
     public function test_level_admin_user_and_class_can_be_scoped_to_a_school_level(): void
     {
         $level = SchoolLevel::where('code', 'secondary')->firstOrFail();
