@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 
-export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions }) {
+export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [] }) {
     return (
         <>
             <Head title="Teacher Dashboard" />
@@ -21,6 +21,30 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                             </p>
                         </div>
                     </div>
+
+                    <section className="card p-5">
+                        <div className="mb-4 flex items-center justify-between gap-3">
+                            <div>
+                                <h3 className="font-semibold text-slate-800">My Current Teaching Assignments</h3>
+                                <p className="mt-1 text-xs text-slate-500">{current_session?.name ?? 'No current academic session'}</p>
+                            </div>
+                        </div>
+                        {current_assignments.length ? (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead><tr className="border-b text-left text-slate-500"><th className="py-2 pr-4">Class</th><th className="py-2 pr-4">Role / Subject</th><th className="py-2 pr-4">Stream</th><th className="py-2">Period</th></tr></thead>
+                                    <tbody>
+                                        {current_assignments.map(item => <tr key={item.id} className="border-b last:border-0">
+                                            <td className="py-3 pr-4">{item.school_class?.name}{item.school_class?.section && item.school_class.section !== 'general' ? ' · ' + item.school_class.section : ''}</td>
+                                            <td className="py-3 pr-4">{item.assignment_type === 'class_teacher' ? 'Class Teacher' : item.subject?.name}</td>
+                                            <td className="py-3 pr-4">{item.stream?.name ?? 'Whole class'}</td>
+                                            <td className="py-3">{item.term?.name ?? 'Full session'}</td>
+                                        </tr>)}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : <p className="text-sm text-slate-500">No session-specific teaching allocations have been recorded yet. Contact your Level Admin if your assignments are missing.</p>}
+                    </section>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         {/* Pending attendance */}
