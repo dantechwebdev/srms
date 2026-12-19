@@ -99,7 +99,7 @@ class AttendanceService
                         // The database guarantees one attendance record per
                         // student per day, regardless of class/stream.
                         'student_id' => $studentId,
-                        'date'       => $dto->date->toDateString(),
+                        'date'       => $dto->date->copy()->startOfDay()->toDateTimeString(),
                     ],
                     [
                         'class_id'    => $dto->classId,
@@ -174,9 +174,8 @@ class AttendanceService
         $schoolDays = Attendance::where('class_id', $classId)
             ->when($streamId, fn($q) => $q->where('stream_id', $streamId))
             ->dateRange($from, $to)
-            ->selectRaw('date')
             ->distinct()
-            ->count();
+            ->count('date');
 
         $rows = $students->map(function ($student) use ($schoolDays) {
             $records = $student->attendances;
