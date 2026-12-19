@@ -40,7 +40,7 @@ class ClassServiceTest extends TestCase
     {
         SchoolClass::factory()->create(['name' => 'JSS1']);
         $this->expectException(ClassException::class);
-        $this->service->createClass(new CreateClassDTO('JSS1', null, $this->primary->id, null, 40, true));
+        $this->service->createClass(new CreateClassDTO('JSS1', null, $this->primary->id, 'general', 40, true));
     }
 
     public function test_create_stream(): void
