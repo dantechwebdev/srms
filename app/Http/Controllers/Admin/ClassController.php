@@ -13,6 +13,7 @@ use App\Http\Requests\SchoolClass\CreateStreamRequest;
 use App\Http\Requests\SchoolClass\UpdateClassRequest;
 use App\Http\Requests\SchoolClass\UpdateStreamRequest;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Services\ClassService;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +35,9 @@ class ClassController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('Classes/Create');
+        return Inertia::render('Classes/Create', [
+            'schoolLevels' => SchoolLevel::active()->orderBy('sort_order')->get(['id', 'code', 'name']),
+        ]);
     }
 
     public function store(CreateClassRequest $request): RedirectResponse
@@ -61,7 +64,8 @@ class ClassController extends Controller
     public function edit(SchoolClass $class): Response
     {
         return Inertia::render('Classes/Edit', [
-            'class' => $class->load(['streams']),
+            'class' => $class->load(['streams', 'schoolLevel']),
+            'schoolLevels' => SchoolLevel::orderBy('sort_order')->get(['id', 'code', 'name']),
         ]);
     }
 
