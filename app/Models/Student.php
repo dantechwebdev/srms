@@ -53,6 +53,16 @@ class Student extends Model
     }
 
     // Relationships
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class);
+    }
+
+    public function enrollmentChanges(): HasMany
+    {
+        return $this->hasMany(EnrollmentChange::class);
+    }
+
     public function schoolLevel(): BelongsTo
     {
         return $this->belongsTo(SchoolLevel::class);
