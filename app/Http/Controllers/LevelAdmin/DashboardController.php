@@ -27,8 +27,7 @@ class DashboardController extends Controller
             ],
             'stats' => [
                 'classes' => SchoolClass::where('school_level_id', $level->id)->count(),
-                'students' => Student::whereHas('class', fn ($query) => $query->where('school_level_id', $level->id))
-                    ->active()->count(),
+                'students' => Student::where('school_level_id', $level->id)->active()->count(),
                 'teachers' => Teacher::whereHas('classes', fn ($query) => $query->where('school_level_id', $level->id))
                     ->active()->count(),
             ],
