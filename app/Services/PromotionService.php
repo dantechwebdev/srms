@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\StudentPromotion;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class PromotionService
 {
