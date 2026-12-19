@@ -30,11 +30,16 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
     }
 
     const classStreams = streams.filter(stream => String(stream.class_id) === String(subjectTeacherForm.data.class_id))
-    const eligibleSubjects = subjects.filter(subject => {
-        const selectedClass = classes.find(item => String(item.id) === String(subjectTeacherForm.data.class_id))
-        return !selectedClass || (Number(selectedClass.school_level_id) === Number(subject.school_level_id)
-            && (selectedClass.section || 'general') === (subject.section || 'general'))
-    })
+    const classTeacherClass = classes.find(item => String(item.id) === String(classTeacherForm.data.class_id))
+    const subjectTeacherClass = classes.find(item => String(item.id) === String(subjectTeacherForm.data.class_id))
+    const isEligibleForClass = (teacher, selectedClass) => !!selectedClass && (teacher.level_eligibilities ?? []).some(row =>
+        Number(row.school_level_id) === Number(selectedClass.school_level_id)
+        && row.section === (selectedClass.section || 'general'))
+    const classTeacherChoices = teachers.filter(teacher => isEligibleForClass(teacher, classTeacherClass))
+    const subjectTeacherChoices = teachers.filter(teacher => isEligibleForClass(teacher, subjectTeacherClass)
+        && (teacher.subject_eligibilities ?? []).some(row => Number(row.subject_id) === Number(subjectTeacherForm.data.subject_id)))
+    const eligibleSubjects = subjects.filter(subject => !subjectTeacherClass
+        || subjectTeacherClass.subjects?.some(item => Number(item.id) === Number(subject.id)))
 
     return (
         <>
@@ -73,7 +78,7 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                 <Field label="Eligible teacher" error={classTeacherForm.errors.teacher_id}>
                                     <select className="input" required value={classTeacherForm.data.teacher_id} onChange={e => classTeacherForm.setData('teacher_id', e.target.value)}>
                                         <option value="">Choose teacher</option>
-                                        {teachers.map(t => <option key={t.id} value={t.id}>{t.first_name} {t.last_name} · {t.employee_number}</option>)}
+                                        {classTeacherChoices.map(t => <option key={t.id} value={t.id}>{t.first_name} {t.last_name} · {t.employee_number}</option>)}
                                     </select>
                                 </Field>
                                 <Field label="Class" error={classTeacherForm.errors.class_id}>
@@ -101,7 +106,7 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                 <Field label="Eligible teacher" error={subjectTeacherForm.errors.teacher_id}>
                                     <select className="input" required value={subjectTeacherForm.data.teacher_id} onChange={e => subjectTeacherForm.setData('teacher_id', e.target.value)}>
                                         <option value="">Choose teacher</option>
-                                        {teachers.map(t => <option key={t.id} value={t.id}>{t.first_name} {t.last_name} · {t.employee_number}</option>)}
+                                        {subjectTeacherChoices.map(t => <option key={t.id} value={t.id}>{t.first_name} {t.last_name} · {t.employee_number}</option>)}
                                     </select>
                                 </Field>
                                 <Field label="Class" error={subjectTeacherForm.errors.class_id}>
