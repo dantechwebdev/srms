@@ -18,6 +18,8 @@ class Subject extends Model
     protected $fillable = [
         'name',
         'code',
+        'school_level_id',
+        'section',
         'category',
         'description',
         'is_active',
@@ -38,6 +40,11 @@ class Subject extends Model
     }
 
     // Relationships
+
+    public function schoolLevel(): BelongsTo
+    {
+        return $this->belongsTo(SchoolLevel::class);
+    }
 
     public function classes(): BelongsToMany
     {
