@@ -5,7 +5,7 @@ import StudentForm from '../../components/students/StudentForm'
 const DEFAULTS = {
     first_name: '', last_name: '', middle_name: '',
     date_of_birth: '', gender: '', admission_date: new Date().toISOString().split('T')[0],
-    class_id: '', stream_id: '',
+    school_level_id: '',
     guardian_name: '', guardian_phone: '', guardian_email: '', guardian_relationship: '',
     address: '', external_registration_number: '', birth_certificate_number: '',
 }
@@ -44,8 +44,7 @@ export default function StudentsCreate({ schoolLevels = [] }) {
 
                     <StudentForm
                         student={data}
-                        classes={classes}
-                        streams={streams}
+                        schoolLevels={schoolLevels}
                         onSubmit={setData}
                         processing={processing}
                         errors={errors}
