@@ -180,9 +180,11 @@ class ClassService
     /**
      * All active classes formatted for dropdowns.
      */
-    public function forSelect(): Collection
+    public function forSelect(?int $schoolLevelId = null, ?string $section = null): Collection
     {
         return SchoolClass::active()
+            ->when($schoolLevelId, fn ($query) => $query->where('school_level_id', $schoolLevelId))
+            ->when($schoolLevelId !== null, fn ($query) => $query->where('section', $section))
             ->with(['streams' => fn($q) => $q->active()])
             ->orderBy('level')
             ->orderBy('name')
