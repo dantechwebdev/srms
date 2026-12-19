@@ -18,6 +18,8 @@ class SchoolClass extends Model
     protected $fillable = [
         'name',
         'level',
+        'school_level_id',
+        'section',
         'capacity',
         'is_active',
     ];
@@ -31,6 +33,11 @@ class SchoolClass extends Model
     }
 
     // Relationships
+    public function schoolLevel(): BelongsTo
+    {
+        return $this->belongsTo(SchoolLevel::class);
+    }
+
     public function streams(): HasMany
     {
         return $this->hasMany(Stream::class, 'class_id');
