@@ -1,15 +1,15 @@
 <?php
 
-namespace Tests\\Feature\\Teachers;
+namespace Tests\Feature\Teachers;
 
-use App\\Enums\\UserRole;
-use App\\Models\\SchoolLevel;
-use App\\Models\\Subject;
-use App\\Models\\Teacher;
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TestCase;
+use App\Enums\UserRole;
+use App\Models\SchoolLevel;
+use App\Models\Subject;
+use App\Models\Teacher;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class TeacherEligibilityTest extends TestCase
 {
