@@ -59,7 +59,11 @@ class StudentController extends Controller
     public function show(Student $student): Response
     {
         return Inertia::render('Students/Show', [
-            'student' => $student->load(['class', 'stream', 'user', 'schoolLevel']),
+            'student' => $student->load([
+                'class', 'stream', 'user', 'schoolLevel',
+                'enrollments.academicSession', 'enrollments.class', 'enrollments.stream',
+                'enrollmentChanges.previousClass', 'enrollmentChanges.newClass', 'enrollmentChanges.changedBy',
+            ]),
         ]);
     }
 
