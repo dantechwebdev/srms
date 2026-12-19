@@ -52,7 +52,10 @@ class TeacherManagementTest extends TestCase
         $response->assertRedirect();
 
         $this->assertDatabaseHas('teachers', ['first_name' => 'Jane', 'last_name' => 'Mwangi']);
-        $this->assertDatabaseHas('users', ['email' => 'jane.okafor@school.edu.ng', 'role' => 'teacher']);
+        $teacher = Teacher::where('first_name', 'Jane')->firstOrFail();
+        $this->assertNotNull($teacher->user);
+        $this->assertNull($teacher->user->email);
+        $this->assertStringStartsWith('SRM-TCH-', $teacher->user->login_id);
 
         $teacher = Teacher::where('first_name', 'Jane')->first();
         $this->assertStringStartsWith('TCH-', $teacher->employee_number);
@@ -70,8 +73,11 @@ class TeacherManagementTest extends TestCase
             'email'       => 'paul@school.edu.ng',
         ]);
 
-        $user = User::where('email', 'paul@school.edu.ng')->first();
+        $teacher = Teacher::where('first_name', 'Paul')->firstOrFail();
+        $user = $teacher->user;
         $this->assertNotNull($user);
+        $this->assertNull($user->email);
+        $this->assertStringStartsWith('SRM-TCH-', $user->login_id);
         $this->assertEquals('teacher', $user->role->value);
         $this->assertTrue($user->force_password_change);
     }
