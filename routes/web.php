@@ -22,6 +22,7 @@ use App\Http\Controllers\LevelAdmin\TeacherAssignmentController as LevelAdminTea
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\AcademicCalendarController;
 use App\Http\Controllers\Admin\SchoolLevelController;
 use App\Http\Controllers\Admin\StudentDashboardController;
 use App\Http\Controllers\Admin\TeacherDashboardController;
@@ -74,6 +75,10 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
         Route::get('/school-levels', [SchoolLevelController::class, 'index'])->name('school-levels.index');
         Route::put('/school-levels', [SchoolLevelController::class, 'update'])->name('school-levels.update');
         Route::post('/level-admins', [SchoolLevelController::class, 'storeAdmin'])->name('level-admins.store');
+
+        // Academic calendar: shared term dates with optional level overrides
+        Route::get('/calendar', [AcademicCalendarController::class, 'index'])->name('calendar.index');
+        Route::put('/calendar/{term}/{schoolLevel}', [AcademicCalendarController::class, 'update'])->name('calendar.update');
 
         // Settings (Module 13)
         Route::prefix('settings')->name('settings.')->group(function () {
