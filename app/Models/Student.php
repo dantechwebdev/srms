@@ -21,6 +21,7 @@ class Student extends Model
 
     protected $fillable = [
         'user_id',
+        'school_level_id',
         'admission_number',
         'first_name',
         'last_name',
@@ -52,6 +53,11 @@ class Student extends Model
     }
 
     // Relationships
+    public function schoolLevel(): BelongsTo
+    {
+        return $this->belongsTo(SchoolLevel::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
