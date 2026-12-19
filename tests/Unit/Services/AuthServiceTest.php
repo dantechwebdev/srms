@@ -72,7 +72,7 @@ class AuthServiceTest extends TestCase
             UserRole::Admin->value => route('admin.dashboard'),
             UserRole::Teacher->value => route('teacher.dashboard'),
             UserRole::Student->value => route('student.dashboard'),
-            UserRole::Parent->value => route('parent.dashboard'),
+            UserRole::Parent->value => route('auth.login'),
         ];
 
         foreach ([UserRole::Admin, UserRole::Teacher, UserRole::Student, UserRole::Parent] as $role) {
