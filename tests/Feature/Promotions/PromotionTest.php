@@ -3,6 +3,7 @@
 namespace Tests\Feature\Promotions;
 
 use App\Enums\UserRole;
+use App\Models\AcademicSession;
 use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Student;
@@ -23,6 +24,16 @@ class PromotionTest extends TestCase
         parent::setUp();
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->primary->update(['is_active' => true]);
+        foreach ([2024, 2025, 2027] as $year) {
+            AcademicSession::create([
+                'name' => "{$year}/" . ($year + 1),
+                'start_year' => $year,
+                'end_year' => $year + 1,
+                'start_date' => "{$year}-09-01",
+                'end_date' => ($year + 1) . '-07-31',
+                'is_current' => false,
+            ]);
+        }
         $this->admin = User::factory()->create([
             'role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false,
         ]);
