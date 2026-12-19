@@ -34,7 +34,7 @@ class DashboardController extends Controller
                 'teachers' => $session
                     ? TeacherAssignment::query()->where('academic_session_id', $session->id)->where('is_active', true)
                         ->whereHas('schoolClass', fn ($query) => $query->where('school_level_id', $level->id))
-                        ->distinct('teacher_id')->count('teacher_id')
+                        ->distinct()->count('teacher_id')
                     : Teacher::whereHas('classes', fn ($query) => $query->where('school_level_id', $level->id))->active()->count(),
             ],
         ]);
