@@ -102,6 +102,30 @@ class SubjectServiceTest extends TestCase
         $this->assertSame(2, Subject::where('name', 'Mathematics')->count());
     }
 
+    public function test_secondary_subject_names_are_separate_between_junior_and_senior_pools(): void
+    {
+        $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $secondary->update(['is_active' => true]);
+
+        foreach (['junior' => 'JSMATH', 'senior' => 'SSMATH'] as $section => $code) {
+            $this->service->create(new CreateSubjectDTO(
+                name: 'Mathematics',
+                code: $code,
+                schoolLevelId: $secondary->id,
+                section: $section,
+                category: SubjectCategory::Core,
+                description: null,
+                isActive: true,
+                isCompulsory: true,
+                passMark: 40,
+                maxMark: 100,
+            ));
+        }
+
+        $this->assertSame(2, Subject::where('name', 'Mathematics')
+            ->where('school_level_id', $secondary->id)->count());
+    }
+
     public function test_subject_cannot_be_assigned_to_a_class_in_another_level_or_section(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
