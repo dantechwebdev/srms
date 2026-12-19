@@ -9,6 +9,7 @@ use App\DTO\UpdateSubjectDTO;
 use App\Enums\SubjectCategory;
 use App\Exceptions\SubjectException;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\SubjectService;
@@ -20,11 +21,14 @@ class SubjectServiceTest extends TestCase
     use RefreshDatabase;
 
     private SubjectService $service;
+    private SchoolLevel $primary;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->service = app(SubjectService::class);
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
     }
 
     private function makeDTO(array $overrides = []): CreateSubjectDTO
@@ -32,6 +36,8 @@ class SubjectServiceTest extends TestCase
         return new CreateSubjectDTO(
             name:         $overrides['name'] ?? 'Mathematics',
             code:         $overrides['code'] ?? 'MATH',
+            schoolLevelId: $this->primary->id,
+            section: null,
             category:     SubjectCategory::Core,
             description:  null,
             isActive:     true,
@@ -59,14 +65,14 @@ class SubjectServiceTest extends TestCase
 
     public function test_duplicate_code_throws(): void
     {
-        Subject::factory()->create(['code' => 'MATH']);
+        Subject::factory()->create(['code' => 'MATH', 'school_level_id' => $this->primary->id]);
         $this->expectException(SubjectException::class);
         $this->service->create($this->makeDTO());
     }
 
     public function test_duplicate_name_throws(): void
     {
-        Subject::factory()->create(['name' => 'Mathematics', 'code' => 'MTH1']);
+        Subject::factory()->create(['name' => 'Mathematics', 'code' => 'MTH1', 'school_level_id' => $this->primary->id]);
         $this->expectException(SubjectException::class);
         $this->service->create($this->makeDTO(['code' => 'MTH2']));
     }
