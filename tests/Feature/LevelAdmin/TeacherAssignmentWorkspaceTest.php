@@ -222,4 +222,36 @@ class TeacherAssignmentWorkspaceTest extends TestCase
         ]);
     }
 
+
+    public function test_reassigning_ended_subject_allocation_reactivates_existing_record(): void
+    {
+        $session = $this->currentAcademicSession();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $subject = Subject::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+            'is_active' => true,
+        ]);
+        $class->subjects()->attach($subject->id);
+        $teacher = $this->eligibleTeacher($class, $subject);
+        $service = app(TeacherEligibilityService::class);
+        $assignment = $service->assignSubject($teacher, $class, $subject, $session);
+
+        $this->actingAs($this->levelAdmin)->delete('/level-admin/teachers/assignments/'.$assignment->id)
+            ->assertRedirect();
+
+        $reactivated = $service->assignSubject($teacher, $class, $subject, $session);
+
+        $this->assertSame($assignment->id, $reactivated->id);
+        $this->assertTrue($reactivated->fresh()->is_active);
+        $this->assertDatabaseHas('teacher_subjects', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'subject_id' => $subject->id,
+        ]);
+    }
+
 }
