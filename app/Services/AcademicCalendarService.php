@@ -128,9 +128,21 @@ class AcademicCalendarService
             ]);
         }
 
+        if ($midtermStart && $effectiveEnd && $midtermStart > $effectiveEnd) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'midterm_start_date' => 'The midterm cannot start after this level’s term end date.',
+            ]);
+        }
+
         if ($midtermEnd && $effectiveEnd && $midtermEnd > $effectiveEnd) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'midterm_end_date' => 'The midterm cannot end after this level’s term end date.',
+            ]);
+        }
+
+        if ($midtermEnd && $effectiveStart && $midtermEnd < $effectiveStart) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'midterm_end_date' => 'The midterm cannot end before this level’s term start date.',
             ]);
         }
 
