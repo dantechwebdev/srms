@@ -111,7 +111,7 @@ class LevelAdminStudentManagementTest extends TestCase
         $secondary->update(['is_active' => true]);
         $student = Student::factory()->create(['school_level_id' => $secondary->id]);
 
-        $this->actingAs($this->levelAdmin)->get("/level-admin/students/{$student->id}/portal-account")
+        $this->actingAs($this->levelAdmin)->post("/level-admin/students/{$student->id}/portal-account")
             ->assertNotFound();
     }
 }
