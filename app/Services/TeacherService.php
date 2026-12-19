@@ -43,20 +43,31 @@ class TeacherService
      */
     public function create(CreateTeacherDTO $dto): Teacher
     {
+        return $this->createWithCredentials($dto)->teacher;
+    }
+
+    /**
+     * Create a teacher and return their initial credentials exactly once.
+     * The temporary password is returned to the issuing administrator only;
+     * only its hash is stored in the users table.
+     */
+    public function createWithCredentials(CreateTeacherDTO $dto): TeacherCreationResult
+    {
         if ($dto->externalRegistrationNumber && Teacher::where('external_registration_number', $dto->externalRegistrationNumber)->exists()) {
             throw TeacherException::externalRegistrationNumberExists($dto->externalRegistrationNumber);
         }
 
-        if (User::where('email', $dto->email)->exists()) {
-            throw new \InvalidArgumentException("A user with email '{$dto->email}' already exists.");
+        if ($dto->email && Teacher::where('email', $dto->email)->exists()) {
+            throw new \\InvalidArgumentException("A teacher with email '{$dto->email}' already exists.");
         }
 
-        return DB::transaction(function () use ($dto): Teacher {
+        return DB::transaction(function () use ($dto): TeacherCreationResult {
+            $temporaryPassword = Str::random(24);
             $user = User::create([
                 'name'                  => trim("{$dto->firstName} {$dto->lastName}"),
                 'email'                 => null,
                 'login_id'              => $this->generateLoginId(),
-                'password'              => Hash::make(Str::random(24)),
+                'password'              => Hash::make($temporaryPassword),
                 'role'                  => UserRole::Teacher,
                 'is_active'             => true,
                 'force_password_change' => true,
@@ -76,12 +87,18 @@ class TeacherService
                 'qualification'  => $dto->qualification,
                 'specialization' => $dto->specialization,
                 'date_joined'    => $dto->dateJoined,
-                'external_registration_number'     => $dto->externalRegistrationNumber,
+                'external_registration_number' => $dto->externalRegistrationNumber,
                 'national_id'    => $dto->nationalId,
                 'address'        => $dto->address,
             ]);
 
-            return $teacher->load(['user', 'classes', 'subjects']);
+            $teacher->load(['user', 'classes', 'subjects']);
+
+            return new TeacherCreationResult(
+                teacher: $teacher,
+                loginId: $user->login_id,
+                temporaryPassword: $temporaryPassword,
+            );
         });
     }
 
