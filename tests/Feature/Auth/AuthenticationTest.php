@@ -49,7 +49,7 @@ class AuthenticationTest extends TestCase
             'password' => 'wrong-password',
         ]);
 
-        $response->assertSessionHasErrors('email');
+        $response->assertSessionHasErrors('identifier');
         $this->assertGuest();
     }
 
@@ -67,7 +67,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response->assertSessionHasErrors('email');
+        $response->assertSessionHasErrors('identifier');
         $this->assertGuest();
     }
 
@@ -97,12 +97,13 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create([
             'role'      => UserRole::Teacher,
+            'login_id'  => 'SRM-TCH-ABC12345',
             'is_active' => true,
             'force_password_change' => false,
         ]);
 
         $response = $this->post('/login', [
-            'email'    => $user->email,
+            'identifier' => 'SRM-TCH-ABC12345',
             'password' => 'password',
         ]);
 
@@ -130,7 +131,7 @@ class AuthenticationTest extends TestCase
         }
 
         $response = $this->post('/login', ['email' => 'target@test.com', 'password' => 'wrong-password']);
-        $response->assertSessionHasErrors('email');
-        $this->assertStringContainsString('Too many', session('errors')->get('email')[0]);
+        $response->assertSessionHasErrors('identifier');
+        $this->assertStringContainsString('Too many', session('errors')->get('identifier')[0]);
     }
 }
