@@ -176,17 +176,32 @@ class TeacherService
     }
 
     /**
-     * Restore a soft-deleted teacher and reactivate their account.
+     * Restore a teacher without changing their employment status.
+     * Portal access is enabled only when the restored teacher is active.
      */
     public function restore(int $id): Teacher
     {
-        $teacher = Teacher::withTrashed()->findOrFail($id);
-        DB::transaction(function () use ($teacher): void {
+        return DB::transaction(function () use ($id): Teacher {
+            $teacher = Teacher::withTrashed()->lockForUpdate()->findOrFail($id);
+
+            if ($teacher->external_registration_number
+                && Teacher::where('external_registration_number', $teacher->external_registration_number)
+                    ->where('id', '!=', $teacher->id)
+                    ->exists()
+            ) {
+                throw TeacherException::externalRegistrationNumberExists($teacher->external_registration_number);
+            }
+
             $teacher->restore();
-            $teacher->update(['status' => TeacherStatus::Active]);
-            $teacher->user?->update(['is_active' => true]);
+
+            // Do not turn an inactive, suspended, resigned, or retired
+            // teacher into an active one merely by restoring the record.
+            $teacher->user?->update([
+                'is_active' => $teacher->status === TeacherStatus::Active,
+            ]);
+
+            return $teacher->fresh(['user', 'classes', 'subjects']);
         });
-        return $teacher->fresh(['user', 'classes', 'subjects']);
     }
 
     /**

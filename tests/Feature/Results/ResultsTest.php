@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
+use Database\Seeders\GradingScaleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,6 +26,8 @@ class ResultsTest extends TestCase
         $this->admin = User::factory()->create([
             'role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false,
         ]);
+
+        $this->seed(GradingScaleSeeder::class);
     }
 
     public function test_admin_can_create_exam_session(): void
@@ -67,7 +70,7 @@ class ResultsTest extends TestCase
             'subject_id'      => $subject->id,
             'exam_session_id' => $session->id,
             'score'           => 75,
-            'grade'           => 'A-',
+            'grade'           => 'A1',
         ]);
     }
 

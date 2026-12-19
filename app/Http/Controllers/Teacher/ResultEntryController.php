@@ -88,10 +88,16 @@ class ResultEntryController extends Controller
             ->orderBy('last_name')
             ->get();
 
-        $existing = Result::forSession($session->id)
-            ->forSubject($subjectId)
-            ->get()
-            ->keyBy('student_id');
+        $existingQuery = Result::forSession($session->id)
+            ->forSubject($subjectId);
+
+        // A stream-scoped teacher must not receive scores belonging to
+        // students in other streams through the Inertia page props.
+        if ($streamId !== null) {
+            $existingQuery->where('stream_id', $streamId);
+        }
+
+        $existing = $existingQuery->get()->keyBy('student_id');
 
         return Inertia::render('Teacher/Results/EntrySheet', [
             'session'  => $session->load('class'),

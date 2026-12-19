@@ -7,6 +7,7 @@ use App\Models\GradingScale;
 use App\Models\SchoolInfo;
 use App\Models\Term;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class SettingsService
 {
@@ -127,8 +128,15 @@ class SettingsService
      */
     public function activateGradingScale(int $gradingScaleId): void
     {
-        GradingScale::query()->update(['is_active' => false]);
-        GradingScale::whereKey($gradingScaleId)->update(['is_active' => true]);
+        DB::transaction(function () use ($gradingScaleId): void {
+            // Lock the scale set so concurrent activations cannot leave two
+            // scales active or deactivate every scale on an invalid request.
+            GradingScale::query()->lockForUpdate()->get();
+            $scale = GradingScale::findOrFail($gradingScaleId);
+
+            GradingScale::query()->update(['is_active' => false]);
+            $scale->update(['is_active' => true]);
+        });
 
         GradingService::forgetCache();
         Cache::forget(self::CACHE_KEY);
@@ -143,13 +151,19 @@ class SettingsService
      */
     public function activateTerm(int $termId): void
     {
-        $term = Term::findOrFail($termId);
+        DB::transaction(function () use ($termId): void {
+            // Lock both sets before changing the current term/session pair.
+            Term::query()->lockForUpdate()->get();
+            AcademicSession::query()->lockForUpdate()->get();
 
-        Term::query()->update(['is_current' => false]);
-        $term->update(['is_current' => true]);
+            $term = Term::findOrFail($termId);
 
-        AcademicSession::query()->update(['is_current' => false]);
-        $term->academicSession()->update(['is_current' => true]);
+            Term::query()->update(['is_current' => false]);
+            $term->update(['is_current' => true]);
+
+            AcademicSession::query()->update(['is_current' => false]);
+            $term->academicSession()->update(['is_current' => true]);
+        });
 
         Cache::forget(self::CACHE_KEY);
     }
@@ -172,7 +186,9 @@ class SettingsService
             ['key' => 'school_email',     'value' => '',                   'label' => 'Email',               'group' => 'contact'],
             ['key' => 'school_website',   'value' => '',                   'label' => 'Website',             'group' => 'contact'],
             // Academic
-            ['key' => 'pass_mark',        'value' => '40',                 'label' => 'Default Pass Mark',   'group' => 'academic'],
+            ['key' => 'current_year',     'value' => date('Y'),            'label' => 'Current Academic Year', 'group' => 'academic'],
+            ['key' => 'current_term',     'value' => 'First Term',          'label' => 'Current Term',          'group' => 'academic'],
+            ['key' => 'pass_mark',        'value' => '40',                 'label' => 'Default Pass Mark',     'group' => 'academic'],
             // Terminology / presentation labels (mandate Section 12)
             ['key' => 'label_class',      'value' => 'Class',              'label' => 'Label: Class',        'group' => 'terminology'],
             ['key' => 'label_stream',     'value' => 'Arm',                'label' => 'Label: Arm/Stream',   'group' => 'terminology'],

@@ -2,6 +2,8 @@
 
 namespace App\Exceptions;
 
+use Exception;
+
 class ClassException extends Exception
 {
     public static function nameExists(string $name): self

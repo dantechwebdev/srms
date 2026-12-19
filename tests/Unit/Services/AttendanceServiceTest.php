@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\DTO\RecordAttendanceDTO;
 use App\DTO\UpdateAttendanceDTO;
 use App\Enums\AttendanceStatus;
+use App\Enums\UserRole;
 use App\Exceptions\AttendanceException;
 use App\Models\Attendance;
 use App\Models\SchoolClass;
@@ -21,10 +22,17 @@ class AttendanceServiceTest extends TestCase
 
     private AttendanceService $service;
 
+    private User $recorder;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->service = app(AttendanceService::class);
+        $this->recorder = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
     }
 
     private function makeClass(): SchoolClass
@@ -51,7 +59,7 @@ class AttendanceServiceTest extends TestCase
             classId:    $class->id,
             streamId:   null,
             date:       $date,
-            recordedBy: 1,
+            recordedBy: $this->recorder->id,
             entries:    $entries,
             remarks:    [],
         );
@@ -103,7 +111,7 @@ class AttendanceServiceTest extends TestCase
             classId:    $class->id,
             streamId:   null,
             date:       Carbon::today(),
-            recordedBy: 1,
+            recordedBy: $this->recorder->id,
             entries:    [],
             remarks:    [],
         ));
@@ -140,20 +148,21 @@ class AttendanceServiceTest extends TestCase
             AttendanceStatus::Present,
             AttendanceStatus::Absent,
         ];
+        $endDate = Carbon::parse('2025-01-10');
 
         foreach ($statuses as $i => $status) {
             Attendance::create([
                 'student_id' => $student->id,
                 'class_id'   => $class->id,
-                'date'       => now()->subDays($i)->toDateString(),
+                'date'       => $endDate->copy()->subDays($i)->toDateString(),
                 'status'     => $status,
             ]);
         }
 
         $summary = $this->service->studentSummary(
             $student->id,
-            now()->subDays(10)->toDateString(),
-            now()->toDateString(),
+            '2025-01-01',
+            '2025-01-10',
         );
 
         $this->assertEquals(4, $summary['total']);
@@ -170,14 +179,14 @@ class AttendanceServiceTest extends TestCase
         Attendance::create([
             'student_id' => $student->id,
             'class_id'   => $class->id,
-            'date'       => today()->toDateString(),
+            'date'       => '2025-01-10',
             'status'     => AttendanceStatus::Late,
         ]);
 
         $summary = $this->service->studentSummary(
             $student->id,
-            today()->toDateString(),
-            today()->toDateString(),
+            '2025-01-10',
+            '2025-01-10',
         );
 
         $this->assertEquals(100.0, $summary['percentage']);

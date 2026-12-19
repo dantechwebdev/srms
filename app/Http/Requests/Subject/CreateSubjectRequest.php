@@ -16,8 +16,8 @@ class CreateSubjectRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'          => ['required', 'string', 'max:150', 'unique:subjects,name'],
-            'code'          => ['required', 'string', 'max:20', 'unique:subjects,code'],
+            'name'          => ['required', 'string', 'max:150', Rule::unique('subjects', 'name')->whereNull('deleted_at')],
+            'code'          => ['required', 'string', 'max:20', Rule::unique('subjects', 'code')->whereNull('deleted_at')],
             'category'      => ['required', Rule::enum(SubjectCategory::class)],
             'description'   => ['nullable', 'string', 'max:500'],
             'is_active'     => ['boolean'],

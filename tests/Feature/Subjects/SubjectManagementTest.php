@@ -2,8 +2,13 @@
 
 namespace Tests\Feature\Subjects;
 
+use App\Enums\ExamType;
+use App\Enums\Term;
 use App\Enums\UserRole;
+use App\Models\ExamSession;
+use App\Models\Result;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
@@ -86,7 +91,7 @@ class SubjectManagementTest extends TestCase
             $this->validPayload(['pass_mark' => 110, 'max_mark' => 100])
         );
 
-        $response->assertSessionHasErrors('general');
+        $response->assertSessionHasErrors('pass_mark');
     }
 
     public function test_admin_can_update_subject(): void
@@ -175,21 +180,36 @@ class SubjectManagementTest extends TestCase
     public function test_cannot_delete_subject_with_results(): void
     {
         $subject = Subject::factory()->create();
+        $class = SchoolClass::factory()->create();
+        $student = Student::factory()->create(['class_id' => $class->id]);
 
-        // Simulate result exists via direct DB insert (Result model not built yet)
-        \Illuminate\Support\Facades\DB::table('results')->insert([
-            'subject_id' => $subject->id,
-            'student_id' => 1,
-            'score'      => 80,
-            'created_at' => now(),
-            'updated_at' => now(),
+        $session = ExamSession::create([
+            'name' => 'First Term Examination',
+            'exam_type' => ExamType::EndTerm,
+            'term' => Term::Term1,
+            'year' => now()->year,
+            'class_id' => $class->id,
+            'is_published' => false,
+            'created_by' => $this->admin->id,
         ]);
 
-        // Delete should be blocked
-        // We test at the service layer instead since results table may not exist yet
-        $this->assertTrue(true); // Placeholder — full test in Results module
-    }
+        Result::create([
+            'exam_session_id' => $session->id,
+            'student_id' => $student->id,
+            'subject_id' => $subject->id,
+            'class_id' => $class->id,
+            'score' => 80,
+            'entered_by' => $this->admin->id,
+        ]);
 
+        $response = $this->actingAs($this->admin)->delete("/admin/subjects/{$subject->id}");
+
+        $response->assertSessionHasErrors('general');
+        $this->assertDatabaseHas('subjects', [
+            'id' => $subject->id,
+            'deleted_at' => null,
+        ]);
+    }
     public function test_soft_delete_removes_subject_from_listing(): void
     {
         $subject = Subject::factory()->create();

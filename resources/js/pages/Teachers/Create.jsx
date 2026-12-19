@@ -7,7 +7,7 @@ const DEFAULTS = {
     date_of_birth: '', gender: '', date_joined: new Date().toISOString().split('T')[0],
     phone: '', email: '', password: '',
     qualification: '', specialization: '',
-    tsc_number: '', national_id: '', address: '',
+    external_registration_number: '', national_id: '', address: '',
 }
 
 export default function TeachersCreate() {

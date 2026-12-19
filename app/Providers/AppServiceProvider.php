@@ -15,6 +15,8 @@ use App\Policies\StudentPolicy;
 use App\Policies\SubjectPolicy;
 use App\Policies\TeacherPolicy;
 use App\Services\AcademicCalendarService;
+use App\Services\AdmissionService;
+use App\Services\TransferService;
 use App\Services\AttendanceService;
 use App\Services\AuthService;
 use App\Services\ClassService;
@@ -63,6 +65,8 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(AuthService::class);
         $this->app->singleton(StudentService::class);
+        $this->app->singleton(AdmissionService::class);
+        $this->app->singleton(TransferService::class);
         $this->app->singleton(TeacherService::class);
         $this->app->singleton(ClassService::class);
         $this->app->singleton(SubjectService::class);

@@ -124,7 +124,11 @@ class StudentService
             throw StudentException::cannotDeleteWithResults();
         }
 
-        $student->delete();
+        DB::transaction(function () use ($student): void {
+            // A deleted student must not retain a usable portal account.
+            $student->user?->update(['is_active' => false]);
+            $student->delete();
+        });
     }
 
     /**
@@ -137,14 +141,32 @@ class StudentService
     }
 
     /**
-     * Restore a soft-deleted student.
+     * Restore a student without changing their pre-deletion status.
+     * Portal access is enabled only when the restored student is active.
      */
     public function restore(int $id): Student
     {
-        $student = Student::withTrashed()->findOrFail($id);
-        $student->restore();
-        $student->update(['status' => StudentStatus::Active]);
-        return $student->fresh(['class', 'stream', 'user']);
+        return DB::transaction(function () use ($id): Student {
+            $student = Student::withTrashed()->lockForUpdate()->findOrFail($id);
+
+            if ($student->external_registration_number
+                && Student::where('external_registration_number', $student->external_registration_number)
+                    ->where('id', '!=', $student->id)
+                    ->exists()
+            ) {
+                throw StudentException::externalRegistrationNumberExists($student->external_registration_number);
+            }
+
+            $student->restore();
+
+            // Preserve the student's pre-deletion status. Only active
+            // students should have an enabled portal account after restore.
+            $student->user?->update([
+                'is_active' => $student->status === StudentStatus::Active,
+            ]);
+
+            return $student->fresh(['class', 'stream', 'user']);
+        });
     }
 
     /**

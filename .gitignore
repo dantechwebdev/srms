@@ -20,3 +20,22 @@ yarn-error.log
 /.vscode
 /.zed
 database/database.sqlite
+# Laravel generated runtime files
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitkeep
+
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitkeep
+
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitkeep
+
+/storage/framework/views/*
+!/storage/framework/views/.gitkeep
+
+/storage/logs/*
+!/storage/logs/.gitkeep
+
+# Local SQLite databases and backups
+/database/*.sqlite
+/database/*.sqlite-*

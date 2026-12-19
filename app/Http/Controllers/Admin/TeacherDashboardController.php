@@ -4,42 +4,49 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
-use App\Models\ExamSession;
+use App\Services\TeacherAccessService;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class TeacherDashboardController extends Controller
 {
+    public function __construct(private readonly TeacherAccessService $access) {}
+
     public function index(): Response
     {
-        $teacher = request()->user()->teacher;
+        $user = request()->user();
+        $teacher = $this->access->teacherFor($user);
 
         $classes = $teacher
             ? $teacher->classes()->with('streams')->get()
             : collect();
 
+        // Only class teachers may take attendance. Do not advertise
+        // attendance actions for ordinary subject-teacher assignments.
+        $attendanceClassIds = $this->access->attendanceClassIds($user);
+        $attendanceClasses = $classes->whereIn('id', $attendanceClassIds)->values();
+
         $today = today()->toDateString();
 
-        // Which of their classes still need attendance marked today
         $markedClassIds = Attendance::whereDate('date', $today)
-            ->whereIn('class_id', $classes->pluck('id'))
-            ->distinct('class_id')
+            ->whereIn('class_id', $attendanceClassIds)
+            ->select('class_id')
+            ->distinct()
             ->pluck('class_id');
 
-        $pendingAttendance = $classes->whereNotIn('id', $markedClassIds)->values();
+        $pendingAttendance = $attendanceClasses
+            ->whereNotIn('id', $markedClassIds)
+            ->values();
 
-        // Recent sessions for their classes
-        $sessions = ExamSession::whereIn('class_id', $classes->pluck('id'))
-            ->with('class')
-            ->orderByDesc('created_at')
-            ->limit(5)
-            ->get();
+        // Only sessions in classes where this teacher has a subject
+        // assignment belong on the result-entry dashboard.
+        $sessions = $this->access->resultSessionsFor($user)->take(5)->values();
 
         return Inertia::render('Teacher/Dashboard', [
-            'teacher'           => $teacher,
-            'classes'           => $classes,
+            'teacher' => $teacher,
+            'classes' => $classes,
             'pending_attendance' => $pendingAttendance,
-            'recent_sessions'   => $sessions,
+            'recent_sessions' => $sessions,
         ]);
     }
 }

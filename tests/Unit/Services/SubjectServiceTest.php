@@ -164,7 +164,7 @@ class SubjectServiceTest extends TestCase
 
         $results = $this->service->forSelect();
 
-        $this->assertTrue($results->every(fn($s) => $s->is_active));
+        $this->assertEquals(['ACT'], $results->pluck('code')->all());
         $this->assertEquals(1, $results->count());
     }
 }

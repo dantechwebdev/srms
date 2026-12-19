@@ -40,6 +40,10 @@ replaced:
 
 ### Added
 
+### Admissions and student transfers
+
+Added complete admin workflows for admissions applications and student transfers. Admissions can be submitted, reviewed, approved into student records, rejected, or withdrawn. Incoming transfers preserve the previous-school record and can assign a class; outgoing transfers record the destination and mark the student as transferred. Both modules have dedicated screens, protected routes, and feature tests.
+
 **Academic sessions and terms** — `academic_sessions` and `terms` are now
 first-class, dated tables (a real "what term is it" the whole application
 can query), added alongside the original `exam_sessions.term` scalar enum

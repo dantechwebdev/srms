@@ -18,7 +18,7 @@ class UpdateSubjectRequest extends FormRequest
         $subjectId = $this->route('subject')->id;
 
         return [
-            'name'          => ['required', 'string', 'max:150', Rule::unique('subjects', 'name')->ignore($subjectId)],
+            'name'          => ['required', 'string', 'max:150', Rule::unique('subjects', 'name')->whereNull('deleted_at')->ignore($subjectId)],
             'code'          => ['required', 'string', 'max:20', Rule::unique('subjects', 'code')->ignore($subjectId)],
             'category'      => ['required', Rule::enum(SubjectCategory::class)],
             'description'   => ['nullable', 'string', 'max:500'],

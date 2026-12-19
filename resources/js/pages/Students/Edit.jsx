@@ -16,7 +16,7 @@ export default function StudentsEdit({ student, classes = [], streams = [] }) {
         guardian_email:           student.guardian_email ?? '',
         guardian_relationship:    student.guardian_relationship,
         address:                  student.address ?? '',
-        nemis_number:             student.nemis_number ?? '',
+        external_registration_number:             student.external_registration_number ?? '',
         birth_certificate_number: student.birth_certificate_number ?? '',
         status:                   student.status,
     })

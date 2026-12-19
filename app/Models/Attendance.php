@@ -84,6 +84,9 @@ class Attendance extends Model
 
     public function scopeDateRange($query, string $from, string $to)
     {
-        return $query->whereBetween('date', [$from, $to]);
+        // Include the full final day for DATE and DATETIME column types.
+        return $query
+            ->whereDate('date', '>=', $from)
+            ->whereDate('date', '<=', $to);
     }
 }

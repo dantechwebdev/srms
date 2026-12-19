@@ -61,7 +61,6 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent();
 
             $table->index(['report_card_id', 'created_at']);
-            $table->index('action');
         });
     }
 

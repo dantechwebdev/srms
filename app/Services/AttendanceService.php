@@ -76,6 +76,7 @@ class AttendanceService
         $validIds = Student::query()
             ->where('class_id', $dto->classId)
             ->when($dto->streamId, fn ($q) => $q->where('stream_id', $dto->streamId))
+            ->active()
             ->whereIn('id', $submittedIds)
             ->pluck('id')
             ->all();
@@ -95,11 +96,13 @@ class AttendanceService
             foreach ($dto->entries as $studentId => $status) {
                 $record = Attendance::updateOrCreate(
                     [
+                        // The database guarantees one attendance record per
+                        // student per day, regardless of class/stream.
                         'student_id' => $studentId,
-                        'class_id'   => $dto->classId,
                         'date'       => $dto->date->toDateString(),
                     ],
                     [
+                        'class_id'    => $dto->classId,
                         'stream_id'   => $dto->streamId,
                         'term_id'     => $termId,
                         'recorded_by' => $dto->recordedBy,

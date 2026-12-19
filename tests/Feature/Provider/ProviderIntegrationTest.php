@@ -203,9 +203,9 @@ class ProviderIntegrationTest extends TestCase
         [, $token] = $this->issueCredential(['health:read']);
 
         $response = $this->withHeader('Authorization', "Bearer {$token}")
-            ->get('/admin/dashboard');
+            ->getJson('/admin/dashboard');
 
-        $this->assertContains($response->getStatusCode(), [302, 401, 403]);
+        $response->assertUnauthorized();
     }
 
     /**

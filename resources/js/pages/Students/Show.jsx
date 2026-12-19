@@ -72,7 +72,7 @@ export default function StudentsShow({ student }) {
                             <InfoRow label="Date of birth"  value={new Date(student.date_of_birth).toLocaleDateString()} />
                             <InfoRow label="Gender"         value={student.gender} />
                             <InfoRow label="Admitted"       value={new Date(student.admission_date).toLocaleDateString()} />
-                            <InfoRow label="NEMIS No."      value={student.nemis_number} />
+                            <InfoRow label="External Registration No."      value={student.external_registration_number} />
                             <InfoRow label="Birth cert."    value={student.birth_certificate_number} />
                             <InfoRow label="Address"        value={student.address} />
                         </dl>

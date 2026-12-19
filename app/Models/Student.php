@@ -17,6 +17,8 @@ class Student extends Model
 
     protected $appends = ['full_name', 'age'];
 
+    protected $hidden = ['active_external_registration_number'];
+
     protected $fillable = [
         'user_id',
         'admission_number',

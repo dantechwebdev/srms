@@ -68,10 +68,20 @@ class AuthServiceTest extends TestCase
 
     public function test_redirect_route_returns_correct_route_per_role(): void
     {
-        foreach ([UserRole::Admin, UserRole::Teacher, UserRole::Student] as $role) {
+        $expectedRoutes = [
+            UserRole::Admin->value => route('admin.dashboard'),
+            UserRole::Teacher->value => route('teacher.dashboard'),
+            UserRole::Student->value => route('student.dashboard'),
+            UserRole::Parent->value => route('parent.dashboard'),
+        ];
+
+        foreach ([UserRole::Admin, UserRole::Teacher, UserRole::Student, UserRole::Parent] as $role) {
             $user = User::factory()->create(['role' => $role]);
-            $route = $this->service->redirectRoute($user);
-            $this->assertStringContainsString($role->value, $route);
+
+            $this->assertSame(
+                $expectedRoutes[$role->value],
+                $this->service->redirectRoute($user)
+            );
         }
     }
 

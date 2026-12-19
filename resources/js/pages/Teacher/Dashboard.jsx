@@ -27,7 +27,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                         <div className="card p-5">
                             <div className="flex items-center justify-between mb-4">
                                 <h3 className="font-semibold text-slate-800">Attendance Pending Today</h3>
-                                <Link href="/admin/attendance" className="text-xs text-blue-700 hover:underline">
+                                <Link href="/teacher/attendance" className="text-xs text-blue-700 hover:underline">
                                     Go to register →
                                 </Link>
                             </div>
@@ -43,7 +43,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                     {pending_attendance.map(cls => (
                                         <Link
                                             key={cls.id}
-                                            href={`/admin/attendance?class_id=${cls.id}&date=${new Date().toISOString().split('T')[0]}`}
+                                            href={`/teacher/attendance?class_id=${cls.id}&date=${new Date().toISOString().split('T')[0]}`}
                                             className="flex items-center justify-between px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors"
                                         >
                                             <span className="text-sm font-medium text-amber-800">{cls.name}</span>
@@ -86,7 +86,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                         <div className="card p-5">
                             <div className="flex items-center justify-between mb-4">
                                 <h3 className="font-semibold text-slate-800">Recent Exam Sessions</h3>
-                                <Link href="/admin/results" className="text-xs text-blue-700 hover:underline">
+                                <Link href="/teacher/results" className="text-xs text-blue-700 hover:underline">
                                     All sessions →
                                 </Link>
                             </div>
@@ -94,7 +94,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                 {recent_sessions.map(s => (
                                     <Link
                                         key={s.id}
-                                        href={`/admin/results/sessions/${s.id}`}
+                                        href="/teacher/results"
                                         className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
                                     >
                                         <div>

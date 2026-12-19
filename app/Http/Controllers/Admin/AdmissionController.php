@@ -28,7 +28,7 @@ class AdmissionController extends Controller
             $query->where('status', $request->get('status'));
         }
 
-        return Inertia::render('Admin/Admissions/Index', [
+        return Inertia::render('Admissions/Index', [
             'admissions' => $query->paginate(25)->withQueryString(),
             'filters'    => $request->only(['status']),
         ]);
@@ -36,7 +36,7 @@ class AdmissionController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('Admin/Admissions/Create', [
+        return Inertia::render('Admissions/Create', [
             'classes'  => SchoolClass::orderBy('name')->get(['id', 'name']),
             'sessions' => AcademicSession::orderByDesc('id')->get(['id', 'name']),
         ]);
@@ -52,16 +52,19 @@ class AdmissionController extends Controller
 
     public function show(Admission $admission): Response
     {
-        return Inertia::render('Admin/Admissions/Show', [
+        return Inertia::render('Admissions/Show', [
             'admission' => $admission->load(['intendedClass', 'academicSession', 'reviewedBy', 'student']),
         ]);
     }
 
     public function startReview(Admission $admission, Request $request): RedirectResponse
     {
-        $this->admissions->startReview($admission, $request->user()->id);
-
-        return back()->with('success', 'Application marked as under review.');
+        try {
+            $this->admissions->startReview($admission, $request->user()->id);
+            return back()->with('success', 'Application marked as under review.');
+        } catch (AdmissionException $e) {
+            return back()->withErrors(['general' => $e->getMessage()]);
+        }
     }
 
     public function decide(DecideAdmissionRequest $request, Admission $admission): RedirectResponse
@@ -84,8 +87,11 @@ class AdmissionController extends Controller
 
     public function withdraw(Admission $admission): RedirectResponse
     {
-        $this->admissions->withdraw($admission);
-
-        return back()->with('success', 'Application withdrawn.');
+        try {
+            $this->admissions->withdraw($admission);
+            return back()->with('success', 'Application withdrawn.');
+        } catch (AdmissionException $e) {
+            return back()->withErrors(['general' => $e->getMessage()]);
+        }
     }
 }

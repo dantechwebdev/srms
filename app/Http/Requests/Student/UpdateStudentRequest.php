@@ -31,7 +31,7 @@ class UpdateStudentRequest extends FormRequest
             'guardian_email'         => ['nullable', 'email', 'max:255'],
             'guardian_relationship'  => ['required', 'string', 'max:50'],
             'address'                => ['nullable', 'string', 'max:500'],
-            'external_registration_number' => ['nullable', 'string', 'max:50', Rule::unique('students', 'external_registration_number')->ignore($studentId)],
+            'external_registration_number' => ['nullable', 'string', 'max:50', Rule::unique('students', 'external_registration_number')->whereNull('deleted_at')->ignore($studentId)],
             'birth_certificate_number' => ['nullable', 'string', 'max:50'],
             'status'                 => ['required', Rule::enum(StudentStatus::class)],
         ];

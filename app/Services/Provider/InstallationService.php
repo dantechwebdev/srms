@@ -20,7 +20,17 @@ class InstallationService
         $installation = Installation::query()->first();
 
         if ($installation) {
-            return $installation;
+            // Older installation rows may predate the service-status field.
+            // Treat an unset status as Active, never as a null state that
+            // breaks every authenticated school-user request.
+            if ($installation->service_status === null) {
+                $installation->forceFill([
+                    'service_status' => ServiceStatus::Active,
+                    'service_status_changed_at' => now(),
+                ])->save();
+            }
+
+            return $installation->refresh();
         }
 
         return Installation::create([
@@ -28,6 +38,8 @@ class InstallationService
             'app_version'                  => config('app.version', 'unreleased'),
             'installed_at'                 => now(),
             'provider_integration_enabled' => false,
+            'service_status'               => ServiceStatus::Active,
+            'service_status_changed_at'    => now(),
         ]);
     }
 

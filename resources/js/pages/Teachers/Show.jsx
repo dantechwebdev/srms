@@ -80,7 +80,7 @@ export default function TeachersShow({ teacher, classes = [] }) {
                             <InfoRow label="Email"         value={teacher.email} />
                             <InfoRow label="Address"       value={teacher.address} />
                             <InfoRow label="Date joined"   value={new Date(teacher.date_joined).toLocaleDateString()} />
-                            <InfoRow label="TSC Number"    value={teacher.tsc_number} />
+                            <InfoRow label="External Registration Number"    value={teacher.external_registration_number} />
                             <InfoRow label="National ID"   value={teacher.national_id} />
                         </dl>
                     </div>

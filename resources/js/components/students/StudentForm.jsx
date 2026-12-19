@@ -180,11 +180,11 @@ export default function StudentForm({ student, classes = [], streams = [], onSub
                     Identification Numbers
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field label="NEMIS Number" error={errors?.nemis_number}>
+                    <Field label="External Registration Number" error={errors?.external_registration_number}>
                         <Input
-                            name="nemis_number"
-                            value={student.nemis_number ?? ''}
-                            onChange={(e) => onSubmit('nemis_number', e.target.value)}
+                            name="external_registration_number"
+                            value={student.external_registration_number ?? ''}
+                            onChange={(e) => onSubmit('external_registration_number', e.target.value)}
                             placeholder="National registration number"
                         />
                     </Field>

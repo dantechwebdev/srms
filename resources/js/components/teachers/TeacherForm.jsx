@@ -66,8 +66,8 @@ export default function TeacherForm({ data, setData, errors, isEdit = false }) {
                     <Field label="Specialization / Subject Area" error={errors?.specialization}>
                         <Input name="specialization" value={data.specialization ?? ''} onChange={e => setData('specialization', e.target.value)} placeholder="e.g. Mathematics, English" />
                     </Field>
-                    <Field label="TSC Number" error={errors?.tsc_number}>
-                        <Input name="tsc_number" value={data.tsc_number ?? ''} onChange={e => setData('tsc_number', e.target.value)} placeholder="Teachers Service Commission No." />
+                    <Field label="External Registration Number" error={errors?.external_registration_number}>
+                        <Input name="external_registration_number" value={data.external_registration_number ?? ''} onChange={e => setData('external_registration_number', e.target.value)} placeholder="Government/Board Registration No." />
                     </Field>
                     <Field label="National ID" error={errors?.national_id}>
                         <Input name="national_id" value={data.national_id ?? ''} onChange={e => setData('national_id', e.target.value)} />

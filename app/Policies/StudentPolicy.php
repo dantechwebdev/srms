@@ -5,23 +5,32 @@ namespace App\Policies;
 use App\Enums\UserRole;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\GuardianAccessService;
+use App\Services\TeacherAccessService;
 
 class StudentPolicy
 {
+    public function __construct(
+        private readonly TeacherAccessService $teacherAccess,
+        private readonly GuardianAccessService $guardianAccess,
+    ) {}
+
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, [UserRole::Admin, UserRole::Teacher], true);
+        // Teachers and parents must use scoped class/child queries rather
+        // than receiving permission to enumerate every student.
+        return $user->role === UserRole::Admin;
     }
 
     public function view(User $user, Student $student): bool
     {
-        if ($user->role === UserRole::Admin) {
-            return true;
-        }
-        if ($user->role === UserRole::Student) {
-            return $user->student?->id === $student->id;
-        }
-        return $user->role === UserRole::Teacher;
+        return match ($user->role) {
+            UserRole::Admin => true,
+            UserRole::Student => $user->student?->id === $student->id,
+            UserRole::Parent => $this->guardianAccess->canAccessStudent($user, $student->id),
+            UserRole::Teacher => $this->teacherAccess->canViewStudent($user, $student),
+            default => false,
+        };
     }
 
     public function create(User $user): bool
@@ -39,7 +48,7 @@ class StudentPolicy
         return $user->role === UserRole::Admin;
     }
 
-    public function restore(User $user): bool
+    public function restore(User $user, Student $student): bool
     {
         return $user->role === UserRole::Admin;
     }

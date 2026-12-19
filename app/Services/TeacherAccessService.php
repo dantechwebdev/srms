@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Models\ExamSession;
+use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -52,6 +53,47 @@ class TeacherAccessService
             ->where('user_id', $user->id)
             ->active()
             ->first();
+    }
+
+    /**
+     * A teacher may view a student when assigned to that class, or when
+     * assigned to teach a subject for the student's class/stream. A
+     * stream-specific subject assignment never grants access to another
+     * stream's student records.
+     */
+    public function canViewStudent(User $user, Student $student): bool
+    {
+        if ($user->role === UserRole::Admin) {
+            return true;
+        }
+
+        $teacher = $this->teacherFor($user);
+
+        if (! $teacher || ! $student->class_id) {
+            return false;
+        }
+
+        $classAssignment = DB::table('teacher_classes')
+            ->where('teacher_id', $teacher->id)
+            ->where('class_id', $student->class_id)
+            ->where('is_class_teacher', true)
+            ->exists();
+
+        if ($classAssignment) {
+            return true;
+        }
+
+        return DB::table('teacher_subjects')
+            ->where('teacher_id', $teacher->id)
+            ->where('class_id', $student->class_id)
+            ->where(function ($query) use ($student): void {
+                $query->whereNull('stream_id');
+
+                if ($student->stream_id !== null) {
+                    $query->orWhere('stream_id', $student->stream_id);
+                }
+            })
+            ->exists();
     }
 
     // ── Attendance ───────────────────────────────────────────────────────

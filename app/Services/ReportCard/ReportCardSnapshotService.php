@@ -131,11 +131,36 @@ class ReportCardSnapshotService
      */
     public function hash(array $snapshot): string
     {
-        // Exclude generated_at so re-generation with same data yields same hash
+        // Exclude generated_at so re-generation with same data yields same hash.
+        // PHP has no JSON_SORT_KEYS option, so canonicalize associative arrays
+        // recursively while preserving the order of list arrays.
         $hashable = $snapshot;
         unset($hashable['generated_at']);
 
-        return hash('sha256', json_encode($hashable, JSON_SORT_KEYS));
+        $hashable = $this->canonicalize($hashable);
+
+        return hash('sha256', json_encode(
+            $hashable,
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        ));
+    }
+
+    /**
+     * Sort object keys recursively without changing the order of list values.
+     */
+    private function canonicalize(array $value): array
+    {
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = $this->canonicalize($item);
+            }
+        }
+
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
     }
 
     /**

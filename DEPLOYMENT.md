@@ -88,9 +88,14 @@ DB_DATABASE=srms
 DB_USERNAME=srms
 DB_PASSWORD=CHANGE_THIS_PASSWORD
 
-# Cache & Sessions (use Redis in production)
-CACHE_DRIVER=redis
+# Initial administrator (required before the first production seed)
+SRMS_ADMIN_EMAIL=admin@your-domain.edu.ng
+SRMS_ADMIN_PASSWORD=USE_A_LONG_UNIQUE_PASSWORD
+
+# Cache & Sessions
+CACHE_STORE=redis
 SESSION_DRIVER=redis
+SESSION_SECURE_COOKIE=true
 QUEUE_CONNECTION=redis
 
 # Redis
@@ -119,10 +124,13 @@ MAIL_FROM_NAME="${APP_NAME}"
 cd /var/www/srms
 
 php artisan migrate --force
+
+# Set SRMS_ADMIN_EMAIL and SRMS_ADMIN_PASSWORD in .env before seeding.
+# The production seeder refuses to create the first admin without a password.
 php artisan db:seed --force
 
-# Verify admin account was created
-php artisan tinker --execute="echo App\Models\User::where('role','admin')->count();"
+# Verify the configured administrator account exists
+php artisan tinker --execute="dump(App\Models\User::where('role', 'admin')->pluck('email'));"
 ```
 
 ---
@@ -334,7 +342,7 @@ tail -f /var/www/srms/storage/logs/laravel.log
 php artisan tinker --execute="DB::select('SELECT 1');"
 
 # Verify admin login at https://your-domain.edu.ng/login
-# Credentials: admin@example.com / Admin@12345
+# Use the SRMS_ADMIN_EMAIL and SRMS_ADMIN_PASSWORD values set in .env.
 # You will be prompted to change the password on first login.
 ```
 
@@ -379,14 +387,11 @@ chmod +x /var/www/srms/deploy.sh
 
 ---
 
-## Default Credentials
+## Initial Administrator
 
-| Role  | Email                   | Password    |
-|-------|-------------------------|-------------|
-| Admin | admin@example.com      | Admin@12345 |
+Set \`SRMS_ADMIN_EMAIL\` and \`SRMS_ADMIN_PASSWORD\` in the production \`.env\` file before running the initial seed. Use a unique, strong password and keep it out of source control and deployment logs. The seeder refuses to create the first production administrator if the password is missing.
 
-**Change the password immediately after first login.**
-The system will force a password change before any other action can be taken.
+The administrator is required to change the password on first login.
 
 ---
 

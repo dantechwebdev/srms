@@ -7,7 +7,7 @@ const DEFAULTS = {
     date_of_birth: '', gender: '', admission_date: new Date().toISOString().split('T')[0],
     class_id: '', stream_id: '',
     guardian_name: '', guardian_phone: '', guardian_email: '', guardian_relationship: '',
-    address: '', nemis_number: '', birth_certificate_number: '',
+    address: '', external_registration_number: '', birth_certificate_number: '',
     email: '', password: '',
 }
 

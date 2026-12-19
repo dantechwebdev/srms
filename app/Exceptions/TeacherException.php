@@ -2,6 +2,8 @@
 
 namespace App\Exceptions;
 
+use Exception;
+
 class TeacherException extends Exception
 {
     public static function employeeNumberExists(string $number): self
