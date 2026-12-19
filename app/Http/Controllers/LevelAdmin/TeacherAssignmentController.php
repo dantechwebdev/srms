@@ -67,6 +67,22 @@ class TeacherAssignmentController extends Controller
                 ->get()
             : collect();
 
+        $history = TeacherAssignment::query()
+            ->with([
+                'academicSession:id,name',
+                'teacher:id,first_name,last_name,employee_number',
+                'schoolClass:id,name,section',
+                'subject:id,name,code',
+                'term:id,name',
+                'stream:id,name',
+            ])
+            ->whereHas('schoolClass', fn ($query) => $query->where('school_level_id', $levelId))
+            ->when($session, fn ($query) => $query->where('academic_session_id', '!=', $session->id))
+            ->orderByDesc('academic_session_id')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
         return Inertia::render('LevelAdmin/Teachers/Assignments', [
             'schoolLevel' => $request->user()->schoolLevel?->only(['id', 'code', 'name']),
             'session' => $session?->only(['id', 'name']),
@@ -79,6 +95,7 @@ class TeacherAssignmentController extends Controller
             'streams' => Stream::active()->whereIn('class_id', $classes->pluck('id'))
                 ->orderBy('name')->get(['id', 'name', 'class_id']),
             'assignments' => $assignments,
+            'history' => $history,
         ]);
     }
 
