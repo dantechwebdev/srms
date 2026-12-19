@@ -11,7 +11,8 @@ export const CATEGORIES = [
     { value: 'other',      label: 'Other' },
 ]
 
-export default function SubjectForm({ data, setData, errors }) {
+export default function SubjectForm({ data, setData, errors, schoolLevels = [] }) {
+    const selectedLevel = schoolLevels.find((level) => String(level.id) === String(data.school_level_id))
     return (
         <div className="space-y-6">
             {/* Core details */}
@@ -20,6 +21,38 @@ export default function SubjectForm({ data, setData, errors }) {
                     Subject Details
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Field label="School level" error={errors?.school_level_id} required>
+                        <Select
+                            name="school_level_id"
+                            value={data.school_level_id}
+                            onChange={e => {
+                                setData('school_level_id', e.target.value)
+                                setData('section', '')
+                            }}
+                            error={errors?.school_level_id}
+                        >
+                            <option value="">Choose a level</option>
+                            {schoolLevels.map(level => (
+                                <option key={level.id} value={level.id}>{level.name}</option>
+                            ))}
+                        </Select>
+                    </Field>
+
+                    {selectedLevel?.code === 'secondary' && (
+                        <Field label="Secondary section" error={errors?.section} required>
+                            <Select
+                                name="section"
+                                value={data.section}
+                                onChange={e => setData('section', e.target.value)}
+                                error={errors?.section}
+                            >
+                                <option value="">Choose Junior or Senior</option>
+                                <option value="junior">Junior Secondary</option>
+                                <option value="senior">Senior Secondary</option>
+                            </Select>
+                        </Field>
+                    )}
+
                     <Field label="Subject name" error={errors?.name} required>
                         <Input
                             name="name"
