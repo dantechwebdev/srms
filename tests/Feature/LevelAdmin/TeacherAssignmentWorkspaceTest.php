@@ -38,7 +38,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
         ]);
     }
 
-    private function session(): AcademicSession
+    private function currentAcademicSession(): AcademicSession
     {
         return AcademicSession::create([
             'name' => '2096/2097',
@@ -75,7 +75,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
     public function test_level_admin_can_appoint_eligible_class_teacher(): void
     {
-        $this->session();
+        $this->currentAcademicSession();
         $class = SchoolClass::factory()->create([
             'school_level_id' => $this->primary->id,
             'section' => 'general',
