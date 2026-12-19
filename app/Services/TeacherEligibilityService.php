@@ -161,7 +161,7 @@ class TeacherEligibilityService
         return DB::transaction(function () use ($teacher, $class, $subject, $session, $streamId, $termId): TeacherAssignment {
             SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
 
-            $assignment = TeacherAssignment::firstOrCreate([
+            $assignment = TeacherAssignment::updateOrCreate([
                 'academic_session_id' => $session->id,
                 'term_id' => $termId,
                 'teacher_id' => $teacher->id,
