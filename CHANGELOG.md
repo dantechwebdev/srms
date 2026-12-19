@@ -62,13 +62,15 @@ School-facing terminology (e.g. "Arm" vs "Stream") is now a configurable
 presentation label under Settings → Terminology, shared to every page,
 with zero duplicated code paths.
 
-**Guardians and the parent portal** — `guardians` and `student_guardian`
+**Guardian contact records (no parent portal)** — `guardians` and `student_guardian`
 (many-to-many: a student may have more than one guardian; a guardian may
-have more than one child) replace the original plain-text
-`guardian_name`/`guardian_phone` fields as the real source of truth (the
-plain-text fields remain as a denormalized convenience). A new `Parent`
-role, `GuardianAccessService` for object-level child access, and a parent
-dashboard + per-child view (report cards, attendance, fees).
+be linked to more than one child) provide structured contact, emergency,
+and pickup information for student records. Guardian records do not grant
+portal access. A parent/guardian portal was previously implemented but is
+now explicitly discontinued by product decision; its routes, controllers,
+service, and frontend pages have been removed. Legacy parent-role values
+may remain in existing databases for compatibility, but parent accounts
+cannot log in or access student information.
 
 **Teacher self-service** — the original build gave teachers exactly one
 route (`GET /teacher/dashboard`); the result/attendance services already
@@ -275,3 +277,8 @@ student/teacher/attendance stats.
 - DTOs for all controller→service data transfer
 - Typed exceptions per domain
 - 20 singleton services, 112+ routes, 11 migrations in dependency order
+
+
+### Product decision: parent portal discontinued
+
+SRMS has no parent/guardian login portal. Guardians remain contact records only. Student information, attendance, and published results are accessed through the student portal or the existing student PIN-gated report-card flow, subject to Super Admin settings. Public announcements remain on the public-facing school website. Parent portal routes and implementation have been removed; a regression test verifies parent accounts cannot authenticate and former parent URLs return 404.
