@@ -100,8 +100,6 @@ class SubjectService
         if (Subject::where('name', $dto->name)
             ->where('school_level_id', $dto->schoolLevelId)
             ->where('section', $dto->section)
-            ->where('school_level_id', $dto->schoolLevelId)
-            ->where('section', $dto->section)
             ->where('id', '!=', $subject->id)
             ->exists()
         ) {
