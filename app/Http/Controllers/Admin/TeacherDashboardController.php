@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicSession;
 use App\Models\Attendance;
+use App\Models\TeacherAssignment;
 use App\Services\TeacherAccessService;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,6 +18,17 @@ class TeacherDashboardController extends Controller
     {
         $user = request()->user();
         $teacher = $this->access->teacherFor($user);
+        $currentSession = AcademicSession::current()->first();
+        $currentAssignments = $teacher && $currentSession
+            ? TeacherAssignment::query()
+                ->with(['schoolClass:id,name,section', 'subject:id,name,code', 'term:id,name', 'stream:id,name'])
+                ->where('teacher_id', $teacher->id)
+                ->where('academic_session_id', $currentSession->id)
+                ->where('is_active', true)
+                ->orderBy('class_id')
+                ->orderBy('assignment_type')
+                ->get()
+            : collect();
 
         $classes = $teacher
             ? $teacher->classes()->with('streams')->get()
@@ -44,6 +57,8 @@ class TeacherDashboardController extends Controller
 
         return Inertia::render('Teacher/Dashboard', [
             'teacher' => $teacher,
+            'current_session' => $currentSession?->only(['id', 'name']),
+            'current_assignments' => $currentAssignments,
             'classes' => $classes,
             'pending_attendance' => $pendingAttendance,
             'recent_sessions' => $sessions,
