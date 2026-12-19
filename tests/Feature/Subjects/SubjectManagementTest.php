@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\ExamSession;
 use App\Models\Result;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -20,10 +21,13 @@ class SubjectManagementTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+    private SchoolLevel $primary;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
         $this->admin = User::factory()->create([
             'role'                  => UserRole::Admin,
             'is_active'             => true,
@@ -36,6 +40,8 @@ class SubjectManagementTest extends TestCase
         return array_merge([
             'name'          => 'Mathematics',
             'code'          => 'MATH',
+            'school_level_id' => $this->primary->id,
+            'section' => null,
             'category'      => 'core',
             'is_active'     => true,
             'is_compulsory' => true,
@@ -70,7 +76,7 @@ class SubjectManagementTest extends TestCase
 
     public function test_duplicate_code_rejected(): void
     {
-        Subject::factory()->create(['code' => 'MATH']);
+        Subject::factory()->create(['code' => 'MATH', 'school_level_id' => $this->primary->id]);
 
         $response = $this->actingAs($this->admin)->post('/admin/subjects', $this->validPayload());
         $response->assertSessionHasErrors('code');
@@ -78,7 +84,7 @@ class SubjectManagementTest extends TestCase
 
     public function test_duplicate_name_rejected(): void
     {
-        Subject::factory()->create(['name' => 'Mathematics', 'code' => 'MATH1']);
+        Subject::factory()->create(['name' => 'Mathematics', 'code' => 'MATH1', 'school_level_id' => $this->primary->id]);
 
         $response = $this->actingAs($this->admin)->post('/admin/subjects', $this->validPayload(['code' => 'MATH2']));
         $response->assertSessionHasErrors('name');
@@ -101,6 +107,8 @@ class SubjectManagementTest extends TestCase
         $response = $this->actingAs($this->admin)->put("/admin/subjects/{$subject->id}", [
             'name'          => 'Mathematics',
             'code'          => 'MATH',
+            'school_level_id' => $this->primary->id,
+            'section' => null,
             'category'      => 'core',
             'is_active'     => true,
             'is_compulsory' => true,
