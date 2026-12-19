@@ -158,15 +158,39 @@ class TeacherEligibilityService
         $this->assertPeriodBelongsToSession($session, $termId);
         $this->assertStreamBelongsToClass($class, $streamId);
 
-        return TeacherAssignment::firstOrCreate([
-            'academic_session_id' => $session->id,
-            'term_id' => $termId,
-            'teacher_id' => $teacher->id,
-            'class_id' => $class->id,
-            'subject_id' => $subject->id,
-            'stream_id' => $streamId,
-            'assignment_type' => 'subject',
-        ], ['is_active' => true]);
+        return DB::transaction(function () use ($teacher, $class, $subject, $session, $streamId, $termId): TeacherAssignment {
+            SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
+
+            $assignment = TeacherAssignment::firstOrCreate([
+                'academic_session_id' => $session->id,
+                'term_id' => $termId,
+                'teacher_id' => $teacher->id,
+                'class_id' => $class->id,
+                'subject_id' => $subject->id,
+                'stream_id' => $streamId,
+                'assignment_type' => 'subject',
+            ], ['is_active' => true]);
+
+            // Keep the existing teacher portal's operational allocation in sync.
+            $legacyQuery = DB::table('teacher_subjects')
+                ->where('teacher_id', $teacher->id)
+                ->where('subject_id', $subject->id)
+                ->where('class_id', $class->id);
+            $streamId === null ? $legacyQuery->whereNull('stream_id') : $legacyQuery->where('stream_id', $streamId);
+
+            if (! $legacyQuery->exists()) {
+                DB::table('teacher_subjects')->insert([
+                    'teacher_id' => $teacher->id,
+                    'subject_id' => $subject->id,
+                    'class_id' => $class->id,
+                    'stream_id' => $streamId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            return $assignment;
+        });
     }
 
     public function assignClassTeacher(
@@ -178,30 +202,50 @@ class TeacherEligibilityService
         $this->assertEligibleForClass($teacher, $class);
         $this->assertPeriodBelongsToSession($session, $termId);
 
-        $existing = TeacherAssignment::query()
-            ->where('academic_session_id', $session->id)
-            ->where('class_id', $class->id)
-            ->where('assignment_type', 'class_teacher')
-            ->where('is_active', true)
-            ->where('term_id', $termId)
-            ->where('teacher_id', '!=', $teacher->id)
-            ->exists();
+        return DB::transaction(function () use ($teacher, $class, $session, $termId): TeacherAssignment {
+            // Serialize appointments for a class so two admins cannot appoint
+            // different Class Teachers for the same academic period at once.
+            SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
 
-        if ($existing) {
-            throw ValidationException::withMessages([
-                'teacher_id' => 'This class already has a Class Teacher for the selected academic period.',
-            ]);
-        }
+            $existing = TeacherAssignment::query()
+                ->where('academic_session_id', $session->id)
+                ->where('class_id', $class->id)
+                ->where('assignment_type', 'class_teacher')
+                ->where('is_active', true)
+                ->where('term_id', $termId)
+                ->where('teacher_id', '!=', $teacher->id)
+                ->exists();
 
-        return TeacherAssignment::updateOrCreate([
-            'academic_session_id' => $session->id,
-            'term_id' => $termId,
-            'teacher_id' => $teacher->id,
-            'class_id' => $class->id,
-            'subject_id' => null,
-            'stream_id' => null,
-            'assignment_type' => 'class_teacher',
-        ], ['is_active' => true]);
+            if ($existing) {
+                throw ValidationException::withMessages([
+                    'teacher_id' => 'This class already has a Class Teacher for the selected academic period.',
+                ]);
+            }
+
+            $assignment = TeacherAssignment::updateOrCreate([
+                'academic_session_id' => $session->id,
+                'term_id' => $termId,
+                'teacher_id' => $teacher->id,
+                'class_id' => $class->id,
+                'subject_id' => null,
+                'stream_id' => null,
+                'assignment_type' => 'class_teacher',
+            ], ['is_active' => true]);
+
+            // The legacy pivot remains the live authorization projection for
+            // attendance until all teacher-facing modules use session records.
+            DB::table('teacher_classes')
+                ->where('class_id', $class->id)
+                ->where('is_class_teacher', true)
+                ->update(['is_class_teacher' => false, 'updated_at' => now()]);
+
+            DB::table('teacher_classes')->updateOrInsert(
+                ['teacher_id' => $teacher->id, 'class_id' => $class->id],
+                ['is_class_teacher' => true, 'created_at' => now(), 'updated_at' => now()]
+            );
+
+            return $assignment;
+        });
     }
 
     private function assertPeriodBelongsToSession(AcademicSession $session, ?int $termId): void
