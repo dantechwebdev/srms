@@ -9,10 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * A parent/guardian record. May optionally be linked to a `users` account
- * (role = parent) so the guardian can log in to the parent portal; a
- * guardian recorded only as an emergency/pickup contact with no login is
- * equally valid and does not require a user account.
+ * A guardian/contact record attached to student records for school
+ * administration, emergency contact, and pickup purposes. Guardians do
+ * not have portal accounts or independent access to student information.
  */
 class Guardian extends Model
 {
