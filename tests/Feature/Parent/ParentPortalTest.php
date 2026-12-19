@@ -47,7 +47,8 @@ class ParentPortalTest extends TestCase
 
         $response = $this->post('/login', ['email' => $user->email, 'password' => 'password123']);
 
-        $response->assertRedirect(route('parent.dashboard'));
+        $response->assertSessionHasErrors('identifier');
+        $this->assertGuest();
     }
 
     public function test_parent_can_view_their_own_linked_child(): void
