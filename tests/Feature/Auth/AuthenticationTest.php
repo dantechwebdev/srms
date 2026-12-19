@@ -83,6 +83,66 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect('/change-password');
     }
 
+    public function test_portal_first_login_requires_a_recovery_contact(): void
+    {
+        $user = User::factory()->create([
+            'role' => UserRole::Teacher,
+            'password' => bcrypt('temporary123'),
+            'force_password_change' => true,
+        ]);
+
+        $this->actingAs($user)->get('/change-password')
+            ->assertInertia(fn ($page) => $page
+                ->component('Auth/ChangePassword')
+                ->where('requiresRecovery', true)
+            );
+
+        $response = $this->actingAs($user)->post('/change-password', [
+            'current_password' => 'temporary123',
+            'password' => 'NewPassword123',
+            'password_confirmation' => 'NewPassword123',
+        ]);
+
+        $response->assertSessionHasErrors(['recovery_method', 'recovery_contact']);
+        $this->assertTrue($user->fresh()->force_password_change);
+    }
+
+    public function test_first_login_activation_saves_unverified_recovery_contact(): void
+    {
+        $user = User::factory()->create([
+            'role' => UserRole::Student,
+            'password' => bcrypt('temporary123'),
+            'force_password_change' => true,
+        ]);
+
+        $response = $this->actingAs($user)->post('/change-password', [
+            'current_password' => 'temporary123',
+            'password' => 'NewPassword123',
+            'password_confirmation' => 'NewPassword123',
+            'recovery_method' => 'email',
+            'recovery_contact' => 'student.recovery@example.com',
+        ]);
+
+        $response->assertRedirect('/student/dashboard');
+        $user->refresh();
+
+        $this->assertFalse($user->force_password_change);
+        $this->assertNotNull($user->account_activated_at);
+        $this->assertSame('email', $user->recovery_method);
+        $this->assertSame('student.recovery@example.com', $user->recovery_contact);
+        $this->assertNull($user->recovery_verified_at);
+    }
+
+    public function test_activated_portal_user_cannot_reuse_first_login_password_change_route(): void
+    {
+        $user = User::factory()->create([
+            'role' => UserRole::Teacher,
+            'force_password_change' => false,
+        ]);
+
+        $this->actingAs($user)->get('/change-password')->assertForbidden();
+    }
+
     public function test_user_can_logout(): void
     {
         $user = User::factory()->create(['role' => UserRole::Admin]);
