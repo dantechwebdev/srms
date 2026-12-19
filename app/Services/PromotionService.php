@@ -60,6 +60,11 @@ class PromotionService
             $student, $fromClassId, $toClassId, $fromStreamId, $toStreamId,
             $fromYear, $toYear, $approvedBy, $status, $remarks
         ): StudentPromotion {
+            $targetClass = $status === PromotionStatus::Graduated ? null : SchoolClass::findOrFail($toClassId);
+            if ($targetClass && ! $targetClass->school_level_id) {
+                throw new InvalidArgumentException('The destination class must belong to a school level before promotion.');
+            }
+
             $promotion = StudentPromotion::create([
                 'student_id'     => $student->id,
                 'from_class_id'  => $fromClassId,
@@ -84,6 +89,7 @@ class PromotionService
             $student->update([
                 'class_id'  => $status === PromotionStatus::Graduated ? null : $toClassId,
                 'stream_id' => $toStreamId,
+                'school_level_id' => $targetClass?->school_level_id ?? $student->school_level_id,
                 'status'    => $newStatus,
             ]);
 
