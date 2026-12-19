@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\SchoolLevel;
 use App\Models\Term;
-use App\Models\Term;
 use App\Services\AcademicCalendarService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
