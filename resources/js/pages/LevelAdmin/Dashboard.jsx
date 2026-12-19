@@ -47,6 +47,7 @@ export default function LevelAdminDashboard({ schoolLevel, stats }) {
                         <div className="flex flex-wrap gap-3">
                         <Link href="/level-admin/students" className="btn-primary">Manage students and portal access</Link>
                         <Link href="/level-admin/teachers/assignments" className="btn-secondary">Manage teacher assignments</Link>
+                        <Link href="/level-admin/calendar" className="btn-secondary">View academic calendar</Link>
                     </div>
                     </div>
 
