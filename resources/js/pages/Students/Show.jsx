@@ -105,6 +105,26 @@ export default function StudentsShow({ student }) {
                             <p className="text-sm text-slate-500">No session enrollment history recorded yet.</p>
                         )}
 
+                        {student.promotions?.length > 0 && (
+                            <div className="mt-5 border-t border-slate-100 pt-4">
+                                <h4 className="text-sm font-semibold text-slate-800 mb-3">Promotion and transfer decisions</h4>
+                                <div className="space-y-3">
+                                    {student.promotions.map((promotion) => (
+                                        <div key={promotion.id} className="text-sm">
+                                            <p className="text-slate-800">
+                                                {promotion.from_class?.name ?? 'Previous class'} → {promotion.to_class?.name ?? 'No destination class'}
+                                            </p>
+                                            <p className="text-xs text-slate-500">
+                                                {promotion.from_year} to {promotion.to_year} · {promotion.status}
+                                                {promotion.approved_by?.name ? ` · Approved by ${promotion.approved_by.name}` : ''}
+                                            </p>
+                                            {promotion.remarks && <p className="text-xs text-slate-600 mt-1">{promotion.remarks}</p>}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                         {student.enrollment_changes?.length > 0 && (
                             <div className="mt-5 border-t border-slate-100 pt-4">
                                 <h4 className="text-sm font-semibold text-slate-800 mb-3">Class reassignment log</h4>
