@@ -33,6 +33,13 @@ class LevelAdminCalendarTest extends TestCase
             'end_date' => '2093-12-15',
             'is_current' => true,
         ]);
+        $user = User::factory()->create([
+            'role' => UserRole::LevelAdmin,
+            'school_level_id' => $level->id,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+
         app(AcademicCalendarService::class)->saveLevelCalendarOverride($level, $term, [
             'start_date' => '2093-09-04',
             'end_date' => null,
@@ -40,14 +47,7 @@ class LevelAdminCalendarTest extends TestCase
             'midterm_start_date' => '2093-11-01',
             'midterm_end_date' => '2093-11-05',
             'notes' => 'Level-specific midterm',
-        ], 1);
-
-        $user = User::factory()->create([
-            'role' => UserRole::LevelAdmin,
-            'school_level_id' => $level->id,
-            'is_active' => true,
-            'force_password_change' => false,
-        ]);
+        ], $user->id);
 
         $this->actingAs($user)->get('/level-admin/calendar')
             ->assertOk()
