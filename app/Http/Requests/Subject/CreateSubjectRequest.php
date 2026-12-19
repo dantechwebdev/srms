@@ -21,8 +21,8 @@ class CreateSubjectRequest extends FormRequest
             if ($level?->code === 'secondary' && ! in_array($this->input('section'), ['junior', 'senior'], true)) {
                 $validator->errors()->add('section', 'Choose Junior or Senior for a Secondary subject.');
             }
-            if ($level && $level->code !== 'secondary' && $this->filled('section')) {
-                $validator->errors()->add('section', 'Only Secondary subjects use a section.');
+            if ($level && $level->code !== 'secondary' && $this->input('section') !== 'general') {
+                $validator->errors()->add('section', 'Nursery and Primary subjects use the General section.');
             }
         });
     }
@@ -33,7 +33,7 @@ class CreateSubjectRequest extends FormRequest
             'name'          => ['required', 'string', 'max:150', Rule::unique('subjects', 'name')->where(fn ($query) => $query->where('school_level_id', $this->input('school_level_id'))->where('section', $this->input('section')))->whereNull('deleted_at')],
             'code'          => ['required', 'string', 'max:20', Rule::unique('subjects', 'code')->where(fn ($query) => $query->where('school_level_id', $this->input('school_level_id'))->where('section', $this->input('section')))->whereNull('deleted_at')],
             'school_level_id' => ['required', 'integer', Rule::exists('school_levels', 'id')->where('is_active', true)],
-            'section' => ['nullable', Rule::in(['junior', 'senior'])],
+            'section' => ['required', Rule::in(['general', 'junior', 'senior'])],
             'category'      => ['required', Rule::enum(SubjectCategory::class)],
             'description'   => ['nullable', 'string', 'max:500'],
             'is_active'     => ['boolean'],
