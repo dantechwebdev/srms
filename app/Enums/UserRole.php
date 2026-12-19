@@ -12,7 +12,7 @@ enum UserRole: string
     public function label(): string
     {
         return match($this) {
-            UserRole::Admin   => 'Administrator',
+            UserRole::Admin   => 'Super Admin',
             UserRole::Teacher => 'Teacher',
             UserRole::Student => 'Student',
             UserRole::Parent  => 'Guardian (portal disabled)',
