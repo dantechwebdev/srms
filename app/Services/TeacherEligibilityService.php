@@ -251,10 +251,25 @@ class TeacherEligibilityService
                 ->where('is_class_teacher', true)
                 ->update(['is_class_teacher' => false, 'updated_at' => now()]);
 
-            DB::table('teacher_classes')->updateOrInsert(
-                ['teacher_id' => $teacher->id, 'class_id' => $class->id],
-                ['is_class_teacher' => true, 'created_at' => now(), 'updated_at' => now()]
-            );
+            $teacherClass = DB::table('teacher_classes')
+                ->where('teacher_id', $teacher->id)
+                ->where('class_id', $class->id)
+                ->first();
+
+            if ($teacherClass) {
+                DB::table('teacher_classes')
+                    ->where('teacher_id', $teacher->id)
+                    ->where('class_id', $class->id)
+                    ->update(['is_class_teacher' => true, 'updated_at' => now()]);
+            } else {
+                DB::table('teacher_classes')->insert([
+                    'teacher_id' => $teacher->id,
+                    'class_id' => $class->id,
+                    'is_class_teacher' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
 
             return $assignment;
         });
