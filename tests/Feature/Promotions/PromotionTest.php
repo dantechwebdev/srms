@@ -4,6 +4,7 @@ namespace Tests\Feature\Promotions;
 
 use App\Enums\UserRole;
 use App\Models\AcademicSession;
+use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Student;
@@ -56,6 +57,7 @@ class PromotionTest extends TestCase
 
         $response->assertRedirect();
         $this->assertEquals(5, StudentPromotion::count());
+        $this->assertEquals(5, Enrollment::count());
         $this->assertEquals(5, Student::where('class_id', $to->id)->count());
         $this->assertEquals(0, Student::where('class_id', $from->id)->where('status', 'active')->count());
     }
@@ -89,6 +91,11 @@ class PromotionTest extends TestCase
 
         $response->assertRedirect();
         $this->assertDatabaseHas('students', ['id' => $student->id, 'class_id' => $to->id]);
+        $this->assertDatabaseHas('enrollments', [
+            'student_id' => $student->id,
+            'academic_session_id' => AcademicSession::where('start_year', 2025)->value('id'),
+            'class_id' => $to->id,
+        ]);
         $this->assertDatabaseHas('student_promotions', [
             'student_id'    => $student->id,
             'from_class_id' => $from->id,
@@ -120,6 +127,11 @@ class PromotionTest extends TestCase
             'id' => $student->id,
             'class_id' => $to->id,
             'school_level_id' => $secondary->id,
+        ]);
+        $this->assertDatabaseHas('enrollments', [
+            'student_id' => $student->id,
+            'academic_session_id' => AcademicSession::where('start_year', 2027)->value('id'),
+            'class_id' => $to->id,
         ]);
     }
 
