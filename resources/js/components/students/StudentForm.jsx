@@ -3,7 +3,7 @@ import { Field, Input, Select } from '../../components/ui'
 
 const RELATIONSHIPS = ['Father', 'Mother', 'Guardian', 'Uncle', 'Aunt', 'Grandparent', 'Other']
 
-export default function StudentForm({ student, classes = [], streams = [], onSubmit, processing, errors }) {
+export default function StudentForm({ student, schoolLevels = [], isEdit = false, onSubmit, processing, errors }) {
     return (
         <div className="space-y-6">
             {/* Personal Details */}
@@ -77,40 +77,33 @@ export default function StudentForm({ student, classes = [], streams = [], onSub
                 </div>
             </section>
 
-            {/* Class Assignment */}
+            {/* School-level allocation */}
             <section className="card p-6">
-                <h3 className="font-semibold text-slate-800 mb-4 pb-2 border-b border-slate-100">
-                    Class Assignment
+                <h3 className="font-semibold text-slate-800 mb-2 pb-2 border-b border-slate-100">
+                    School-level Allocation
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field label="Class" error={errors?.class_id}>
+                {isEdit ? (
+                    <div>
+                        <p className="text-sm font-medium text-slate-800">{student.school_level?.name ?? 'Level not assigned'}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                            Class and stream placement are managed by the assigned Level Admin. School-level transfers follow the approval workflow.
+                        </p>
+                    </div>
+                ) : (
+                    <Field label="School level" error={errors?.school_level_id} required>
                         <Select
-                            name="class_id"
-                            value={student.class_id ?? ''}
-                            onChange={(e) => onSubmit('class_id', e.target.value)}
+                            name="school_level_id"
+                            value={student.school_level_id ?? ''}
+                            onChange={(e) => onSubmit('school_level_id', e.target.value)}
+                            error={errors?.school_level_id}
                         >
-                            <option value="">— No class assigned —</option>
-                            {classes.map((c) => (
-                                <option key={c.id} value={c.id}>{c.name}</option>
+                            <option value="">Choose a school level</option>
+                            {schoolLevels.map((level) => (
+                                <option key={level.id} value={level.id}>{level.name}</option>
                             ))}
                         </Select>
                     </Field>
-
-                    <Field label="Stream" error={errors?.stream_id}>
-                        <Select
-                            name="stream_id"
-                            value={student.stream_id ?? ''}
-                            onChange={(e) => onSubmit('stream_id', e.target.value)}
-                        >
-                            <option value="">— No stream assigned —</option>
-                            {streams
-                                .filter((s) => !student.class_id || s.class_id === Number(student.class_id))
-                                .map((s) => (
-                                    <option key={s.id} value={s.id}>{s.name}</option>
-                                ))}
-                        </Select>
-                    </Field>
-                </div>
+                )}
             </section>
 
             {/* Guardian Information */}
