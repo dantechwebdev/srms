@@ -254,4 +254,43 @@ class TeacherAssignmentWorkspaceTest extends TestCase
         ]);
     }
 
+
+    public function test_term_specific_class_teacher_cannot_overlap_a_different_whole_session_appointment(): void
+    {
+        $session = $this->currentAcademicSession();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $wholeSessionTeacher = $this->eligibleTeacher($class);
+        $termTeacher = $this->eligibleTeacher($class);
+        $wholeSessionAssignment = app(TeacherEligibilityService::class)
+            ->assignClassTeacher($wholeSessionTeacher, $class, $session);
+        $term = $session->terms()->create([
+            'name' => 'First Term',
+            'sequence' => 1,
+            'start_date' => '2096-09-01',
+            'end_date' => '2096-12-20',
+            'is_current' => true,
+        ]);
+
+        try {
+            app(TeacherEligibilityService::class)->assignClassTeacher(
+                $termTeacher,
+                $class,
+                $session,
+                $term->id,
+                true,
+            );
+            $this->fail('A term-specific replacement must not silently override a whole-session appointment.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('teacher_id', $exception->errors());
+        }
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'id' => $wholeSessionAssignment->id,
+            'is_active' => true,
+        ]);
+    }
+
 }
