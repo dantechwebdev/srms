@@ -78,8 +78,8 @@ class PromotionTest extends TestCase
 
     public function test_single_student_promotion(): void
     {
-        $from    = SchoolClass::factory()->create();
-        $to      = SchoolClass::factory()->create();
+        $from    = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
+        $to      = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
         $student = Student::factory()->create(['class_id' => $from->id, 'status' => 'active']);
 
         $response = $this->actingAs($this->admin)->post("/admin/promotions/student/{$student->id}", [
@@ -137,7 +137,7 @@ class PromotionTest extends TestCase
 
     public function test_graduating_student_clears_class_and_sets_status(): void
     {
-        $from    = SchoolClass::factory()->create();
+        $from    = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
         $student = Student::factory()->create(['class_id' => $from->id, 'status' => 'active']);
 
         $this->actingAs($this->admin)->post("/admin/promotions/student/{$student->id}", [
