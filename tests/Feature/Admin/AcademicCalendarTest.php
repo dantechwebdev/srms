@@ -4,10 +4,12 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
 use App\Models\AcademicSession;
+use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Term;
 use App\Models\User;
 use App\Services\AcademicCalendarService;
+use App\Services\AttendanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -178,6 +180,29 @@ class AcademicCalendarTest extends TestCase
         $calendar = app(AcademicCalendarService::class)->calendarForLevel($this->term->fresh(), $this->primary);
         $this->assertSame('2094-09-04', $calendar['start_date']);
         $this->assertSame('2094-12-20', $calendar['end_date']);
+    }
+
+
+    public function test_attendance_register_receives_level_holiday_and_midterm_context(): void
+    {
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        app(AcademicCalendarService::class)->saveLevelCalendarOverride($this->primary, $this->term, [
+            'start_date' => null,
+            'end_date' => null,
+            'holiday_dates' => ['2094-10-01'],
+            'midterm_start_date' => '2094-11-10',
+            'midterm_end_date' => '2094-11-14',
+            'notes' => null,
+        ], $this->admin->id);
+
+        $register = app(AttendanceService::class)->getRegister($class->id, '2094-10-01');
+
+        $this->assertSame('First Term', $register['calendar']['term_name']);
+        $this->assertTrue($register['calendar']['is_holiday']);
+        $this->assertFalse($register['calendar']['is_midterm']);
     }
 
 }
