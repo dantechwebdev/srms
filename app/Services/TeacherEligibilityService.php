@@ -71,7 +71,7 @@ class TeacherEligibilityService
             foreach ($validSubjects as $subject) {
                 $eligible = collect($levelRows)->contains(function (array $row) use ($subject): bool {
                     return (int) $row['school_level_id'] === (int) $subject->school_level_id
-                        && ($row['section'] === ($subject->section ?? ''));
+                        && ($row['section'] === ($subject->section ?: 'general'));
                 });
 
                 if (! $eligible) {
@@ -107,7 +107,7 @@ class TeacherEligibilityService
         }
 
         $levelId = (int) $class->school_level_id;
-        $section = $class->section ?? '';
+        $section = $class->section ?: 'general';
 
         $eligible = DB::table('teacher_level_eligibilities')
             ->where('teacher_id', $teacher->id)
@@ -122,7 +122,7 @@ class TeacherEligibilityService
         }
 
         if ($subject !== null) {
-            if ((int) $subject->school_level_id !== $levelId || ($subject->section ?? '') !== $section) {
+            if ((int) $subject->school_level_id !== $levelId || ($subject->section ?: 'general') !== $section) {
                 throw ValidationException::withMessages([
                     'subject_id' => 'The subject does not belong to this class level and section.',
                 ]);
