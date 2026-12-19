@@ -19,6 +19,7 @@ use App\Services\ClassService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class ClassController extends Controller
 {
@@ -49,7 +50,7 @@ class ClassController extends Controller
 
             return redirect()->route('admin.classes.show', $class)
                 ->with('success', "Class '{$class->name}' created successfully.");
-        } catch (ClassException|\\InvalidArgumentException $e) {
+        } catch (ClassException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
     }
