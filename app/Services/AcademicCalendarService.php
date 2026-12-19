@@ -119,6 +119,21 @@ class AcademicCalendarService
             ]);
         }
 
+        $effectiveStart = $startDate ?? $term->start_date?->toDateString();
+        $effectiveEnd = $endDate ?? $term->end_date?->toDateString();
+
+        if ($midtermStart && $effectiveStart && $midtermStart < $effectiveStart) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'midterm_start_date' => 'The midterm cannot start before this level’s term start date.',
+            ]);
+        }
+
+        if ($midtermEnd && $effectiveEnd && $midtermEnd > $effectiveEnd) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'midterm_end_date' => 'The midterm cannot end after this level’s term end date.',
+            ]);
+        }
+
         return SchoolLevelCalendarOverride::updateOrCreate(
             ['school_level_id' => $level->id, 'term_id' => $term->id],
             [
