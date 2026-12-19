@@ -26,7 +26,7 @@ class TeacherEligibilityController extends Controller
                 ->groupBy('school_level_id')
                 ->map(fn ($rows) => [
                     'school_level_id' => (int) $rows->first()->school_level_id,
-                    'sections' => $rows->pluck('section')->filter()->values()->all(),
+                    'sections' => $rows->first()->schoolLevel?->code === SchoolLevel::SECONDARY\n                        ? $rows->pluck('section')->filter()->values()->all()\n                        : [],
                 ])->values(),
             'selectedSubjectIds' => $teacher->subjectEligibilities->pluck('subject_id')->map(fn ($id) => (int) $id)->values(),
         ]);
