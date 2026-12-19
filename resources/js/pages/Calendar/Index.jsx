@@ -1,6 +1,41 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 
+
+function SharedTermDates({ term }) {
+    const { data, setData, put, processing, errors } = useForm({
+        start_date: term.start_date ?? '',
+        end_date: term.end_date ?? '',
+    })
+
+    const submit = e => {
+        e.preventDefault()
+        put('/admin/calendar/terms/' + term.id)
+    }
+
+    return (
+        <section className="card p-5 space-y-3">
+            <div>
+                <h3 className="font-semibold text-slate-900">Shared term dates</h3>
+                <p className="mt-1 text-sm text-slate-500">These are the default dates for every active school level. A level-specific override remains in place until you clear it.</p>
+            </div>
+            <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+                <div>
+                    <label className="label">Shared start date</label>
+                    <input type="date" className="input" value={data.start_date} onChange={e => setData('start_date', e.target.value)} />
+                    {errors.start_date && <p className="form-error">{errors.start_date}</p>}
+                </div>
+                <div>
+                    <label className="label">Shared end date</label>
+                    <input type="date" className="input" value={data.end_date} onChange={e => setData('end_date', e.target.value)} />
+                    {errors.end_date && <p className="form-error">{errors.end_date}</p>}
+                </div>
+                <button className="btn-primary" disabled={processing}>{processing ? 'Saving…' : 'Save shared dates'}</button>
+            </form>
+        </section>
+    )
+}
+
 function CalendarLevelCard({ calendar }) {
     const { data, setData, put, processing, errors, transform } = useForm({
         override_start: calendar.start_date_overridden,
@@ -115,8 +150,9 @@ export default function CalendarIndex({ session, terms = [], selectedTerm, calen
                         <select id="term-select" className="input max-w-sm" value={selectedTerm?.id ?? ''} onChange={chooseTerm} disabled={!terms.length}>
                             {terms.map(term => <option key={term.id} value={term.id}>{term.sequence}. {term.name}</option>)}
                         </select>
-                        {selectedTerm && <p className="mt-2 text-xs text-slate-500">Shared dates: {selectedTerm.start_date ?? 'Not set'} → {selectedTerm.end_date ?? 'Not set'}</p>}
-                    </section>
+                        </section>
+
+                    {selectedTerm && <SharedTermDates key={selectedTerm.id} term={selectedTerm} />}
 
                     {calendars.length ? (
                         <div className="grid gap-5 xl:grid-cols-2">
