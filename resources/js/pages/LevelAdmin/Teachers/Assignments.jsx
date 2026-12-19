@@ -14,7 +14,7 @@ function classLabel(item) {
     return item.name + (item.section && item.section !== 'general' ? ' · ' + item.section : '')
 }
 
-export default function TeacherAssignments({ schoolLevel, session, terms = [], currentTermId, classes = [], teachers = [], subjects = [], streams = [], assignments = [] }) {
+export default function TeacherAssignments({ schoolLevel, session, terms = [], currentTermId, classes = [], teachers = [], subjects = [], streams = [], assignments = [], history = [] }) {
     const { flash } = usePage().props
     const classTeacherForm = useForm({ teacher_id: '', class_id: '', term_id: currentTermId ?? '', replace_existing: false })
     const subjectTeacherForm = useForm({ teacher_id: '', class_id: '', subject_id: '', stream_id: '', term_id: currentTermId ?? '' })
@@ -164,6 +164,28 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                             </div>
                         ) : <p className="text-sm text-slate-500">No session assignments recorded for this level yet.</p>}
                     </section>
+                    <section className="card p-6">
+                        <h3 className="mb-4 font-semibold text-slate-900">Previous session history</h3>
+                        <p className="mb-4 text-sm text-slate-500">Past allocations are retained for reference and are not editable from the current-session workspace.</p>
+                        {history.length ? (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead><tr className="border-b text-left text-slate-500"><th className="py-2 pr-4">Session</th><th className="py-2 pr-4">Class</th><th className="py-2 pr-4">Teacher</th><th className="py-2 pr-4">Assignment</th><th className="py-2 pr-4">Term</th><th className="py-2">Record</th></tr></thead>
+                                    <tbody>
+                                        {history.map(item => <tr key={item.id} className="border-b last:border-0">
+                                            <td className="py-3 pr-4">{item.academic_session?.name}</td>
+                                            <td className="py-3 pr-4">{item.school_class?.name}{item.school_class?.section && item.school_class.section !== 'general' ? ' · ' + item.school_class.section : ''}</td>
+                                            <td className="py-3 pr-4">{item.teacher?.first_name} {item.teacher?.last_name}</td>
+                                            <td className="py-3 pr-4">{item.assignment_type === 'class_teacher' ? 'Class Teacher' : item.subject?.name}</td>
+                                            <td className="py-3 pr-4">{item.term?.name ?? 'Full session'}</td>
+                                            <td className="py-3">{item.is_active ? 'Active record' : 'Ended'}</td>
+                                        </tr>)}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : <p className="text-sm text-slate-500">No previous session assignments have been recorded for this level.</p>}
+                    </section>
+
                 </main>
             </div>
         </>
