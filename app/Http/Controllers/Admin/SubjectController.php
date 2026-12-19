@@ -129,12 +129,16 @@ class SubjectController extends Controller
 
     public function assignToTeacher(AssignSubjectToTeacherRequest $request, Teacher $teacher): RedirectResponse
     {
-        $this->subjectService->assignToTeacher(
-            $teacher,
-            AssignSubjectToTeacherDTO::fromRequest($request->validated())
-        );
+        try {
+            $this->subjectService->assignToTeacher(
+                $teacher,
+                AssignSubjectToTeacherDTO::fromRequest($request->validated())
+            );
 
-        return back()->with('success', 'Subject allocation saved.');
+            return back()->with('success', 'Subject allocation saved.');
+        } catch (SubjectException $e) {
+            return back()->withErrors(['general' => $e->getMessage()]);
+        }
     }
 
     public function removeFromTeacher(Teacher $teacher, Subject $subject, int $classId): RedirectResponse
