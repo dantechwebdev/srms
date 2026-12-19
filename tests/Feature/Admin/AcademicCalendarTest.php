@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\UserRole;
+use App\Models\AcademicSession;
+use App\Models\SchoolLevel;
+use App\Models\Term;
+use App\Models\User;
+use App\Services\AcademicCalendarService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class AcademicCalendarTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+    private SchoolLevel $primary;
+    private SchoolLevel $secondary;
+    private AcademicSession $session;
+    private Term $term;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
+        $this->secondary->update(['is_active' => true]);
+
+        $this->session = AcademicSession::create([
+            'name' => '2094/2095',
+            'start_year' => 2094,
+            'end_year' => 2095,
+            'is_current' => true,
+        ]);
+        $this->term = Term::create([
+            'academic_session_id' => $this->session->id,
+            'name' => 'First Term',
+            'sequence' => 1,
+            'start_date' => '2094-09-01',
+            'end_date' => '2094-12-18',
+            'is_current' => true,
+        ]);
+    }
+
+    public function test_calendar_editor_displays_shared_dates_for_all_levels(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/calendar')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Calendar/Index')
+                ->where('session.name', '2094/2095')
+                ->where('selectedTerm.id', $this->term->id)
+                ->has('calendars', 2)
+                ->where('calendars.0.shared_start_date', '2094-09-01')
+                ->where('calendars.1.shared_end_date', '2094-12-18')
+            );
+    }
+
+    public function test_level_date_override_takes_precedence_and_null_restores_inheritance(): void
+    {
+        $service = app(AcademicCalendarService::class);
+
+        $service->saveLevelCalendarOverride($this->primary, $this->term, [
+            'start_date' => '2094-09-05',
+            'end_date' => null,
+            'holiday_dates' => ['2094-10-01', '2094-10-02'],
+            'midterm_start_date' => '2094-11-10',
+            'midterm_end_date' => '2094-11-14',
+            'notes' => 'Primary level midterm',
+        ], $this->admin->id);
+
+        $calendar = $service->calendarForLevel($this->term, $this->primary);
+        $this->assertSame('2094-09-05', $calendar['start_date']);
+        $this->assertSame('2094-12-18', $calendar['end_date']);
+        $this->assertTrue($calendar['start_date_overridden']);
+        $this->assertFalse($calendar['end_date_overridden']);
+        $this->assertSame(['2094-10-01', '2094-10-02'], $calendar['holiday_dates']);
+
+        $service->saveLevelCalendarOverride($this->primary, $this->term, [
+            'start_date' => null,
+            'end_date' => null,
+            'holiday_dates' => [],
+            'midterm_start_date' => null,
+            'midterm_end_date' => null,
+            'notes' => null,
+        ], $this->admin->id);
+
+        $inherited = $service->calendarForLevel($this->term, $this->primary);
+        $this->assertSame('2094-09-01', $inherited['start_date']);
+        $this->assertSame('2094-12-18', $inherited['end_date']);
+        $this->assertFalse($inherited['start_date_overridden']);
+        $this->assertFalse($inherited['end_date_overridden']);
+    }
+
+    public function test_admin_can_save_level_calendar_from_editor(): void
+    {
+        $this->actingAs($this->admin)->put('/admin/calendar/'.$this->term->id.'/'.$this->secondary->id, [
+            'start_date' => '2094-09-03',
+            'end_date' => null,
+            'holiday_dates' => ['2094-10-01'],
+            'midterm_start_date' => null,
+            'midterm_end_date' => null,
+            'notes' => 'Junior and Senior calendar shared at level',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('school_level_calendar_overrides', [
+            'school_level_id' => $this->secondary->id,
+            'term_id' => $this->term->id,
+            'start_date' => '2094-09-03',
+            'end_date' => null,
+        ]);
+    }
+
+    public function test_calendar_rejects_end_date_before_start_date(): void
+    {
+        $this->expectException(ValidationException::class);
+
+        app(AcademicCalendarService::class)->saveLevelCalendarOverride($this->primary, $this->term, [
+            'start_date' => '2094-12-20',
+            'end_date' => '2094-12-10',
+            'holiday_dates' => [],
+            'midterm_start_date' => null,
+            'midterm_end_date' => null,
+            'notes' => null,
+        ], $this->admin->id);
+    }
+}
