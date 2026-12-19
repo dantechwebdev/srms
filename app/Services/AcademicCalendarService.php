@@ -31,9 +31,21 @@ class AcademicCalendarService
         return Term::current()->first();
     }
 
-    public function termForDate(Carbon|string $date): ?Term
+    public function termForDate(Carbon|string $date, ?SchoolLevel $level = null): ?Term
     {
         $day = $date instanceof Carbon ? $date->toDateString() : Carbon::parse($date)->toDateString();
+
+        if ($level !== null) {
+            foreach (Term::query()->orderBy('academic_session_id')->orderBy('sequence')->get() as $term) {
+                $calendar = $this->calendarForLevel($term, $level);
+                if ($calendar['start_date'] && $calendar['end_date']
+                    && $day >= $calendar['start_date'] && $day <= $calendar['end_date']) {
+                    return $term;
+                }
+            }
+
+            return $this->currentTerm();
+        }
 
         return Term::query()
             ->whereNotNull('start_date')
