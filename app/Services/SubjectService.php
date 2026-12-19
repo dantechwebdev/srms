@@ -22,7 +22,7 @@ class SubjectService
      */
     public function list(array $filters = []): Collection
     {
-        return Subject::withCount(['classes', 'teachers'])
+        return Subject::with(['schoolLevel'])->withCount(['classes', 'teachers'])
             ->when(
                 isset($filters['search']),
                 fn($q) => $q->search($filters['search'])
@@ -98,6 +98,8 @@ class SubjectService
         }
 
         if (Subject::where('name', $dto->name)
+            ->where('school_level_id', $dto->schoolLevelId)
+            ->where('section', $dto->section)
             ->where('school_level_id', $dto->schoolLevelId)
             ->where('section', $dto->section)
             ->where('id', '!=', $subject->id)
