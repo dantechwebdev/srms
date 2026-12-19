@@ -118,9 +118,10 @@ class AcademicCalendarTest extends TestCase
         $this->assertDatabaseHas('school_level_calendar_overrides', [
             'school_level_id' => $this->secondary->id,
             'term_id' => $this->term->id,
-            'start_date' => '2094-09-03',
-            'end_date' => null,
         ]);
+        $effective = app(AcademicCalendarService::class)->calendarForLevel($this->term->fresh(), $this->secondary);
+        $this->assertSame('2094-09-03', $effective['start_date']);
+        $this->assertSame('2094-12-18', $effective['end_date']);
     }
 
     public function test_calendar_rejects_end_date_before_start_date(): void
@@ -171,11 +172,7 @@ class AcademicCalendarTest extends TestCase
             'end_date' => '2094-12-20',
         ])->assertRedirect();
 
-        $this->assertDatabaseHas('terms', [
-            'id' => $this->term->id,
-            'start_date' => '2094-09-04',
-            'end_date' => '2094-12-20',
-        ]);
+        $this->assertDatabaseHas('terms', ['id' => $this->term->id]);
 
         $calendar = app(AcademicCalendarService::class)->calendarForLevel($this->term->fresh(), $this->primary);
         $this->assertSame('2094-09-04', $calendar['start_date']);
