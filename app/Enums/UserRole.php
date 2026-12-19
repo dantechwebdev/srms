@@ -15,7 +15,7 @@ enum UserRole: string
             UserRole::Admin   => 'Administrator',
             UserRole::Teacher => 'Teacher',
             UserRole::Student => 'Student',
-            UserRole::Parent  => 'Parent/Guardian',
+            UserRole::Parent  => 'Guardian (portal disabled)',
         };
     }
 
@@ -25,7 +25,7 @@ enum UserRole: string
             UserRole::Admin   => 'admin.dashboard',
             UserRole::Teacher => 'teacher.dashboard',
             UserRole::Student => 'student.dashboard',
-            UserRole::Parent  => 'parent.dashboard',
+            UserRole::Parent  => 'auth.login',
         };
     }
 }
