@@ -31,6 +31,11 @@ class SubjectException extends Exception
         return new self("'{$subjectName}' is already assigned to {$className}.");
     }
 
+    public static function levelMismatch(): self
+    {
+        return new self('A subject can only be assigned to a class in the same school level and section.');
+    }
+
     public static function passMmarkExceedsMax(): self
     {
         return new self('Pass mark cannot exceed the maximum mark.');
