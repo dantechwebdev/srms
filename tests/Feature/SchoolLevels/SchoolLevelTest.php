@@ -82,7 +82,7 @@ class SchoolLevelTest extends TestCase
         ]);
 
         $class = SchoolClass::factory()->create(['school_level_id' => $level->id]);
-        Student::factory()->create(['class_id' => $class->id]);
+        Student::factory()->create(['class_id' => $class->id, 'school_level_id' => $level->id]);
 
         $response = $this->actingAs($user)->get('/level-admin/dashboard');
 
