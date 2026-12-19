@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\AcademicSession;
+use App\Models\SchoolLevel;
+use App\Models\SchoolLevelCalendarOverride;
 use App\Models\Term;
 use Illuminate\Support\Carbon;
 
@@ -41,4 +43,90 @@ class AcademicCalendarService
             ->first()
             ?? $this->currentTerm();
     }
+
+    /**
+     * Resolve the term calendar for a level. Shared term opening/closing
+     * dates are inherited unless that level has an explicit date override.
+     * Holidays and midterm dates are level-specific by design.
+     */
+    public function calendarForLevel(Term $term, SchoolLevel $level): array
+    {
+        $override = SchoolLevelCalendarOverride::query()
+            ->where('school_level_id', $level->id)
+            ->where('term_id', $term->id)
+            ->first();
+
+        return [
+            'school_level_id' => $level->id,
+            'school_level_code' => $level->code,
+            'school_level_name' => $level->name,
+            'term_id' => $term->id,
+            'term_name' => $term->name,
+            'shared_start_date' => $term->start_date?->toDateString(),
+            'shared_end_date' => $term->end_date?->toDateString(),
+            'start_date' => $override?->start_date?->toDateString() ?? $term->start_date?->toDateString(),
+            'end_date' => $override?->end_date?->toDateString() ?? $term->end_date?->toDateString(),
+            'start_date_overridden' => $override?->start_date !== null,
+            'end_date_overridden' => $override?->end_date !== null,
+            'holiday_dates' => $override?->holiday_dates ?? [],
+            'midterm_start_date' => $override?->midterm_start_date?->toDateString(),
+            'midterm_end_date' => $override?->midterm_end_date?->toDateString(),
+            'notes' => $override?->notes,
+            'has_override' => $override !== null,
+        ];
+    }
+
+    /**
+     * Save a level's optional date overrides and local holiday/midterm plan.
+     * Passing null for shared date fields restores inheritance.
+     */
+    public function saveLevelCalendarOverride(
+        SchoolLevel $level,
+        Term $term,
+        array $data,
+        int $userId,
+    ): SchoolLevelCalendarOverride {
+        if ($term->academicSession()->doesntExist()) {
+            throw new \InvalidArgumentException('The selected term must belong to a valid academic session.');
+        }
+
+        $startDate = $data['start_date'] ?? null;
+        $endDate = $data['end_date'] ?? null;
+        $midtermStart = $data['midterm_start_date'] ?? null;
+        $midtermEnd = $data['midterm_end_date'] ?? null;
+
+        if ($startDate && $endDate && $startDate > $endDate) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'end_date' => 'The level-specific term end date must be on or after its start date.',
+            ]);
+        }
+
+        if ($midtermStart && $midtermEnd && $midtermStart > $midtermEnd) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'midterm_end_date' => 'The midterm end date must be on or after its start date.',
+            ]);
+        }
+
+        return SchoolLevelCalendarOverride::updateOrCreate(
+            ['school_level_id' => $level->id, 'term_id' => $term->id],
+            [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'holiday_dates' => array_values(array_unique($data['holiday_dates'] ?? [])),
+                'midterm_start_date' => $midtermStart,
+                'midterm_end_date' => $midtermEnd,
+                'notes' => $data['notes'] ?? null,
+                'updated_by' => $userId,
+            ],
+        );
+    }
+
+    public function clearLevelCalendarOverride(SchoolLevel $level, Term $term): void
+    {
+        SchoolLevelCalendarOverride::query()
+            ->where('school_level_id', $level->id)
+            ->where('term_id', $term->id)
+            ->delete();
+    }
+
 }
