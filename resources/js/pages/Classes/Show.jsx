@@ -35,6 +35,7 @@ export default function ClassesShow({ class: cls }) {
                         <div className="flex items-start justify-between">
                             <div>
                                 <h2 className="text-lg font-semibold text-slate-900">{cls.name}</h2>
+                                {cls.schoolLevel?.name && <p className="text-sm text-blue-700">{cls.schoolLevel.name}{cls.section ? ` · ${cls.section === 'junior' ? 'Junior Secondary' : 'Senior Secondary'}` : ''}</p>}
                                 {cls.level && <p className="text-sm text-slate-500">{cls.level}</p>}
                             </div>
                             <div className="flex gap-2">
