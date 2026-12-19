@@ -161,4 +161,23 @@ class AcademicCalendarTest extends TestCase
         $this->assertSame($secondTerm->id, $calendar->termForDate('2094-09-03', $this->primary)?->id);
     }
 
+
+    public function test_admin_can_update_shared_term_dates_for_all_inheriting_levels(): void
+    {
+        $this->actingAs($this->admin)->put('/admin/calendar/terms/'.$this->term->id, [
+            'start_date' => '2094-09-04',
+            'end_date' => '2094-12-20',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('terms', [
+            'id' => $this->term->id,
+            'start_date' => '2094-09-04',
+            'end_date' => '2094-12-20',
+        ]);
+
+        $calendar = app(AcademicCalendarService::class)->calendarForLevel($this->term->fresh(), $this->primary);
+        $this->assertSame('2094-09-04', $calendar['start_date']);
+        $this->assertSame('2094-12-20', $calendar['end_date']);
+    }
+
 }
