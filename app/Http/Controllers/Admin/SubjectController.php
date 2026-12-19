@@ -12,6 +12,7 @@ use App\Http\Requests\Subject\AssignSubjectToClassRequest;
 use App\Http\Requests\Subject\AssignSubjectToTeacherRequest;
 use App\Http\Requests\Subject\CreateSubjectRequest;
 use App\Http\Requests\Subject\UpdateSubjectRequest;
+use App\Models\SchoolLevel;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\ClassService;
@@ -38,7 +39,9 @@ class SubjectController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('Subjects/Create');
+        return Inertia::render('Subjects/Create', [
+            'schoolLevels' => SchoolLevel::active()->orderBy('sort_order')->get(['id', 'code', 'name']),
+        ]);
     }
 
     public function store(CreateSubjectRequest $request): RedirectResponse
@@ -50,7 +53,7 @@ class SubjectController extends Controller
 
             return redirect()->route('admin.subjects.show', $subject)
                 ->with('success', "Subject '{$subject->name}' ({$subject->code}) created.");
-        } catch (SubjectException $e) {
+        } catch (SubjectException|\\InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
     }
@@ -58,7 +61,7 @@ class SubjectController extends Controller
     public function show(Subject $subject): Response
     {
         return Inertia::render('Subjects/Show', [
-            'subject'  => $subject->load(['classes', 'teachers.classes']),
+            'subject'  => $subject->load(['classes', 'teachers.classes', 'schoolLevel']),
             'classes'  => $this->classService->forSelect(),
             'teachers' => $this->teacherService->list(perPage: 100)->items(),
         ]);
@@ -67,7 +70,8 @@ class SubjectController extends Controller
     public function edit(Subject $subject): Response
     {
         return Inertia::render('Subjects/Edit', [
-            'subject' => $subject,
+            'subject' => $subject->load('schoolLevel'),
+            'schoolLevels' => SchoolLevel::orderBy('sort_order')->get(['id', 'code', 'name']),
         ]);
     }
 
