@@ -58,7 +58,7 @@ class TeacherService
         }
 
         if ($dto->email && Teacher::where('email', $dto->email)->exists()) {
-            throw new \\InvalidArgumentException("A teacher with email '{$dto->email}' already exists.");
+            throw new \InvalidArgumentException("A teacher with email '{$dto->email}' already exists.");
         }
 
         return DB::transaction(function () use ($dto): TeacherCreationResult {
