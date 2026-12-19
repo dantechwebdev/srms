@@ -3,6 +3,9 @@
 namespace Tests\Feature\Teachers;
 
 use App\Enums\UserRole;
+use App\Models\AcademicSession;
+use App\Models\SchoolClass;
+use App\Services\TeacherEligibilityService;
 use App\Models\SchoolLevel;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -99,4 +102,84 @@ class TeacherEligibilityTest extends TestCase
         $response->assertSessionHasErrors('eligibility');
         $this->assertSame(0, DB::table('teacher_level_eligibilities')->where('teacher_id', $teacher->id)->count());
     }
+
+    public function test_session_subject_assignment_also_updates_live_teacher_access(): void
+    {
+        $teacher = Teacher::factory()->create();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $subject = Subject::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+            'is_active' => true,
+        ]);
+        $class->subjects()->attach($subject->id);
+        $session = AcademicSession::create([
+            'name' => '2098/2099',
+            'start_year' => 2098,
+            'end_year' => 2099,
+            'is_current' => true,
+        ]);
+
+        $service = app(TeacherEligibilityService::class);
+        $service->syncEligibility($teacher, [
+            ['school_level_id' => $this->primary->id, 'sections' => []],
+        ], [$subject->id]);
+
+        $assignment = $service->assignSubject($teacher, $class, $subject, $session);
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'id' => $assignment->id,
+            'academic_session_id' => $session->id,
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'assignment_type' => 'subject',
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseHas('teacher_subjects', [
+            'teacher_id' => $teacher->id,
+            'subject_id' => $subject->id,
+            'class_id' => $class->id,
+        ]);
+    }
+
+    public function test_session_class_teacher_assignment_updates_live_attendance_authority(): void
+    {
+        $teacher = Teacher::factory()->create();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $session = AcademicSession::create([
+            'name' => '2097/2098',
+            'start_year' => 2097,
+            'end_year' => 2098,
+            'is_current' => true,
+        ]);
+
+        $service = app(TeacherEligibilityService::class);
+        $service->syncEligibility($teacher, [
+            ['school_level_id' => $this->primary->id, 'sections' => []],
+        ]);
+
+        $assignment = $service->assignClassTeacher($teacher, $class, $session);
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'id' => $assignment->id,
+            'academic_session_id' => $session->id,
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'assignment_type' => 'class_teacher',
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseHas('teacher_classes', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'is_class_teacher' => true,
+        ]);
+    }
+
 }
