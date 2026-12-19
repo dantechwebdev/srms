@@ -8,7 +8,6 @@ const DEFAULTS = {
     class_id: '', stream_id: '',
     guardian_name: '', guardian_phone: '', guardian_email: '', guardian_relationship: '',
     address: '', external_registration_number: '', birth_certificate_number: '',
-    email: '', password: '',
 }
 
 export default function StudentsCreate({ classes = [], streams = [] }) {
@@ -51,38 +50,6 @@ export default function StudentsCreate({ classes = [], streams = [] }) {
                         processing={processing}
                         errors={errors}
                     />
-
-                    {/* Optional portal account */}
-                    <section className="card p-6">
-                        <h3 className="font-semibold text-slate-800 mb-1">Student Portal Access</h3>
-                        <p className="text-sm text-slate-500 mb-4">
-                            Optional. Create a login so the student can view their results online.
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label className="label">Email address</label>
-                                <input
-                                    type="email"
-                                    className={`input ${errors.email ? 'input-error' : ''}`}
-                                    value={data.email}
-                                    onChange={(e) => setData('email', e.target.value)}
-                                    placeholder="student@school.edu.ng"
-                                />
-                                {errors.email && <p className="form-error">{errors.email}</p>}
-                            </div>
-                            <div>
-                                <label className="label">Initial password</label>
-                                <input
-                                    type="password"
-                                    className={`input ${errors.password ? 'input-error' : ''}`}
-                                    value={data.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                    placeholder="Min 8 characters"
-                                />
-                                {errors.password && <p className="form-error">{errors.password}</p>}
-                            </div>
-                        </div>
-                    </section>
 
                     <div className="flex justify-end gap-3 pb-6">
                         <Link href="/admin/students" className="btn-secondary">Cancel</Link>
