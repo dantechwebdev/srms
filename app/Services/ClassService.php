@@ -12,6 +12,7 @@ use App\Models\SchoolLevel;
 use App\Models\Stream;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class ClassService
 {
@@ -39,7 +40,7 @@ class ClassService
     public function createClass(CreateClassDTO $dto): SchoolClass
     {
         if (! SchoolLevel::active()->whereKey($dto->schoolLevelId)->exists()) {
-            throw new \\InvalidArgumentException('Choose an active school level for this class.');
+            throw new InvalidArgumentException('Choose an active school level for this class.');
         }
 
         if (SchoolClass::where('name', $dto->name)->exists()) {
@@ -64,7 +65,7 @@ class ClassService
     public function updateClass(SchoolClass $class, UpdateClassDTO $dto): SchoolClass
     {
         if (! SchoolLevel::active()->whereKey($dto->schoolLevelId)->exists()) {
-            throw new \\InvalidArgumentException('Choose an active school level for this class.');
+            throw new InvalidArgumentException('Choose an active school level for this class.');
         }
 
         if (SchoolClass::where('name', $dto->name)
