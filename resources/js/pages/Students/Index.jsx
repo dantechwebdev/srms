@@ -146,7 +146,7 @@ export default function StudentsIndex({ students, filters }) {
                                                     <td className="font-mono text-xs text-slate-600">
                                                         {student.admission_number}
                                                     </td>
-                                                    <td>{student.schoolLevel?.name ?? 'Unassigned'}</td>
+                                                    <td>{student.school_level?.name ?? 'Unassigned'}</td>
                                                     <td>{student.class?.name ?? 'Not placed'}</td>
                                                     <td>{student.stream?.name ?? '—'}</td>
                                                     <td><StatusBadge status={student.status} /></td>
