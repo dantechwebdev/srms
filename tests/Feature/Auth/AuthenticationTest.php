@@ -123,7 +123,7 @@ class AuthenticationTest extends TestCase
             'recovery_contact' => 'student.recovery@example.com',
         ]);
 
-        $response->assertRedirect('/student/dashboard');
+        $response->assertRedirect('/portal/dashboard');
         $user->refresh();
 
         $this->assertFalse($user->force_password_change);
