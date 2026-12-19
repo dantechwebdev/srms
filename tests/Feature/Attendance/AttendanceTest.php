@@ -67,11 +67,7 @@ class AttendanceTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        $this->assertDatabaseHas('attendances', [
-            'class_id' => $class->id,
-            'date'     => $date,
-            'status'   => 'present',
-        ]);
+        $this->assertTrue(Attendance::where('class_id', $class->id)->whereDate('date', $date)->where('status', 'present')->exists());
         $this->assertEquals($students->count(), Attendance::where('class_id', $class->id)->count());
     }
 
@@ -97,11 +93,7 @@ class AttendanceTest extends TestCase
         ]);
 
         $this->assertEquals(1, Attendance::where('student_id', $student->id)->whereDate('date', $date)->count());
-        $this->assertDatabaseHas('attendances', [
-            'student_id' => $student->id,
-            'date'       => $date,
-            'status'     => 'absent',
-        ]);
+        $this->assertTrue(Attendance::where('student_id', $student->id)->whereDate('date', $date)->where('status', 'absent')->exists());
     }
 
     public function test_future_date_is_rejected(): void
