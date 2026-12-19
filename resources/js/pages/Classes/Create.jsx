@@ -2,10 +2,12 @@ import { Head, Link, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { Field, Input } from '../../components/ui'
 
-export default function ClassesCreate() {
+export default function ClassesCreate({ schoolLevels = [] }) {
     const { data, setData, post, processing, errors } = useForm({
-        name: '', level: '', capacity: 40, is_active: true,
+        name: '', level: '', school_level_id: schoolLevels[0]?.id?.toString() ?? '', section: '', capacity: 40, is_active: true,
     })
+
+    const selectedLevel = schoolLevels.find((level) => String(level.id) === String(data.school_level_id))
 
     const submit = (e) => {
         e.preventDefault()
@@ -47,6 +49,36 @@ export default function ClassesCreate() {
                                 autoFocus
                             />
                         </Field>
+
+                        <Field label="School level" error={errors.school_level_id} required>
+                            <select
+                                className={`input ${errors.school_level_id ? 'input-error' : ''}`}
+                                value={data.school_level_id}
+                                onChange={(e) => {
+                                    setData('school_level_id', e.target.value)
+                                    setData('section', '')
+                                }}
+                            >
+                                <option value="">Choose a level</option>
+                                {schoolLevels.map((level) => (
+                                    <option key={level.id} value={level.id}>{level.name}</option>
+                                ))}
+                            </select>
+                        </Field>
+
+                        {selectedLevel?.code === 'secondary' && (
+                            <Field label="Secondary section" error={errors.section} required>
+                                <select
+                                    className={`input ${errors.section ? 'input-error' : ''}`}
+                                    value={data.section}
+                                    onChange={(e) => setData('section', e.target.value)}
+                                >
+                                    <option value="">Choose Junior or Senior</option>
+                                    <option value="junior">Junior Secondary</option>
+                                    <option value="senior">Senior Secondary</option>
+                                </select>
+                            </Field>
+                        )}
 
                         <Field label="Level / Year group" error={errors.level}>
                             <Input
