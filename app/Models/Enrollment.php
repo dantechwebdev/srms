@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A student's class/stream placement for one academic session. See
@@ -32,6 +33,11 @@ class Enrollment extends Model
             'enrolled_on' => 'date',
             'left_on'     => 'date',
         ];
+    }
+
+    public function changes(): HasMany
+    {
+        return $this->hasMany(EnrollmentChange::class);
     }
 
     public function student(): BelongsTo
