@@ -108,7 +108,7 @@ class SubjectManagementTest extends TestCase
             'name'          => 'Mathematics',
             'code'          => 'MATH',
             'school_level_id' => $this->primary->id,
-            'section' => null,
+            'section' => 'general',
             'category'      => 'core',
             'is_active'     => true,
             'is_compulsory' => true,
