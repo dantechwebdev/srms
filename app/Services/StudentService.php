@@ -49,8 +49,6 @@ class StudentService
                 'date_of_birth'          => $dto->dateOfBirth,
                 'gender'                 => $dto->gender,
                 'status'                 => StudentStatus::Active,
-                'class_id'               => $dto->classId,
-                'stream_id'              => $dto->streamId,
                 'admission_date'         => $dto->admissionDate,
                 'guardian_name'          => $dto->guardianName,
                 'guardian_phone'         => $dto->guardianPhone,
