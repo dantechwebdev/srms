@@ -9,7 +9,7 @@ const DEFAULTS = {
 }
 
 export default function SubjectsCreate({ schoolLevels = [] }) {
-    const { data, setData, post, processing, errors } = useForm({ ...DEFAULTS, school_level_id: schoolLevels[0]?.id?.toString() ?? '' })
+    const { data, setData, post, processing, errors } = useForm({ ...DEFAULTS, school_level_id: schoolLevels[0]?.id?.toString() ?? '', section: schoolLevels[0]?.code === 'secondary' ? '' : 'general' })
     
 
     const submit = (e) => {
