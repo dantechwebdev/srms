@@ -28,6 +28,10 @@ class StudentPortalAccountService
                 throw new InvalidArgumentException('This student already has a portal account.');
             }
 
+            if (! $student->school_level_id) {
+                throw new InvalidArgumentException('The student must be allocated to a school level before portal access is issued.');
+            }
+
             if ($student->status !== StudentStatus::Active) {
                 throw new InvalidArgumentException('Only active students can receive portal access.');
             }
