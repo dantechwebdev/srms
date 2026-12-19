@@ -39,13 +39,7 @@ class StudentController extends Controller
     public function create(): Response
     {
         return Inertia::render('Students/Create', [
-            'classes' => SchoolClass::active()
-                ->orderBy('name')
-                ->get(['id', 'name']),
-
-            'streams' => Stream::active()
-                ->orderBy('name')
-                ->get(['id', 'name', 'class_id']),
+            'schoolLevels' => SchoolLevel::active()->orderBy('sort_order')->get(['id', 'code', 'name']),
         ]);
     }
 
@@ -66,14 +60,15 @@ class StudentController extends Controller
     public function show(Student $student): Response
     {
         return Inertia::render('Students/Show', [
-            'student' => $student->load(['class', 'stream', 'user']),
+            'student' => $student->load(['class', 'stream', 'user', 'schoolLevel']),
+            'schoolLevels' => SchoolLevel::orderBy('sort_order')->get(['id', 'code', 'name']),
         ]);
     }
 
     public function edit(Student $student): Response
     {
         return Inertia::render('Students/Edit', [
-            'student' => $student->load(['class', 'stream', 'user']),
+            'student' => $student->load(['class', 'stream', 'user', 'schoolLevel']),
         ]);
     }
 
