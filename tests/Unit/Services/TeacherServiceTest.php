@@ -6,6 +6,8 @@ use App\DTO\CreateTeacherDTO;
 use App\Enums\Gender;
 use App\Exceptions\TeacherException;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
+use Illuminate\Support\Facades\DB;
 use App\Models\Teacher;
 use App\Services\TeacherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,6 +25,16 @@ class TeacherServiceTest extends TestCase
     {
         parent::setUp();
         $this->service = app(TeacherService::class);
+    }
+
+    private function qualify(Teacher $teacher, SchoolClass $class): void
+    {
+        $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $class->update(['school_level_id' => $level->id, 'section' => 'general']);
+        DB::table('teacher_level_eligibilities')->insert([
+            'teacher_id' => $teacher->id, 'school_level_id' => $level->id, 'section' => 'general',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     private function makeDTO(array $overrides = []): CreateTeacherDTO
@@ -92,6 +104,7 @@ class TeacherServiceTest extends TestCase
     {
         $teacher = Teacher::factory()->create();
         $class   = SchoolClass::factory()->create();
+        $this->qualify($teacher, $class);
 
         $this->service->assignToClass($teacher, $class, false);
 
@@ -106,6 +119,8 @@ class TeacherServiceTest extends TestCase
         $teacher1 = Teacher::factory()->create();
         $teacher2 = Teacher::factory()->create();
         $class    = SchoolClass::factory()->create();
+        $this->qualify($teacher1, $class);
+        $this->qualify($teacher2, $class);
 
         $this->service->assignToClass($teacher1, $class, true);
 
