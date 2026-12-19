@@ -78,6 +78,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
 
         // Academic calendar: shared term dates with optional level overrides
         Route::get('/calendar', [AcademicCalendarController::class, 'index'])->name('calendar.index');
+        Route::put('/calendar/terms/{term}', [AcademicCalendarController::class, 'updateSharedTerm'])->name('calendar.terms.update');
         Route::put('/calendar/{term}/{schoolLevel}', [AcademicCalendarController::class, 'update'])->name('calendar.update');
 
         // Settings (Module 13)
