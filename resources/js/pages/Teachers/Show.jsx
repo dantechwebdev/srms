@@ -66,7 +66,7 @@ export default function TeachersShow({ teacher, classes = [] }) {
                                 {teacher.qualification && <span>· {teacher.qualification}</span>}
                             </div>
                         </div>
-                        <Link href={`/admin/teachers/${teacher.id}/edit`} className="btn-secondary shrink-0">Edit</Link>
+                        <div className="flex flex-wrap gap-2 shrink-0"><Link href={`/admin/teachers/${teacher.id}/eligibility`} className="btn-secondary">Eligibility</Link><Link href={`/admin/teachers/${teacher.id}/edit`} className="btn-secondary">Edit</Link></div>
                     </div>
 
                     {/* Details */}
