@@ -85,6 +85,33 @@ class PromotionTest extends TestCase
         ]);
     }
 
+    public function test_cross_level_promotion_updates_current_school_level(): void
+    {
+        $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $secondary->update(['is_active' => true]);
+
+        $from = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
+        $to = SchoolClass::factory()->create(['school_level_id' => $secondary->id, 'section' => 'junior']);
+        $student = Student::factory()->create([
+            'class_id' => $from->id,
+            'school_level_id' => $this->primary->id,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($this->admin)->post("/admin/promotions/student/{$student->id}", [
+            'to_class_id' => $to->id,
+            'from_year' => 2026,
+            'to_year' => 2027,
+            'status' => 'promoted',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('students', [
+            'id' => $student->id,
+            'class_id' => $to->id,
+            'school_level_id' => $secondary->id,
+        ]);
+    }
+
     public function test_graduating_student_clears_class_and_sets_status(): void
     {
         $from    = SchoolClass::factory()->create();
