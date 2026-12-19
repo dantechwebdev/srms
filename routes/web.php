@@ -20,6 +20,7 @@ use App\Http\Controllers\LevelAdmin\DashboardController as LevelAdminDashboardCo
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\SchoolLevelController;
 use App\Http\Controllers\Admin\StudentDashboardController;
 use App\Http\Controllers\Admin\TeacherDashboardController;
 use App\Http\Controllers\Portal\PortalController;
@@ -66,6 +67,11 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
     ->group(function () {
 
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+        // School-level activation and Level Admin accounts
+        Route::get('/school-levels', [SchoolLevelController::class, 'index'])->name('school-levels.index');
+        Route::put('/school-levels', [SchoolLevelController::class, 'update'])->name('school-levels.update');
+        Route::post('/level-admins', [SchoolLevelController::class, 'storeAdmin'])->name('level-admins.store');
 
         // Settings (Module 13)
         Route::prefix('settings')->name('settings.')->group(function () {
