@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\DataExportController;
 use App\Http\Controllers\Admin\WebsiteSettingsController;
 use App\Http\Controllers\Public\WebsiteController as PublicWebsiteController;
 use App\Http\Controllers\LevelAdmin\DashboardController as LevelAdminDashboardController;
+use App\Http\Controllers\LevelAdmin\StudentController as LevelAdminStudentController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -329,6 +330,10 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
     ->name('level-admin.')
     ->group(function () {
         Route::get('/dashboard', [LevelAdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/students', [LevelAdminStudentController::class, 'index'])->name('students.index');
+        Route::put('/students/{student}/class', [LevelAdminStudentController::class, 'assignClass'])->name('students.assign-class');
+        Route::post('/students/{student}/portal-account', [LevelAdminStudentController::class, 'issuePortalAccount'])->name('students.portal-account');
+
     });
 
 /*
