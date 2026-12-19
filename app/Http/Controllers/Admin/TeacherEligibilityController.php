@@ -21,7 +21,7 @@ class TeacherEligibilityController extends Controller
         return Inertia::render('Teachers/Eligibility', [
             'teacher' => $teacher,
             'levels' => SchoolLevel::active()->orderBy('sort_order')->get(['id', 'code', 'name']),
-            'subjects' => Subject::active()->orderBy('name')->get(['id', 'name', 'code', 'school_level_id', 'section']),
+            'subjects' => Subject::active()->with('schoolLevel:id,code,name')->orderBy('name')->get(['id', 'name', 'code', 'school_level_id', 'section']),
             'selectedLevels' => $teacher->levelEligibilities
                 ->groupBy('school_level_id')
                 ->map(fn ($rows) => [
