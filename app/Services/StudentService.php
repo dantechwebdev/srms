@@ -6,6 +6,7 @@ use App\DTO\CreateStudentDTO;
 use App\DTO\UpdateStudentDTO;
 use App\Enums\StudentStatus;
 use App\Exceptions\StudentException;
+use App\Models\SchoolLevel;
 use App\Models\Student;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
