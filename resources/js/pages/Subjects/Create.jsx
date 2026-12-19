@@ -5,7 +5,7 @@ import SubjectForm from '../../components/subjects/SubjectForm'
 const DEFAULTS = {
     name: '', code: '', category: '', description: '',
     is_active: true, is_compulsory: false,
-    pass_mark: 40, max_mark: 100,
+    pass_mark: 40, max_mark: 100, section: '',
 }
 
 export default function SubjectsCreate({ schoolLevels = [] }) {
