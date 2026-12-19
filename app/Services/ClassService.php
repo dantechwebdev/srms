@@ -20,7 +20,7 @@ class ClassService
     public function list(array $filters = []): Collection
     {
         return SchoolClass::withCount(['students', 'streams'])
-            ->with(['streams' => fn($q) => $q->withCount('students')])
+            ->with(['streams' => fn($q) => $q->withCount('students'), 'schoolLevel'])
             ->when(
                 isset($filters['active_only']),
                 fn($q) => $q->active()
@@ -44,6 +44,8 @@ class ClassService
         return SchoolClass::create([
             'name'      => $dto->name,
             'level'     => $dto->level,
+            'school_level_id' => $dto->schoolLevelId,
+            'section' => $dto->section,
             'capacity'  => $dto->capacity,
             'is_active' => $dto->isActive,
         ]);
@@ -66,6 +68,8 @@ class ClassService
         $class->update([
             'name'      => $dto->name,
             'level'     => $dto->level,
+            'school_level_id' => $dto->schoolLevelId,
+            'section' => $dto->section,
             'capacity'  => $dto->capacity,
             'is_active' => $dto->isActive,
         ]);
@@ -172,6 +176,6 @@ class ClassService
             ->with(['streams' => fn($q) => $q->active()])
             ->orderBy('level')
             ->orderBy('name')
-            ->get(['id', 'name', 'level']);
+            ->get(['id', 'name', 'level', 'school_level_id', 'section']);
     }
 }
