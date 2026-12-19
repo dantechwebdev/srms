@@ -54,8 +54,9 @@ class TeacherService
         return DB::transaction(function () use ($dto): Teacher {
             $user = User::create([
                 'name'                  => trim("{$dto->firstName} {$dto->lastName}"),
-                'email'                 => $dto->email,
-                'password'              => Hash::make($dto->password ?? Str::random(16)),
+                'email'                 => null,
+                'login_id'              => $this->generateLoginId(),
+                'password'              => Hash::make(Str::random(24)),
                 'role'                  => UserRole::Teacher,
                 'is_active'             => true,
                 'force_password_change' => true,
@@ -202,6 +203,18 @@ class TeacherService
 
             return $teacher->fresh(['user', 'classes', 'subjects']);
         });
+    }
+
+    /**
+     * Generate a permanent, unique Login ID for the teacher portal.
+     */
+    private function generateLoginId(): string
+    {
+        do {
+            $loginId = 'SRM-TCH-' . Str::upper(Str::random(8));
+        } while (User::where('login_id', $loginId)->exists());
+
+        return $loginId;
     }
 
     /**
