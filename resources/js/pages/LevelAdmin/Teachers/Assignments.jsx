@@ -82,7 +82,7 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                     </select>
                                 </Field>
                                 <Field label="Class" error={classTeacherForm.errors.class_id}>
-                                    <select className="input" required value={classTeacherForm.data.class_id} onChange={e => classTeacherForm.setData('class_id', e.target.value)}>
+                                    <select className="input" required value={classTeacherForm.data.class_id} onChange={e => classTeacherForm.setData(data => ({ ...data, class_id: e.target.value, teacher_id: '' }))}>
                                         <option value="">Choose class</option>
                                         {classes.map(c => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}
                                     </select>
@@ -110,13 +110,13 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                     </select>
                                 </Field>
                                 <Field label="Class" error={subjectTeacherForm.errors.class_id}>
-                                    <select className="input" required value={subjectTeacherForm.data.class_id} onChange={e => subjectTeacherForm.setData(data => ({ ...data, class_id: e.target.value, stream_id: '' }))}>
+                                    <select className="input" required value={subjectTeacherForm.data.class_id} onChange={e => subjectTeacherForm.setData(data => ({ ...data, class_id: e.target.value, stream_id: '', subject_id: '', teacher_id: '' }))}>
                                         <option value="">Choose class</option>
                                         {classes.map(c => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}
                                     </select>
                                 </Field>
                                 <Field label="Subject" error={subjectTeacherForm.errors.subject_id}>
-                                    <select className="input" required value={subjectTeacherForm.data.subject_id} onChange={e => subjectTeacherForm.setData('subject_id', e.target.value)}>
+                                    <select className="input" required value={subjectTeacherForm.data.subject_id} onChange={e => subjectTeacherForm.setData(data => ({ ...data, subject_id: e.target.value, teacher_id: '' }))}>
                                         <option value="">Choose subject</option>
                                         {eligibleSubjects.map(s => <option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}
                                     </select>
