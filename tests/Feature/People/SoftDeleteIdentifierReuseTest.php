@@ -27,7 +27,7 @@ class SoftDeleteIdentifierReuseTest extends TestCase
             'name' => 'Mathematics',
             'code' => 'MATH',
             'school_level_id' => $level->id,
-            'section' => null,
+            'section' => 'general',
         ]);
         $category = $deleted->category;
         $deleted->delete();
@@ -36,7 +36,7 @@ class SoftDeleteIdentifierReuseTest extends TestCase
             name: 'Mathematics',
             code: 'MATH',
             schoolLevelId: $level->id,
-            section: null,
+            section: 'general',
             category: $category,
             description: null,
             isActive: true,
