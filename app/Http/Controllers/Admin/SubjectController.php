@@ -21,6 +21,7 @@ use App\Services\TeacherService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class SubjectController extends Controller
 {
@@ -53,7 +54,7 @@ class SubjectController extends Controller
 
             return redirect()->route('admin.subjects.show', $subject)
                 ->with('success', "Subject '{$subject->name}' ({$subject->code}) created.");
-        } catch (SubjectException|\\InvalidArgumentException $e) {
+        } catch (SubjectException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
     }
@@ -85,7 +86,7 @@ class SubjectController extends Controller
 
             return redirect()->route('admin.subjects.show', $updated)
                 ->with('success', 'Subject updated successfully.');
-        } catch (SubjectException $e) {
+        } catch (SubjectException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
     }
@@ -97,7 +98,7 @@ class SubjectController extends Controller
 
             return redirect()->route('admin.subjects.index')
                 ->with('success', 'Subject deleted.');
-        } catch (SubjectException $e) {
+        } catch (SubjectException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
     }
@@ -112,7 +113,7 @@ class SubjectController extends Controller
             );
 
             return back()->with('success', 'Subject assigned to class.');
-        } catch (SubjectException $e) {
+        } catch (SubjectException|InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
     }
