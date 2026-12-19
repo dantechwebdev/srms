@@ -182,4 +182,38 @@ class TeacherEligibilityTest extends TestCase
         ]);
     }
 
+
+    public function test_secondary_teacher_eligibility_is_section_specific_and_can_span_junior_and_senior(): void
+    {
+        $juniorClass = SchoolClass::factory()->create([
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
+        ]);
+        $seniorClass = SchoolClass::factory()->create([
+            'school_level_id' => $this->secondary->id,
+            'section' => 'senior',
+        ]);
+
+        $service = app(TeacherEligibilityService::class);
+        $juniorOnly = Teacher::factory()->create();
+        $service->syncEligibility($juniorOnly, [
+            ['school_level_id' => $this->secondary->id, 'sections' => ['junior']],
+        ]);
+
+        $service->assertEligibleForClass($juniorOnly, $juniorClass);
+        try {
+            $service->assertEligibleForClass($juniorOnly, $seniorClass);
+            $this->fail('A Junior-only teacher must not be eligible for Senior classes.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('teacher_id', $exception->errors());
+        }
+
+        $crossSectionTeacher = Teacher::factory()->create();
+        $service->syncEligibility($crossSectionTeacher, [
+            ['school_level_id' => $this->secondary->id, 'sections' => ['junior', 'senior']],
+        ]);
+        $service->assertEligibleForClass($crossSectionTeacher, $juniorClass);
+        $service->assertEligibleForClass($crossSectionTeacher, $seniorClass);
+    }
+
 }
