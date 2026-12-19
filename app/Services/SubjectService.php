@@ -157,7 +157,7 @@ class SubjectService
         $class   = SchoolClass::findOrFail($dto->classId);
 
         if (($subject->school_level_id || $class->school_level_id)
-            && ($subject->school_level_id !== $class->school_level_id || $subject->section !== $class->section)
+            && ((int) $subject->school_level_id !== (int) $class->school_level_id || $subject->section !== $class->section)
         ) {
             throw SubjectException::levelMismatch();
         }
