@@ -20,8 +20,6 @@ use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceContro
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\StudentDashboardController;
-use App\Http\Controllers\Parent\DashboardController as ParentDashboardController;
-use App\Http\Controllers\Parent\StudentController as ParentStudentController;
 use App\Http\Controllers\Admin\TeacherDashboardController;
 use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\Admin\StudentController;
@@ -50,7 +48,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/change-password', [AuthController::class, 'changePassword'])->name('auth.password.change.submit');
 });
 
-// DocumentPolicy decides whether the authenticated owner, guardian, teacher,
+// DocumentPolicy decides whether the authenticated owner, teacher,
 // or other permitted user may download a specific private document.
 Route::middleware(['auth', ForcePasswordChange::class, EnforceServiceStatus::class])
     ->get('/documents/{document}/download', [DocumentController::class, 'download'])
@@ -326,7 +324,9 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':st
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
     });
 
-// No parent portal routes: guardians remain student contact records only.\n\n/*
+// No parent portal routes: guardians remain student contact records only.
+
+/*
 |--------------------------------------------------------------------------
 | Public School Website (mandate Sections 12-14)
 |--------------------------------------------------------------------------
