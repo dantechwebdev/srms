@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services;
 
 use App\Enums\UserRole;
+use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Services\StudentPortalAccountService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,9 +15,18 @@ class StudentPortalAccountServiceTest extends TestCase
 {
     use RefreshDatabase;
 
+    private SchoolLevel $primary;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
+    }
+
     public function test_level_admin_account_issuance_generates_one_time_credentials(): void
     {
-        $student = Student::factory()->create(['status' => 'active', 'user_id' => null]);
+        $student = Student::factory()->create(['status' => 'active', 'user_id' => null, 'school_level_id' => $this->primary->id]);
         $result = app(StudentPortalAccountService::class)->issue($student);
 
         $this->assertStringStartsWith('SRM-STU-', $result->loginId);
@@ -40,7 +50,7 @@ class StudentPortalAccountServiceTest extends TestCase
 
     public function test_inactive_students_cannot_receive_portal_accounts(): void
     {
-        $student = Student::factory()->create(['status' => 'archived', 'user_id' => null]);
+        $student = Student::factory()->create(['status' => 'archived', 'user_id' => null, 'school_level_id' => $this->primary->id]);
 
         $this->expectException(InvalidArgumentException::class);
         app(StudentPortalAccountService::class)->issue($student);
