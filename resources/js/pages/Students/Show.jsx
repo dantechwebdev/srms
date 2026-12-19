@@ -51,7 +51,8 @@ export default function StudentsShow({ student }) {
                                 <StatusBadge status={student.status} />
                             </div>
                             <div className="flex flex-wrap gap-4 mt-2 text-sm text-slate-600">
-                                <span>{student.class?.name ?? 'No class'}</span>
+                                <span>{student.schoolLevel?.name ?? 'Level not assigned'}</span>
+                                <span>· {student.class?.name ?? 'Awaiting class placement'}</span>
                                 {student.stream && <span>· {student.stream.name}</span>}
                                 <span>· {student.gender}</span>
                                 <span>· Age {student.age}</span>
@@ -69,6 +70,7 @@ export default function StudentsShow({ student }) {
                         <h3 className="font-semibold text-slate-800 mb-4">Personal Details</h3>
                         <dl className="space-y-3">
                             <InfoRow label="Full name"      value={student.full_name} />
+                            <InfoRow label="School level" value={student.schoolLevel?.name} />
                             <InfoRow label="Date of birth"  value={new Date(student.date_of_birth).toLocaleDateString()} />
                             <InfoRow label="Gender"         value={student.gender} />
                             <InfoRow label="Admitted"       value={new Date(student.admission_date).toLocaleDateString()} />
@@ -94,7 +96,11 @@ export default function StudentsShow({ student }) {
                         <h3 className="font-semibold text-slate-800 mb-2">Portal Account</h3>
                         {student.user ? (
                             <dl className="space-y-3">
-                                <InfoRow label="Email"  value={student.user.email} />
+                                <InfoRow label="Login ID" value={student.user.login_id} />
+                                <InfoRow label="Recovery method" value={student.user.recovery_method} />
+                                <InfoRow label="Recovery contact" value={student.user.recovery_contact} />
+                                <InfoRow label="Recovery verification" value={student.user.recovery_verified_at ? 'Verified' : 'Not verified'} />
+                                <InfoRow label="Activated" value={student.user.account_activated_at ? new Date(student.user.account_activated_at).toLocaleString() : 'First login pending'} />
                                 <InfoRow label="Status" value={student.user.is_active ? 'Active' : 'Disabled'} />
                                 <InfoRow label="Last login" value={student.user.last_login_at
                                     ? new Date(student.user.last_login_at).toLocaleString()
@@ -102,7 +108,7 @@ export default function StudentsShow({ student }) {
                                 } />
                             </dl>
                         ) : (
-                            <p className="text-sm text-slate-500">No portal account. Edit the student to create one.</p>
+                            <p className="text-sm text-slate-500">No portal account yet. The Level Admin issues student portal access after the student is allocated to this level.</p>
                         )}
                     </div>
 
