@@ -63,7 +63,7 @@ class SubjectController extends Controller
     {
         return Inertia::render('Subjects/Show', [
             'subject'  => $subject->load(['classes', 'teachers.classes', 'schoolLevel']),
-            'classes'  => $this->classService->forSelect(),
+            'classes'  => $this->classService->forSelect($subject->school_level_id, $subject->section),
             'teachers' => $this->teacherService->list(perPage: 100)->items(),
         ]);
     }
