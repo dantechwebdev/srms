@@ -226,14 +226,29 @@ class TeacherEligibilityService
             // different Class Teachers for the same academic period at once.
             SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
 
-            $existing = TeacherAssignment::query()
+            $periodConflicts = TeacherAssignment::query()
                 ->where('academic_session_id', $session->id)
                 ->where('class_id', $class->id)
                 ->where('assignment_type', 'class_teacher')
                 ->where('is_active', true)
-                ->where('term_id', $termId)
                 ->where('teacher_id', '!=', $teacher->id)
-                ->exists();
+                ->where(function ($period) use ($termId): void {
+                    if ($termId === null) {
+                        // A whole-session appointment overlaps every term allocation.
+                        return;
+                    }
+
+                    $period->whereNull('term_id')->orWhere('term_id', $termId);
+                });
+
+            $existing = (clone $periodConflicts)->exists();
+            $sessionWideConflict = $termId !== null && (clone $periodConflicts)->whereNull('term_id')->exists();
+
+            if ($sessionWideConflict) {
+                throw ValidationException::withMessages([
+                    'teacher_id' => 'A different Class Teacher is appointed for the whole session. Replace that appointment at whole-session scope first.',
+                ]);
+            }
 
             if ($existing && ! $replaceExisting) {
                 throw ValidationException::withMessages([
@@ -242,14 +257,18 @@ class TeacherEligibilityService
             }
 
             if ($replaceExisting) {
-                TeacherAssignment::query()
+                $replacementQuery = TeacherAssignment::query()
                     ->where('academic_session_id', $session->id)
                     ->where('class_id', $class->id)
                     ->where('assignment_type', 'class_teacher')
                     ->where('is_active', true)
-                    ->where('term_id', $termId)
-                    ->where('teacher_id', '!=', $teacher->id)
-                    ->update(['is_active' => false, 'updated_at' => now()]);
+                    ->where('teacher_id', '!=', $teacher->id);
+
+                if ($termId !== null) {
+                    $replacementQuery->where('term_id', $termId);
+                }
+
+                $replacementQuery->update(['is_active' => false, 'updated_at' => now()]);
             }
 
             $assignment = TeacherAssignment::updateOrCreate([
