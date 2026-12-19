@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DTO\StudentPortalAccountCreationResult;
 use App\Enums\StudentStatus;
 use App\Enums\UserRole;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,11 @@ class StudentPortalAccountService
 
             if (! $student->class_id) {
                 throw new InvalidArgumentException('Assign the student to a class before issuing portal access.');
+            }
+
+            $class = SchoolClass::findOrFail($student->class_id);
+            if ((int) $class->school_level_id !== (int) $student->school_level_id) {
+                throw new InvalidArgumentException('The student class must belong to the student school level before portal access is issued.');
             }
 
             if ($student->status !== StudentStatus::Active) {
