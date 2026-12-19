@@ -29,7 +29,7 @@ class ClassServiceTest extends TestCase
 
     public function test_create_class(): void
     {
-        $dto   = new CreateClassDTO('JSS1', 'JSS1', $this->primary->id, null, 40, true);
+        $dto   = new CreateClassDTO('JSS1', 'JSS1', $this->primary->id, 'general', 40, true);
         $class = $this->service->createClass($dto);
 
         $this->assertDatabaseHas('school_classes', ['name' => 'JSS1']);
