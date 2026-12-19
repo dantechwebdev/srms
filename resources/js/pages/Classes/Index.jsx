@@ -45,7 +45,7 @@ export default function ClassesIndex({ classes }) {
                                     <div className="flex items-start justify-between">
                                         <div>
                                             <h3 className="font-semibold text-slate-900">{cls.name}</h3>
-                                            {cls.schoolLevel?.name && <p className="text-xs text-blue-700 mt-0.5">{cls.schoolLevel.name}{cls.section ? ` · ${cls.section === 'junior' ? 'Junior Secondary' : 'Senior Secondary'}` : ''}</p>}
+                                            {cls.school_level?.name && <p className="text-xs text-blue-700 mt-0.5">{cls.school_level.name}{cls.section ? ` · ${cls.section === 'junior' ? 'Junior Secondary' : 'Senior Secondary'}` : ''}</p>}
                                             {cls.level && <p className="text-xs text-slate-500 mt-0.5">{cls.level}</p>}
                                         </div>
                                         <span className={`badge ${cls.is_active ? 'badge-green' : 'badge-gray'}`}>
