@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\SchoolClass;
 
+use App\Models\SchoolLevel;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CreateClassRequest extends FormRequest
 {
