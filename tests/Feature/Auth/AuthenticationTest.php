@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\UserRole;
+use App\Models\SchoolLevel;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -168,6 +169,28 @@ class AuthenticationTest extends TestCase
         ]);
 
         $response->assertRedirect('/teacher/dashboard');
+    }
+
+    public function test_level_admin_can_login_with_their_login_id_and_reaches_scoped_workspace(): void
+    {
+        $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $level->update(['is_active' => true]);
+
+        $user = User::factory()->create([
+            'role' => UserRole::LevelAdmin,
+            'school_level_id' => $level->id,
+            'login_id' => 'SRM-LVL-PRI-ABC12345',
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+
+        $response = $this->post('/login', [
+            'identifier' => 'SRM-LVL-PRI-ABC12345',
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect('/level-admin/dashboard');
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_role_middleware_blocks_wrong_role(): void
