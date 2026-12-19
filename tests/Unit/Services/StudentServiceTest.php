@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\DTO\CreateStudentDTO;
 use App\Enums\Gender;
 use App\Exceptions\StudentException;
+use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Services\StudentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,11 +17,14 @@ class StudentServiceTest extends TestCase
     use RefreshDatabase;
 
     private StudentService $service;
+    private SchoolLevel $primary;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->service = app(StudentService::class);
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
     }
 
     private function makeDTO(array $overrides = []): CreateStudentDTO
@@ -32,8 +36,7 @@ class StudentServiceTest extends TestCase
             dateOfBirth:           Carbon::parse('2010-01-01'),
             gender:                Gender::Female,
             admissionDate:         Carbon::today(),
-            classId:               null,
-            streamId:              null,
+            schoolLevelId:         $this->primary->id,
             guardianName:          'Guardian',
             guardianPhone:         '+254700000000',
             guardianEmail:         null,
