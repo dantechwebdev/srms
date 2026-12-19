@@ -49,7 +49,7 @@ export default function StudentsEdit({ student, schoolLevels = [] }) {
                     )}
 
                     <StudentForm
-                        student={data}
+                        student={{ ...data, school_level: student.schoolLevel }}
                         schoolLevels={schoolLevels}
                         isEdit
                         onSubmit={setData}
