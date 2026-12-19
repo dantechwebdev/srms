@@ -1,4 +1,4 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react'
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react'
 
 function Field({ label, error, children }) {
     return (
@@ -147,7 +147,7 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                         {assignments.length ? (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
-                                    <thead><tr className="border-b text-left text-slate-500"><th className="py-2 pr-4">Class</th><th className="py-2 pr-4">Teacher</th><th className="py-2 pr-4">Assignment</th><th className="py-2 pr-4">Stream</th><th className="py-2 pr-4">Period</th><th className="py-2">Status</th></tr></thead>
+                                    <thead><tr className="border-b text-left text-slate-500"><th className="py-2 pr-4">Class</th><th className="py-2 pr-4">Teacher</th><th className="py-2 pr-4">Assignment</th><th className="py-2 pr-4">Stream</th><th className="py-2 pr-4">Period</th><th className="py-2 pr-4">Status</th><th className="py-2">Action</th></tr></thead>
                                     <tbody>
                                         {assignments.map(item => <tr key={item.id} className="border-b last:border-0">
                                             <td className="py-3 pr-4">{item.school_class?.name}{item.school_class?.section && item.school_class.section !== 'general' ? ' · ' + item.school_class.section : ''}</td>
@@ -155,7 +155,8 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                             <td className="py-3 pr-4">{item.assignment_type === 'class_teacher' ? 'Class Teacher' : item.subject?.name}</td>
                                             <td className="py-3 pr-4">{item.stream?.name ?? 'Whole class'}</td>
                                             <td className="py-3 pr-4">{item.term?.name ?? 'Full session'}</td>
-                                            <td className="py-3">{item.is_active ? 'Active' : 'Ended'}</td>
+                                            <td className="py-3 pr-4">{item.is_active ? 'Active' : 'Ended'}</td>
+                                            <td className="py-3">{item.is_active && <button type="button" className="text-xs font-medium text-red-700 hover:text-red-900" onClick={() => { if (window.confirm('End this assignment now? The record will remain in academic history.')) router.delete('/level-admin/teachers/assignments/' + item.id) }}>End assignment</button>}</td>
                                         </tr>)}
                                     </tbody>
                                 </table>
