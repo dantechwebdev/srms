@@ -63,6 +63,10 @@ class AdmissionService
                 throw AdmissionException::cannotApproveWithoutClass();
             }
 
+            if (! $record->intended_class_id) {
+                throw AdmissionException::cannotApproveWithoutClass();
+            }
+
             $intendedClass = SchoolClass::findOrFail($record->intended_class_id);
             if (! $intendedClass->school_level_id) {
                 throw AdmissionException::intendedClassNotAllocatedToLevel();
