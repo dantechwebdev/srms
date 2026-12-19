@@ -133,6 +133,15 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
                         </div>
                     )}
 
+
+                    {register?.calendar && (
+                        <div className="rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600">
+                            <span className="font-medium text-slate-800">Academic calendar: {register.calendar.term_name}</span>
+                            {register.calendar.is_holiday && <p className="mt-1 text-amber-800">This date is configured as a holiday / non-school day for this level. Attendance can still be recorded for a special school event.</p>}
+                            {register.calendar.is_midterm && <p className="mt-1 text-blue-800">This date falls within the level’s configured midterm period ({register.calendar.midterm_start_date} to {register.calendar.midterm_end_date}).</p>}
+                        </div>
+                    )}
+
                     {register && (
                         <form onSubmit={handleSubmit}>
                             <div className="card overflow-hidden">
