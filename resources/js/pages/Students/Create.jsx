@@ -10,7 +10,7 @@ const DEFAULTS = {
     address: '', external_registration_number: '', birth_certificate_number: '',
 }
 
-export default function StudentsCreate({ classes = [], streams = [] }) {
+export default function StudentsCreate({ schoolLevels = [] }) {
     const { data, setData, post, processing, errors } = useForm(DEFAULTS)
 
     const submit = (e) => {
