@@ -3,6 +3,7 @@
 namespace Tests\Feature\Students;
 
 use App\Enums\UserRole;
+use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,10 +14,13 @@ class StudentManagementTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+    private SchoolLevel $primary;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
         $this->admin = User::factory()->create([
             'role'                  => UserRole::Admin,
             'is_active'             => true,
@@ -41,6 +45,7 @@ class StudentManagementTest extends TestCase
             'date_of_birth'         => '2010-05-15',
             'gender'                => 'female',
             'admission_date'        => now()->toDateString(),
+            'school_level_id'       => $this->primary->id,
             'guardian_name'         => 'Grace Wanjiku',
             'guardian_phone'        => '+254700000001',
             'guardian_relationship' => 'Mother',
