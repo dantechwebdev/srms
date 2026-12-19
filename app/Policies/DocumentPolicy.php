@@ -17,8 +17,7 @@ use App\Services\TeacherAccessService;
 class DocumentPolicy
 {
     public function __construct(
-        private readonly TeacherAccessService  $teacherAccess,
-        private readonly GuardianAccessService $guardianAccess,
+        private readonly TeacherAccessService $teacherAccess,
     ) {}
 
     public function viewAny(User $user): bool
@@ -40,14 +39,10 @@ class DocumentPolicy
             return in_array($user->role, [UserRole::Admin, UserRole::Teacher], true);
         }
 
-        // owner_only: the document's own owner, or (for a student-owned
-        // document) a guardian authorized for that student.
+        // owner_only: the document's own student or teacher owner.
         if ($document->owner_type === \App\Models\Student::class) {
             if ($user->role === UserRole::Student) {
                 return $user->student?->id === $document->owner_id;
-            }
-            if ($user->role === UserRole::Parent) {
-                return $this->guardianAccess->canAccessStudent($user, $document->owner_id);
             }
         }
 
