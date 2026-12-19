@@ -72,6 +72,7 @@ class StudentManagementTest extends TestCase
             'date_of_birth'         => '2010-01-01',
             'gender'                => 'male',
             'admission_date'        => now()->toDateString(),
+            'school_level_id'       => $this->primary->id,
             'guardian_name'         => 'Guardian',
             'guardian_phone'        => '+254700000000',
             'guardian_relationship' => 'Father',
