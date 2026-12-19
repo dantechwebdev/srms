@@ -16,16 +16,19 @@ class ClassServiceTest extends TestCase
     use RefreshDatabase;
 
     private ClassService $service;
+    private SchoolLevel $primary;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->service = app(ClassService::class);
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
     }
 
     public function test_create_class(): void
     {
-        $dto   = new CreateClassDTO('JSS1', 'JSS1', 40, true);
+        $dto   = new CreateClassDTO('JSS1', 'JSS1', $this->primary->id, null, 40, true);
         $class = $this->service->createClass($dto);
 
         $this->assertDatabaseHas('school_classes', ['name' => 'JSS1']);
@@ -36,7 +39,7 @@ class ClassServiceTest extends TestCase
     {
         SchoolClass::factory()->create(['name' => 'JSS1']);
         $this->expectException(ClassException::class);
-        $this->service->createClass(new CreateClassDTO('JSS1', null, 40, true));
+        $this->service->createClass(new CreateClassDTO('JSS1', null, $this->primary->id, null, 40, true));
     }
 
     public function test_create_stream(): void
