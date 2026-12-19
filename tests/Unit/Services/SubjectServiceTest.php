@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Subject;
 use App\Models\Teacher;
+use Illuminate\Support\Facades\DB;
 use App\Services\SubjectService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -29,6 +30,21 @@ class SubjectServiceTest extends TestCase
         $this->service = app(SubjectService::class);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->primary->update(['is_active' => true]);
+    }
+
+    private function qualifyForSubject(Teacher $teacher, SchoolClass $class, Subject $subject): void
+    {
+        $class->update(['school_level_id' => $this->primary->id, 'section' => 'general']);
+        $subject->update(['school_level_id' => $this->primary->id, 'section' => 'general']);
+        $class->subjects()->syncWithoutDetaching([$subject->id]);
+        DB::table('teacher_level_eligibilities')->insert([
+            'teacher_id' => $teacher->id, 'school_level_id' => $this->primary->id, 'section' => 'general',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('teacher_subject_eligibilities')->insert([
+            'teacher_id' => $teacher->id, 'subject_id' => $subject->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     private function makeDTO(array $overrides = []): CreateSubjectDTO
@@ -177,6 +193,7 @@ class SubjectServiceTest extends TestCase
         $subject = Subject::factory()->create();
         $class   = SchoolClass::factory()->create();
         $teacher = Teacher::factory()->create();
+        $this->qualifyForSubject($teacher, $class, $subject);
 
         $this->service->assignToTeacher(
             $teacher,
@@ -195,6 +212,7 @@ class SubjectServiceTest extends TestCase
         $subject = Subject::factory()->create();
         $class   = SchoolClass::factory()->create();
         $teacher = Teacher::factory()->create();
+        $this->qualifyForSubject($teacher, $class, $subject);
         $dto     = new AssignSubjectToTeacherDTO($subject->id, $class->id, null);
 
         $this->service->assignToTeacher($teacher, $dto);
