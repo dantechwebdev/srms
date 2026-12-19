@@ -147,7 +147,7 @@ class AdmissionAndTransferTest extends TestCase
             'user_id' => $studentUser->id,
             'status' => 'transferred',
         ]);
-        $destination = SchoolClass::factory()->create();
+        $destination = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
 
         $this->actingAs($this->admin)->post('/admin/transfers/incoming', [
             'student_id' => $student->id,
