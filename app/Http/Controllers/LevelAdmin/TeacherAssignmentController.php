@@ -159,6 +159,7 @@ class TeacherAssignmentController extends Controller
                     ->where('teacher_id', $assignment->teacher_id)
                     ->where('class_id', $assignment->class_id)
                     ->where('subject_id', $assignment->subject_id)
+                    ->where('stream_id', $assignment->stream_id)
                     ->where('assignment_type', 'subject')
                     ->where('is_active', true)
                     ->exists();
