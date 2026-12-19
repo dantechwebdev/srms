@@ -5,13 +5,10 @@ namespace App\Services;
 use App\DTO\CreateStudentDTO;
 use App\DTO\UpdateStudentDTO;
 use App\Enums\StudentStatus;
-use App\Enums\UserRole;
 use App\Exceptions\StudentException;
 use App\Models\Student;
-use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class StudentService
@@ -31,7 +28,7 @@ class StudentService
     }
 
     /**
-     * Create a student and optionally a portal user account.
+     * Create a central student record. Portal credentials are provisioned by the Level Admin.
      *
      * @throws StudentException
      */
@@ -42,11 +39,8 @@ class StudentService
         }
 
         return DB::transaction(function () use ($dto): Student {
-            // Student portal credentials are issued later by the assigned Level Admin.
-            $user = null;
-
             $student = Student::create([
-                'user_id'                => $user?->id,
+                'user_id'                => null,
                 'admission_number'       => $this->generateAdmissionNumber(),
                 'first_name'             => $dto->firstName,
                 'last_name'              => $dto->lastName,
