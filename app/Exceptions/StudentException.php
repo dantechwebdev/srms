@@ -6,6 +6,11 @@ use Exception;
 
 class StudentException extends Exception
 {
+    public static function schoolLevelNotActive(): self
+    {
+        return new self('Choose an active school level for this student.');
+    }
+
     public static function admissionNumberExists(string $number): self
     {
         return new self("Admission number '{$number}' is already in use.");
