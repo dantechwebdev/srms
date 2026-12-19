@@ -5,6 +5,7 @@ namespace Tests\Feature\Admissions;
 use App\Enums\UserRole;
 use App\Models\Admission;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,12 +17,15 @@ class AdmissionAndTransferTest extends TestCase
 
     private User $admin;
     private SchoolClass $class;
+    private SchoolLevel $primary;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false]);
-        $this->class = SchoolClass::factory()->create();
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
+        $this->class = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
     }
 
     private function payload(): array
@@ -56,7 +60,7 @@ class AdmissionAndTransferTest extends TestCase
         $admission->refresh();
         $this->assertSame('admitted', $admission->status);
         $this->assertNotNull($admission->student_id);
-        $this->assertDatabaseHas('students', ['id' => $admission->student_id, 'first_name' => 'Ada', 'class_id' => $this->class->id]);
+        $this->assertDatabaseHas('students', ['id' => $admission->student_id, 'first_name' => 'Ada', 'class_id' => null, 'school_level_id' => $this->primary->id]);
         $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/decide', ['decision' => 'approve'])
             ->assertSessionHasErrors('general');
         $this->assertDatabaseCount('students', 1);
@@ -101,7 +105,7 @@ class AdmissionAndTransferTest extends TestCase
     public function test_incoming_transfer_records_origin_and_updates_class(): void
     {
         $student = Student::factory()->create();
-        $destination = SchoolClass::factory()->create();
+        $destination = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
         $this->actingAs($this->admin)->post('/admin/transfers/incoming', [
             'student_id' => $student->id, 'other_school_name' => 'Unity College',
             'transfer_date' => now()->toDateString(), 'class_id' => $destination->id,
