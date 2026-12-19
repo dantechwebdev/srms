@@ -8,6 +8,7 @@ use App\DTO\CreateSubjectDTO;
 use App\DTO\UpdateSubjectDTO;
 use App\Exceptions\SubjectException;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Subject;
 use App\Models\Teacher;
 use Illuminate\Database\Eloquent\Collection;
@@ -45,11 +46,15 @@ class SubjectService
      */
     public function create(CreateSubjectDTO $dto): Subject
     {
-        if (Subject::where('code', $dto->code)->exists()) {
+        if (! SchoolLevel::active()->whereKey($dto->schoolLevelId)->exists()) {
+            throw new \\InvalidArgumentException('Choose an active school level for this subject.');
+        }
+
+        if (Subject::where('code', $dto->code)->where('school_level_id', $dto->schoolLevelId)->where('section', $dto->section)->exists()) {
             throw SubjectException::codeExists($dto->code);
         }
 
-        if (Subject::where('name', $dto->name)->exists()) {
+        if (Subject::where('name', $dto->name)->where('school_level_id', $dto->schoolLevelId)->where('section', $dto->section)->exists()) {
             throw SubjectException::nameExists($dto->name);
         }
 
@@ -60,6 +65,8 @@ class SubjectService
         return Subject::create([
             'name'          => $dto->name,
             'code'          => $dto->code,
+            'school_level_id' => $dto->schoolLevelId,
+            'section' => $dto->section,
             'category'      => $dto->category,
             'description'   => $dto->description,
             'is_active'     => $dto->isActive,
@@ -76,7 +83,13 @@ class SubjectService
      */
     public function update(Subject $subject, UpdateSubjectDTO $dto): Subject
     {
+        if (! SchoolLevel::active()->whereKey($dto->schoolLevelId)->exists()) {
+            throw new \\InvalidArgumentException('Choose an active school level for this subject.');
+        }
+
         if (Subject::where('code', $dto->code)
+            ->where('school_level_id', $dto->schoolLevelId)
+            ->where('section', $dto->section)
             ->where('id', '!=', $subject->id)
             ->exists()
         ) {
@@ -97,6 +110,8 @@ class SubjectService
         $subject->update([
             'name'          => $dto->name,
             'code'          => $dto->code,
+            'school_level_id' => $dto->schoolLevelId,
+            'section' => $dto->section,
             'category'      => $dto->category,
             'description'   => $dto->description,
             'is_active'     => $dto->isActive,
@@ -135,6 +150,12 @@ class SubjectService
     {
         $subject = Subject::findOrFail($dto->subjectId);
         $class   = SchoolClass::findOrFail($dto->classId);
+
+        if (($subject->school_level_id || $class->school_level_id)
+            && ($subject->school_level_id !== $class->school_level_id || $subject->section !== $class->section)
+        ) {
+            throw SubjectException::levelMismatch();
+        }
 
         if ($class->subjects()->where('subjects.id', $dto->subjectId)->exists()) {
             throw SubjectException::alreadyAssignedToClass($subject->name, $class->name);
@@ -193,7 +214,7 @@ class SubjectService
     {
         return Subject::active()
             ->orderBy('name')
-            ->get(['id', 'name', 'code', 'category']);
+            ->get(['id', 'name', 'code', 'category', 'school_level_id', 'section']);
     }
 
     /**
