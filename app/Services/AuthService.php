@@ -38,7 +38,7 @@ class AuthService
                     $admin->where('role', UserRole::Admin)
                         ->where('email', $dto->identifier);
                 })->orWhere(function ($portal) use ($dto) {
-                    $portal->whereIn('role', [UserRole::Teacher, UserRole::Student])
+                    $portal->whereIn('role', [UserRole::Teacher, UserRole::Student, UserRole::LevelAdmin])
                         ->where('login_id', strtoupper($dto->identifier));
                 });
             })
@@ -71,6 +71,7 @@ class AuthService
     {
         return match ($user->role) {
             UserRole::Admin => route('admin.dashboard'),
+            UserRole::LevelAdmin => route('level-admin.dashboard'),
             UserRole::Teacher => route('teacher.dashboard'),
             UserRole::Student => route('student.dashboard'),
             UserRole::Parent => route('auth.login'),
