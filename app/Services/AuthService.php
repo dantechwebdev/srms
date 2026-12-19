@@ -13,18 +13,17 @@ use Illuminate\Support\Str;
 
 class AuthService
 {
-    public function __construct(
-        private readonly AuthManager $auth
-    ) {}
+    public function __construct(private readonly AuthManager $auth) {}
 
     /**
-     * Attempt login with rate limiting and account validation.
+     * Administrators authenticate with email. Teacher and student portal
+     * accounts authenticate with their permanent school-issued Login ID.
      *
      * @throws AuthenticationException
      */
     public function login(LoginDTO $dto): User
     {
-        $throttleKey = $this->throttleKey($dto->email, $dto->ip);
+        $throttleKey = $this->throttleKey($dto->identifier, $dto->ip);
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -33,7 +32,17 @@ class AuthService
             );
         }
 
-        $user = User::where('email', $dto->email)->first();
+        $user = User::query()
+            ->where(function ($query) use ($dto) {
+                $query->where(function ($admin) use ($dto) {
+                    $admin->where('role', UserRole::Admin)
+                        ->where('email', $dto->identifier);
+                })->orWhere(function ($portal) use ($dto) {
+                    $portal->whereIn('role', [UserRole::Teacher, UserRole::Student])
+                        ->where('login_id', strtoupper($dto->identifier));
+                });
+            })
+            ->first();
 
         if (! $user || ! Hash::check($dto->password, $user->password)) {
             RateLimiter::hit($throttleKey, 300);
@@ -45,9 +54,7 @@ class AuthService
         }
 
         RateLimiter::clear($throttleKey);
-
         $this->auth->login($user, $dto->remember);
-
         $user->update(['last_login_at' => now()]);
 
         return $user;
@@ -56,34 +63,30 @@ class AuthService
     public function logout(): void
     {
         $this->auth->logout();
-
         request()->session()->invalidate();
         request()->session()->regenerateToken();
     }
 
-    /**
-     * Resolve the post-login redirect route based on user role.
-     */
     public function redirectRoute(User $user): string
     {
         return match ($user->role) {
-            UserRole::Admin   => route('admin.dashboard'),
+            UserRole::Admin => route('admin.dashboard'),
             UserRole::Teacher => route('teacher.dashboard'),
             UserRole::Student => route('student.dashboard'),
-            UserRole::Parent  => route('parent.dashboard'),
+            UserRole::Parent => route('parent.dashboard'),
         };
     }
 
     public function updatePassword(User $user, string $newPassword): void
     {
         $user->update([
-            'password'              => Hash::make($newPassword),
+            'password' => Hash::make($newPassword),
             'force_password_change' => false,
         ]);
     }
 
-    private function throttleKey(string $email, ?string $ip): string
+    private function throttleKey(string $identifier, ?string $ip): string
     {
-        return Str::transliterate(Str::lower($email) . '|' . $ip);
+        return Str::transliterate(Str::lower($identifier) . '|' . $ip);
     }
 }
