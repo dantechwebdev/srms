@@ -16,7 +16,7 @@ function classLabel(item) {
 
 export default function TeacherAssignments({ schoolLevel, session, terms = [], currentTermId, classes = [], teachers = [], subjects = [], streams = [], assignments = [] }) {
     const { flash } = usePage().props
-    const classTeacherForm = useForm({ teacher_id: '', class_id: '', term_id: currentTermId ?? '' })
+    const classTeacherForm = useForm({ teacher_id: '', class_id: '', term_id: currentTermId ?? '', replace_existing: false })
     const subjectTeacherForm = useForm({ teacher_id: '', class_id: '', subject_id: '', stream_id: '', term_id: currentTermId ?? '' })
 
     const classTeacherSubmit = e => {
@@ -87,6 +87,10 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                         {classes.map(c => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}
                                     </select>
                                 </Field>
+                                <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                                    <input type="checkbox" checked={classTeacherForm.data.replace_existing} onChange={e => classTeacherForm.setData('replace_existing', e.target.checked)} />
+                                    <span>Replace the current Class Teacher for this class and period (the previous appointment will be retained as inactive history).</span>
+                                </label>
                                 <Field label="Term" error={classTeacherForm.errors.term_id}>
                                     <select className="input" value={classTeacherForm.data.term_id} onChange={e => classTeacherForm.setData('term_id', e.target.value)}>
                                         <option value="">Whole academic session</option>
