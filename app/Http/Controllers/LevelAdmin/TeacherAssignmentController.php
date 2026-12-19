@@ -12,6 +12,7 @@ use App\Models\TeacherAssignment;
 use App\Services\TeacherEligibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -137,4 +138,61 @@ class TeacherAssignmentController extends Controller
 
         return back()->with('success', 'Subject Teacher assignment saved for the selected academic period.');
     }
+
+    public function endAssignment(Request $request, int $assignmentId): RedirectResponse
+    {
+        $levelId = (int) $request->user()->school_level_id;
+        abort_unless($levelId > 0, 403, 'Your Level Admin account is not scoped to a school level.');
+
+        $session = AcademicSession::current()->firstOrFail();
+        $assignment = TeacherAssignment::query()
+            ->where('academic_session_id', $session->id)
+            ->whereHas('schoolClass', fn ($query) => $query->where('school_level_id', $levelId))
+            ->lockForUpdate()
+            ->findOrFail($assignmentId);
+
+        DB::transaction(function () use ($assignment): void {
+            $assignment->update(['is_active' => false]);
+
+            if ($assignment->assignment_type === 'subject' && $assignment->subject_id) {
+                $stillAssigned = TeacherAssignment::query()
+                    ->where('academic_session_id', $assignment->academic_session_id)
+                    ->where('teacher_id', $assignment->teacher_id)
+                    ->where('class_id', $assignment->class_id)
+                    ->where('subject_id', $assignment->subject_id)
+                    ->where('assignment_type', 'subject')
+                    ->where('is_active', true)
+                    ->exists();
+
+                if (! $stillAssigned) {
+                    DB::table('teacher_subjects')
+                        ->where('teacher_id', $assignment->teacher_id)
+                        ->where('class_id', $assignment->class_id)
+                        ->where('subject_id', $assignment->subject_id)
+                        ->when($assignment->stream_id === null, fn ($query) => $query->whereNull('stream_id'), fn ($query) => $query->where('stream_id', $assignment->stream_id))
+                        ->delete();
+                }
+            }
+
+            if ($assignment->assignment_type === 'class_teacher') {
+                $stillClassTeacher = TeacherAssignment::query()
+                    ->where('academic_session_id', $assignment->academic_session_id)
+                    ->where('teacher_id', $assignment->teacher_id)
+                    ->where('class_id', $assignment->class_id)
+                    ->where('assignment_type', 'class_teacher')
+                    ->where('is_active', true)
+                    ->exists();
+
+                if (! $stillClassTeacher) {
+                    DB::table('teacher_classes')
+                        ->where('teacher_id', $assignment->teacher_id)
+                        ->where('class_id', $assignment->class_id)
+                        ->update(['is_class_teacher' => false, 'updated_at' => now()]);
+                }
+            }
+        });
+
+        return back()->with('success', 'Assignment ended. Its record remains in the academic history.');
+    }
+
 }
