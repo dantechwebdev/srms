@@ -50,16 +50,26 @@ class AuthController extends Controller
         return redirect()->route('auth.login');
     }
 
-    public function showChangePassword(): Response
+    public function showChangePassword(\\Illuminate\\Http\\Request $request): Response
     {
-        return Inertia::render('Auth/ChangePassword');
+        abort_unless($request->user()->force_password_change, 403);
+
+        return Inertia::render('Auth/ChangePassword', [
+            'requiresRecovery' => $request->user()->role !== UserRole::Admin,
+        ]);
     }
 
     public function changePassword(ChangePasswordRequest $request): RedirectResponse
     {
-        $this->authService->updatePassword($request->user(), $request->validated('password'));
+        $data = $request->validated();
+        $this->authService->updatePassword(
+            $request->user(),
+            $data['password'],
+            $data['recovery_method'] ?? null,
+            $data['recovery_contact'] ?? null,
+        );
 
         return redirect()->intended($this->authService->redirectRoute($request->user()))
-            ->with('success', 'Password updated successfully.');
+            ->with('success', 'Account activated. Password updated and recovery contact saved. The recovery contact is not verified yet.');
     }
 }
