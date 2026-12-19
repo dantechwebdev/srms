@@ -8,8 +8,9 @@ const DEFAULTS = {
     pass_mark: 40, max_mark: 100,
 }
 
-export default function SubjectsCreate() {
-    const { data, setData, post, processing, errors } = useForm(DEFAULTS)
+export default function SubjectsCreate({ schoolLevels = [] }) {
+    const { data, setData, post, processing, errors } = useForm({ ...DEFAULTS, school_level_id: schoolLevels[0]?.id?.toString() ?? '' })
+    
 
     const submit = (e) => {
         e.preventDefault()
@@ -40,7 +41,7 @@ export default function SubjectsCreate() {
                         </div>
                     )}
 
-                    <SubjectForm data={data} setData={setData} errors={errors} />
+                    <SubjectForm data={data} setData={setData} errors={errors} schoolLevels={schoolLevels} />
 
                     <div className="flex justify-end gap-3 pb-6">
                         <Link href="/admin/subjects" className="btn-secondary">Cancel</Link>
