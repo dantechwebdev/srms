@@ -74,7 +74,7 @@ export default function SubjectForm({ data, setData, errors, schoolLevels = [] }
                             maxLength={20}
                             className="uppercase"
                         />
-                        <p className="text-xs text-slate-400 mt-1">Short code used in reports and timetables (e.g. a connected timetable product).</p>
+                        <p className="text-xs text-slate-400 mt-1">Use a level-specific code, e.g. JSMATH for Junior or SSMATH for Senior Mathematics.</p>
                     </Field>
 
                     <Field label="Category" error={errors?.category} required>
