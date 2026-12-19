@@ -43,7 +43,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                     </tbody>
                                 </table>
                             </div>
-                        ) : <p className="text-sm text-slate-500">No session-specific teaching allocations have been recorded yet. Contact your Level Admin if your assignments are missing.</p>}
+                        ) : <p className="text-sm text-slate-500">No session-specific allocations have been recorded yet. Older class allocations may still appear under My Classes; ask your Level Admin to record your current-session assignments.</p>}
                     </section>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
