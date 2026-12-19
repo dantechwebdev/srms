@@ -77,6 +77,48 @@ class SubjectServiceTest extends TestCase
         $this->service->create($this->makeDTO(['code' => 'MTH2']));
     }
 
+    public function test_same_subject_name_can_exist_in_different_level_pools(): void
+    {
+        $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $secondary->update(['is_active' => true]);
+
+        $this->service->create($this->makeDTO());
+
+        $subject = $this->service->create(new CreateSubjectDTO(
+            name: 'Mathematics',
+            code: 'JSMATH',
+            schoolLevelId: $secondary->id,
+            section: 'junior',
+            category: SubjectCategory::Core,
+            description: null,
+            isActive: true,
+            isCompulsory: true,
+            passMark: 40,
+            maxMark: 100,
+        ));
+
+        $this->assertSame('secondary', $subject->schoolLevel->code);
+        $this->assertSame('junior', $subject->section);
+        $this->assertSame(2, Subject::where('name', 'Mathematics')->count());
+    }
+
+    public function test_subject_cannot_be_assigned_to_a_class_in_another_level_or_section(): void
+    {
+        $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $secondary->update(['is_active' => true]);
+        $subject = Subject::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => null,
+        ]);
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $secondary->id,
+            'section' => 'junior',
+        ]);
+
+        $this->expectException(SubjectException::class);
+        $this->service->assignToClass(new AssignSubjectToClassDTO($class->id, $subject->id));
+    }
+
     public function test_pass_mark_exceeding_max_throws(): void
     {
         $this->expectException(SubjectException::class);
