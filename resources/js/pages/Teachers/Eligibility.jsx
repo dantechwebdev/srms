@@ -92,7 +92,7 @@ export default function TeacherEligibility({ teacher, levels, subjects, selected
                                     <input className="mt-0.5" type="checkbox" checked={data.subject_ids.map(Number).includes(Number(subject.id))} onChange={e => toggleSubject(subject.id, e.target.checked)} />
                                     <span>
                                         <span className="font-medium text-slate-800">{subject.name} <span className="text-slate-400">({subject.code})</span></span>
-                                        <span className="block text-xs text-slate-500">{subject.section === 'junior' ? 'Junior Secondary' : subject.section === 'senior' ? 'Senior Secondary' : subject.section === 'general' ? subject.school_level_id : subject.section}</span>
+                                        <span className="block text-xs text-slate-500">{subject.school_level?.name ?? 'School level'}{subject.section && subject.section !== 'general' ? ` · ${subject.section}` : ''}</span>
                                     </span>
                                 </label>
                             ))}
