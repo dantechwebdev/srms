@@ -18,7 +18,7 @@ class StudentService
      */
     public function list(array $filters = [], int $perPage = 20): LengthAwarePaginator
     {
-        $query = Student::with(['class', 'stream', 'user'])
+        $query = Student::with(['class', 'stream', 'user', 'schoolLevel'])
             ->when(isset($filters['search']), fn($q) => $q->search($filters['search']))
             ->when(isset($filters['class_id']), fn($q) => $q->inClass((int) $filters['class_id']))
             ->when(isset($filters['status']), fn($q) => $q->where('status', StudentStatus::from($filters['status'])))
