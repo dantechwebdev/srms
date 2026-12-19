@@ -148,7 +148,6 @@ class TeacherAssignmentController extends Controller
         $assignment = TeacherAssignment::query()
             ->where('academic_session_id', $session->id)
             ->whereHas('schoolClass', fn ($query) => $query->where('school_level_id', $levelId))
-            ->lockForUpdate()
             ->findOrFail($assignmentId);
 
         DB::transaction(function () use ($assignment): void {
