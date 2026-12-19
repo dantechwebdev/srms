@@ -111,7 +111,7 @@ class DocumentTest extends TestCase
         $guardian = Guardian::create(['user_id' => $parentUser->id, 'first_name' => 'Jane', 'last_name' => 'Doe', 'phone' => '+2348012345678']);
         $guardian->students()->attach($student->id, ['relationship' => 'Mother', 'is_primary' => true, 'is_emergency_contact' => true, 'can_pick_up' => true]);
 
-        $document = Document::factory()->create([
+        $document = $this->createDocumentWithFile([
             'owner_type' => Student::class, 'owner_id' => $student->id, 'visibility' => 'owner_only',
         ]);
 
@@ -134,7 +134,7 @@ class DocumentTest extends TestCase
 
     public function test_staff_visibility_allows_teachers_but_not_students(): void
     {
-        $document = Document::factory()->create(['visibility' => 'staff', 'owner_type' => null, 'owner_id' => null]);
+        $document = $this->createDocumentWithFile(['visibility' => 'staff', 'owner_type' => null, 'owner_id' => null]);
 
         $teacherUser = User::factory()->create(['role' => UserRole::Teacher]);
         Teacher::factory()->create(['user_id' => $teacherUser->id]);
@@ -148,7 +148,7 @@ class DocumentTest extends TestCase
 
     public function test_public_visibility_allows_any_authenticated_role(): void
     {
-        $document = Document::factory()->create(['visibility' => 'public', 'owner_type' => null, 'owner_id' => null]);
+        $document = $this->createDocumentWithFile(['visibility' => 'public', 'owner_type' => null, 'owner_id' => null]);
         $class = SchoolClass::factory()->create();
         $studentUser = User::factory()->create(['role' => UserRole::Student]);
         Student::factory()->create(['class_id' => $class->id, 'status' => 'active', 'user_id' => $studentUser->id]);
