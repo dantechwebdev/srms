@@ -1,0 +1,156 @@
+<?php
+
+namespace Tests\Feature\LevelAdmin;
+
+use App\Enums\UserRole;
+use App\Models\AcademicSession;
+use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
+use App\Models\Subject;
+use App\Models\Teacher;
+use App\Models\User;
+use App\Services\TeacherEligibilityService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TeacherAssignmentWorkspaceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private SchoolLevel $primary;
+    private SchoolLevel $secondary;
+    private User $levelAdmin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $this->primary->update(['is_active' => true]);
+        $this->secondary->update(['is_active' => true]);
+
+        $this->levelAdmin = User::factory()->create([
+            'role' => UserRole::LevelAdmin,
+            'school_level_id' => $this->primary->id,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+    }
+
+    private function session(): AcademicSession
+    {
+        return AcademicSession::create([
+            'name' => '2096/2097',
+            'start_year' => 2096,
+            'end_year' => 2097,
+            'is_current' => true,
+        ]);
+    }
+
+    private function eligibleTeacher(SchoolClass $class, ?Subject $subject = null): Teacher
+    {
+        $teacher = Teacher::factory()->create();
+        app(TeacherEligibilityService::class)->syncEligibility($teacher, [
+            ['school_level_id' => $class->school_level_id, 'sections' => $class->section === 'general' ? [] : [$class->section]],
+        ], $subject ? [$subject->id] : []);
+
+        return $teacher;
+    }
+
+    public function test_level_admin_can_open_assignment_workspace_scoped_to_own_level(): void
+    {
+        SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
+        SchoolClass::factory()->create(['school_level_id' => $this->secondary->id, 'section' => 'junior']);
+
+        $this->actingAs($this->levelAdmin)->get('/level-admin/teachers/assignments')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('LevelAdmin/Teachers/Assignments')
+                ->where('schoolLevel.code', 'primary')
+                ->has('classes', 1)
+                ->where('classes.0.school_level_id', $this->primary->id)
+            );
+    }
+
+    public function test_level_admin_can_appoint_eligible_class_teacher(): void
+    {
+        $this->session();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $teacher = $this->eligibleTeacher($class);
+
+        $this->actingAs($this->levelAdmin)->post('/level-admin/teachers/class-teacher', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'term_id' => null,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'assignment_type' => 'class_teacher',
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseHas('teacher_classes', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'is_class_teacher' => true,
+        ]);
+    }
+
+    public function test_level_admin_cannot_assign_class_teacher_to_another_level(): void
+    {
+        $this->session();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
+        ]);
+        $teacher = $this->eligibleTeacher($class);
+
+        $this->actingAs($this->levelAdmin)->post('/level-admin/teachers/class-teacher', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+        ])->assertNotFound();
+
+        $this->assertDatabaseMissing('teacher_assignments', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'assignment_type' => 'class_teacher',
+        ]);
+    }
+
+    public function test_level_admin_can_assign_subject_teacher_for_offered_subject(): void
+    {
+        $this->session();
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+        ]);
+        $subject = Subject::factory()->create([
+            'school_level_id' => $this->primary->id,
+            'section' => 'general',
+            'is_active' => true,
+        ]);
+        $class->subjects()->attach($subject->id);
+        $teacher = $this->eligibleTeacher($class, $subject);
+
+        $this->actingAs($this->levelAdmin)->post('/level-admin/teachers/subject', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'stream_id' => null,
+            'term_id' => null,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('teacher_assignments', [
+            'teacher_id' => $teacher->id,
+            'class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'assignment_type' => 'subject',
+            'is_active' => true,
+        ]);
+    }
+}
