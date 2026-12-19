@@ -12,6 +12,7 @@ use App\Models\GradeBand;
 use App\Models\GradingScale;
 use App\Models\Result;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
 use App\Models\Subject;
@@ -19,6 +20,7 @@ use App\Models\Teacher;
 use App\Models\Term;
 use App\Models\User;
 use App\Services\GradingService;
+use App\Services\TeacherEligibilityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -390,4 +392,39 @@ class TeacherAuthorizationTest extends TestCase
 
         $this->assertEquals(0, Result::count());
     }
+
+    public function test_teacher_dashboard_shows_only_their_current_session_assignments(): void
+    {
+        $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $level->update(['is_active' => true]);
+        $this->classA->update(['school_level_id' => $level->id, 'section' => 'general']);
+        $this->maths->update(['school_level_id' => $level->id, 'section' => 'general', 'is_active' => true]);
+        $session = AcademicSession::create([
+            'name' => '2095/2096',
+            'start_year' => 2095,
+            'end_year' => 2096,
+            'is_current' => true,
+        ]);
+
+        app(TeacherEligibilityService::class)->syncEligibility($this->teacher, [
+            ['school_level_id' => $level->id, 'sections' => []],
+        ], [$this->maths->id]);
+        app(TeacherEligibilityService::class)->assignSubject(
+            $this->teacher,
+            $this->classA,
+            $this->maths,
+            $session,
+        );
+
+        $this->actingAs($this->teacherUser)->get('/teacher/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Teacher/Dashboard')
+                ->where('current_session.name', '2095/2096')
+                ->has('current_assignments', 1)
+                ->where('current_assignments.0.assignment_type', 'subject')
+                ->where('current_assignments.0.subject.name', 'Mathematics')
+            );
+    }
+
 }
