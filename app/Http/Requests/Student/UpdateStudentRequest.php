@@ -24,8 +24,6 @@ class UpdateStudentRequest extends FormRequest
             'middle_name'            => ['nullable', 'string', 'max:100'],
             'date_of_birth'          => ['required', 'date', 'before:today'],
             'gender'                 => ['required', Rule::enum(Gender::class)],
-            'class_id'               => ['nullable', 'exists:school_classes,id'],
-            'stream_id'              => ['nullable', 'exists:streams,id'],
             'guardian_name'          => ['required', 'string', 'max:200'],
             'guardian_phone'         => ['required', 'string', 'max:20'],
             'guardian_email'         => ['nullable', 'email', 'max:255'],
