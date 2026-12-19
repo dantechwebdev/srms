@@ -14,9 +14,7 @@ use Inertia\Response;
 
 class AuthController extends Controller
 {
-    public function __construct(
-        private readonly AuthService $authService
-    ) {}
+    public function __construct(private readonly AuthService $authService) {}
 
     public function showLogin(): Response
     {
@@ -26,13 +24,12 @@ class AuthController extends Controller
     public function login(LoginRequest $request): RedirectResponse
     {
         try {
-            $dto  = LoginDTO::fromRequest(
+            $dto = LoginDTO::fromRequest(
                 $request->validated(),
                 $request->ip(),
                 $request->userAgent()
             );
             $user = $this->authService->login($dto);
-
             $request->session()->regenerate();
 
             if ($user->force_password_change) {
@@ -41,7 +38,9 @@ class AuthController extends Controller
 
             return redirect()->intended($this->authService->redirectRoute($user));
         } catch (AuthenticationException $e) {
-            return back()->withErrors(['email' => $e->getMessage()])->withInput($request->only('email'));
+            return back()
+                ->withErrors(['identifier' => $e->getMessage()])
+                ->withInput($request->only(['identifier', 'email']));
         }
     }
 
@@ -59,6 +58,7 @@ class AuthController extends Controller
     public function changePassword(ChangePasswordRequest $request): RedirectResponse
     {
         $this->authService->updatePassword($request->user(), $request->validated('password'));
+
         return redirect()->intended($this->authService->redirectRoute($request->user()))
             ->with('success', 'Password updated successfully.');
     }
