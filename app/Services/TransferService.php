@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DTO\RecordTransferDTO;
 use App\Enums\StudentStatus;
 use App\Exceptions\TransferException;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentTransfer;
 use Illuminate\Support\Collection;
@@ -43,7 +44,15 @@ class TransferService
             $wasTransferred = $student->status === StudentStatus::Transferred;
 
             if ($dto->classId) {
-                $student->update(['class_id' => $dto->classId]);
+                $destinationClass = SchoolClass::findOrFail($dto->classId);
+                if (! $destinationClass->school_level_id) {
+                    throw TransferException::destinationClassNotAllocatedToLevel();
+                }
+
+                $student->update([
+                    'class_id' => $destinationClass->id,
+                    'school_level_id' => $destinationClass->school_level_id,
+                ]);
             }
 
             if ($wasTransferred) {
