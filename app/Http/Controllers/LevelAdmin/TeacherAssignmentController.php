@@ -90,6 +90,7 @@ class TeacherAssignmentController extends Controller
             'teacher_id' => ['required', 'integer', 'exists:teachers,id'],
             'class_id' => ['required', 'integer', 'exists:school_classes,id'],
             'term_id' => ['nullable', 'integer', 'exists:terms,id'],
+            'replace_existing' => ['sometimes', 'boolean'],
         ]);
 
         $class = SchoolClass::where('school_level_id', $levelId)->findOrFail($data['class_id']);
@@ -101,6 +102,7 @@ class TeacherAssignmentController extends Controller
             $class,
             $session,
             isset($data['term_id']) && $data['term_id'] !== '' ? (int) $data['term_id'] : null,
+            (bool) ($data['replace_existing'] ?? false),
         );
 
         return back()->with('success', 'Class Teacher assignment saved for the selected academic period.');
