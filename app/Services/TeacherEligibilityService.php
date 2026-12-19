@@ -43,7 +43,7 @@ class TeacherEligibilityService
                             'eligibility' => 'Only Secondary eligibility can specify Junior or Senior sections.',
                         ]);
                     }
-                    $sections = [''];
+                    $sections = ['general'];
                 }
 
                 foreach ($sections as $section) {
