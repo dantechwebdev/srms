@@ -13,7 +13,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('teacher_id')->constrained('teachers')->cascadeOnDelete();
             $table->foreignId('school_level_id')->constrained('school_levels')->cascadeOnDelete();
-            $table->string('section', 24)->default('');
+            $table->string('section', 24)->default('general');
             $table->timestamps();
             $table->unique(['teacher_id', 'school_level_id', 'section'], 'teacher_level_eligibility_unique');
             $table->index(['school_level_id', 'section']);
@@ -58,7 +58,7 @@ return new class extends Migration
                     [
                         'teacher_id' => $row->teacher_id,
                         'school_level_id' => $row->school_level_id,
-                        'section' => $row->section ?? '',
+                        'section' => $row->section ?: 'general',
                     ],
                     ['created_at' => now(), 'updated_at' => now()]
                 );
