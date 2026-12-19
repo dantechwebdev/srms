@@ -41,8 +41,6 @@ class StudentServiceTest extends TestCase
             address:               null,
             externalRegistrationNumber: $overrides['external_registration_number'] ?? null,
             birthCertificateNumber: null,
-            email:                 null,
-            password:              null,
         );
     }
 
