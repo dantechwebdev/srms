@@ -32,6 +32,10 @@ class StudentPortalAccountService
                 throw new InvalidArgumentException('The student must be allocated to a school level before portal access is issued.');
             }
 
+            if (! $student->class_id) {
+                throw new InvalidArgumentException('Assign the student to a class before issuing portal access.');
+            }
+
             if ($student->status !== StudentStatus::Active) {
                 throw new InvalidArgumentException('Only active students can receive portal access.');
             }
