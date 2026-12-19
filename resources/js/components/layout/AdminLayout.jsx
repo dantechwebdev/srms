@@ -41,6 +41,7 @@ const ADMIN_NAV = [
             { label: 'Public Website',  href: '/admin/website',           icon: GlobeIcon },
             { label: 'Documents',       href: '/admin/documents',         icon: FolderIcon },
             { label: 'Announcements',   href: '/admin/cms/announcements', icon: BellIcon },
+            { label: 'School Levels',    href: '/admin/school-levels',      icon: ClassIcon },
             { label: 'Settings',        href: '/admin/settings',          icon: GearIcon },
             { label: 'Provider Access', href: '/admin/provider',          icon: KeyIcon },
             { label: 'Data Export',     href: '/admin/data-export',       icon: DownloadIcon },
@@ -70,22 +71,13 @@ const STUDENT_NAV = [
     },
 ]
 
-const PARENT_NAV = [
-    {
-        label: 'Overview',
-        items: [{ label: 'My Children', href: '/parent/dashboard', icon: HomeIcon }],
-    },
-]
-
 // Each role sees only links it can actually open. The server enforces access
 // independently (role middleware + object-level checks); this list only
-// avoids offering dead links. Roles whose screens do not exist yet (parent)
-// get no nav rather than links that would 403 or 404.
+// avoids offering dead links. Guardian accounts have no self-service portal.
 const NAV_BY_ROLE = {
     admin:   ADMIN_NAV,
     teacher: TEACHER_NAV,
     student: STUDENT_NAV,
-    parent:  PARENT_NAV,
 }
 
 export default function AdminLayout({ children, title }) {
