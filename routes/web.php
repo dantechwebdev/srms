@@ -179,6 +179,8 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
             Route::post('/',                                   [TeacherController::class, 'store'])->name('store');
             Route::get('/{teacher}',                           [TeacherController::class, 'show'])->name('show');
             Route::get('/{teacher}/edit',                      [TeacherController::class, 'edit'])->name('edit');
+            Route::get('/{teacher}/eligibility', [\\App\\Http\\Controllers\\Admin\\TeacherEligibilityController::class, 'edit'])->name('eligibility.edit');
+            Route::put('/{teacher}/eligibility', [\\App\\Http\\Controllers\\Admin\\TeacherEligibilityController::class, 'update'])->name('eligibility.update');
             Route::put('/{teacher}',                           [TeacherController::class, 'update'])->name('update');
             Route::delete('/{teacher}',                        [TeacherController::class, 'destroy'])->name('destroy');
             Route::post('/{id}/restore',                       [TeacherController::class, 'restore'])->name('restore');
