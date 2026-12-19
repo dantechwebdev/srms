@@ -198,11 +198,12 @@ class TeacherEligibilityService
         SchoolClass $class,
         AcademicSession $session,
         ?int $termId = null,
+        bool $replaceExisting = false,
     ): TeacherAssignment {
         $this->assertEligibleForClass($teacher, $class);
         $this->assertPeriodBelongsToSession($session, $termId);
 
-        return DB::transaction(function () use ($teacher, $class, $session, $termId): TeacherAssignment {
+        return DB::transaction(function () use ($teacher, $class, $session, $termId, $replaceExisting): TeacherAssignment {
             // Serialize appointments for a class so two admins cannot appoint
             // different Class Teachers for the same academic period at once.
             SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
@@ -216,10 +217,21 @@ class TeacherEligibilityService
                 ->where('teacher_id', '!=', $teacher->id)
                 ->exists();
 
-            if ($existing) {
+            if ($existing && ! $replaceExisting) {
                 throw ValidationException::withMessages([
-                    'teacher_id' => 'This class already has a Class Teacher for the selected academic period.',
+                    'teacher_id' => 'This class already has a Class Teacher for the selected academic period. Confirm replacement to change the appointment.',
                 ]);
+            }
+
+            if ($replaceExisting) {
+                TeacherAssignment::query()
+                    ->where('academic_session_id', $session->id)
+                    ->where('class_id', $class->id)
+                    ->where('assignment_type', 'class_teacher')
+                    ->where('is_active', true)
+                    ->where('term_id', $termId)
+                    ->where('teacher_id', '!=', $teacher->id)
+                    ->update(['is_active' => false, 'updated_at' => now()]);
             }
 
             $assignment = TeacherAssignment::updateOrCreate([
