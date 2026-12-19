@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\DTO\CreateTeacherDTO;
+use App\DTO\TeacherCreationResult;
 use App\DTO\UpdateTeacherDTO;
 use App\Enums\TeacherStatus;
 use App\Enums\UserRole;
