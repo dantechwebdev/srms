@@ -3,7 +3,7 @@
     "installCommand": "npm install",
     "buildCommand": "npm run build",
     "functions": {
-        "api/index.php": {
+        "api/*.php": {
             "runtime": "vercel-php@0.9.0",
             "maxDuration": 60
         }
@@ -42,5 +42,6 @@
         "FILESYSTEM_DISK": "s3",
         "DB_CONNECTION": "pgsql",
         "DB_SSLMODE": "require"
-    }
+    },
+    "outputDirectory": "public"
 }
