@@ -1,7 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
-import { ConfirmModal } from '../../components/ui'
 
 const STATE_COLORS = {
     draft:     'badge-gray',
@@ -33,6 +32,8 @@ function InfoRow({ label, value }) {
 
 export default function ReportCardsShow({ card, trail, valid }) {
     const [showRevoke, setShowRevoke] = useState(false)
+    const [showPublish, setShowPublish] = useState(false)
+    const [showRegenerate, setShowRegenerate] = useState(false)
     const { data, setData, post, processing } = useForm({ reason: '' })
 
     const sessionId = card.exam_session?.id
@@ -78,7 +79,7 @@ export default function ReportCardsShow({ card, trail, valid }) {
                                 {card.state === 'generated' && (
                                     <>
                                         <button
-                                            onClick={() => router.post(`/admin/report-cards/${card.id}/generate`)}
+                                            onClick={() => setShowRegenerate(true)}
                                             className="btn-secondary text-sm"
                                         >
                                             Re-generate
@@ -86,6 +87,8 @@ export default function ReportCardsShow({ card, trail, valid }) {
                                         <button
                                             onClick={() => router.post(`/admin/report-cards/${card.id}/lock`)}
                                             className="btn-secondary text-sm text-amber-700"
+                                            disabled={!valid}
+                                            title={!valid ? 'Regenerate this report card before locking it.' : undefined}
                                         >
                                             Lock
                                         </button>
@@ -101,8 +104,10 @@ export default function ReportCardsShow({ card, trail, valid }) {
                                             Unlock
                                         </button>
                                         <button
-                                            onClick={() => router.post(`/admin/report-cards/${card.id}/publish`)}
+                                            onClick={() => setShowPublish(true)}
                                             className="btn-primary text-sm"
+                                            disabled={!valid}
+                                            title={!valid ? 'This report card failed its integrity check.' : undefined}
                                         >
                                             Publish
                                         </button>
@@ -120,6 +125,15 @@ export default function ReportCardsShow({ card, trail, valid }) {
                             </div>
                         </div>
                     </div>
+
+                    {!valid && (
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-4" role="alert">
+                            <p className="font-semibold text-red-800">This report card failed its integrity check.</p>
+                            <p className="mt-1 text-sm text-red-700">
+                                Do not lock or publish this snapshot. If it is generated, regenerate it from the source results. If it is locked, unlock it first, then regenerate and review it again.
+                            </p>
+                        </div>
+                    )}
 
                     {/* Results snapshot */}
                     {card.snapshot?.results && (
@@ -238,6 +252,44 @@ export default function ReportCardsShow({ card, trail, valid }) {
                         </div>
                     )}
                 </div>
+
+                {/* Regeneration confirmation */}
+                {showRegenerate && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                        <section className="card w-full max-w-md p-6 shadow-lg" role="alertdialog"
+                            aria-modal="true" aria-labelledby="regenerate-title">
+                            <h3 id="regenerate-title" className="font-semibold text-slate-900 mb-2">Regenerate report card?</h3>
+                            <p className="text-sm text-slate-600 mb-4">
+                                A new snapshot version will be built from the current student, result, attendance, and teacher-comment records. The existing generated version will be superseded in the report-card history.
+                            </p>
+                            <div className="flex gap-3 justify-end">
+                                <button type="button" onClick={() => setShowRegenerate(false)} className="btn-secondary">Cancel</button>
+                                <button type="button" onClick={() => router.post(`/admin/report-cards/${card.id}/generate`, {}, {
+                                    onFinish: () => setShowRegenerate(false),
+                                })} className="btn-primary">Create new version</button>
+                            </div>
+                        </section>
+                    </div>
+                )}
+
+                {/* Publication confirmation */}
+                {showPublish && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                        <section className="card w-full max-w-md p-6 shadow-lg" role="alertdialog"
+                            aria-modal="true" aria-labelledby="publish-title">
+                            <h3 id="publish-title" className="font-semibold text-slate-900 mb-2">Publish report card?</h3>
+                            <p className="text-sm text-slate-600 mb-4">
+                                This releases the report card for <strong>{card.student?.full_name}</strong> to student access. Confirm that the results and comments have been reviewed.
+                            </p>
+                            <div className="flex gap-3 justify-end">
+                                <button type="button" onClick={() => setShowPublish(false)} className="btn-secondary">Cancel</button>
+                                <button type="button" onClick={() => router.post(`/admin/report-cards/${card.id}/publish`, {}, {
+                                    onFinish: () => setShowPublish(false),
+                                })} className="btn-primary">Confirm publication</button>
+                            </div>
+                        </section>
+                    </div>
+                )}
 
                 {/* Revoke modal */}
                 {showRevoke && (

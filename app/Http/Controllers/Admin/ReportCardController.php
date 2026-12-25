@@ -30,6 +30,7 @@ class ReportCardController extends Controller
 
         $session = ExamSession::with('class')->findOrFail($request->integer('session_id'));
         $cards   = $this->service->forSession($session);
+        $cards->each(fn (ReportCard $card) => $card->setAttribute('integrity_valid', $this->service->verify($card)));
 
         return Inertia::render('ReportCards/Index', [
             'session' => $session,
@@ -39,6 +40,7 @@ class ReportCardController extends Controller
                 'generated' => $cards->where('state.value', 'generated')->count(),
                 'locked'    => $cards->where('state.value', 'locked')->count(),
                 'published' => $cards->where('state.value', 'published')->count(),
+                'integrity_failed' => $cards->where('integrity_valid', false)->count(),
             ],
         ]);
     }
@@ -91,8 +93,12 @@ class ReportCardController extends Controller
      */
     public function preview(ReportCard $reportCard): Response
     {
-        $html = $this->service->render($reportCard);
-        return response($html)->header('Content-Type', 'text/html');
+        try {
+            $html = $this->service->render($reportCard);
+            return response($html)->header('Content-Type', 'text/html');
+        } catch (ReportCardException $e) {
+            abort(409, $e->getMessage());
+        }
     }
 
     /**
@@ -159,6 +165,7 @@ class ReportCardController extends Controller
         $cards = ReportCard::forSession($request->integer('session_id'))
             ->where('state', 'generated')
             ->get();
+        $eligibleCount = $cards->count();
 
         $locked = 0;
         foreach ($cards as $card) {
@@ -170,7 +177,13 @@ class ReportCardController extends Controller
             }
         }
 
-        return back()->with('success', "{$locked} report card(s) locked.");
+        $skipped = $eligibleCount - $locked;
+        $message = "{$locked} report card(s) locked.";
+        if ($skipped > 0) {
+            $message .= " {$skipped} card(s) were not locked and need integrity or workflow review.";
+        }
+
+        return back()->with('success', $message);
     }
 
     /**
@@ -183,6 +196,7 @@ class ReportCardController extends Controller
         $cards = ReportCard::forSession($request->integer('session_id'))
             ->where('state', 'locked')
             ->get();
+        $eligibleCount = $cards->count();
 
         $published = 0;
         foreach ($cards as $card) {
@@ -194,7 +208,13 @@ class ReportCardController extends Controller
             }
         }
 
-        return back()->with('success', "{$published} report card(s) published.");
+        $skipped = $eligibleCount - $published;
+        $message = "{$published} report card(s) published.";
+        if ($skipped > 0) {
+            $message .= " {$skipped} card(s) remain locked and need review; check their integrity and workflow state.";
+        }
+
+        return back()->with('success', $message);
     }
 
     /**

@@ -103,6 +103,10 @@ class ReportCardService
      */
     public function lock(ReportCard $card, int $userId): ReportCard
     {
+        if (! $this->snapshot->verify($card)) {
+            throw ReportCardException::integrityFailure();
+        }
+
         return $this->lock->lock($card, $userId);
     }
 
@@ -123,6 +127,12 @@ class ReportCardService
     public function publish(ReportCard $card, int $publishedBy): ReportCard
     {
         $this->stateMachine->assertState($card, ReportCardState::Locked);
+
+        // A locked snapshot is immutable, but verify its hash at the publication
+        // boundary as a final guard against accidental or unauthorized mutation.
+        if (! $this->snapshot->verify($card)) {
+            throw ReportCardException::integrityFailure();
+        }
 
         return DB::transaction(function () use ($card, $publishedBy): ReportCard {
             $fromState = $card->state->value;
@@ -174,6 +184,12 @@ class ReportCardService
      */
     public function render(ReportCard $card): string
     {
+        // Rendering is also a trust boundary: previews and student downloads must
+        // never serve a snapshot whose content no longer matches its stored hash.
+        if (! $this->snapshot->verify($card)) {
+            throw ReportCardException::integrityFailure();
+        }
+
         return $this->cache->remember($card, $this->renderer);
     }
 

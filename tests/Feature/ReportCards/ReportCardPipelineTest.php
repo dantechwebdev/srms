@@ -117,6 +117,52 @@ class ReportCardPipelineTest extends TestCase
         $this->assertNotNull($card->published_at);
     }
 
+    public function test_tampered_snapshot_cannot_be_published(): void
+    {
+        ['session' => $session] = $this->makeSessionWithResults();
+
+        $this->actingAs($this->admin)->post('/admin/report-cards/generate-bulk', [
+            'session_id' => $session->id,
+        ]);
+
+        $card = ReportCard::where('exam_session_id', $session->id)->firstOrFail();
+        $this->actingAs($this->admin)->post("/admin/report-cards/{$card->id}/lock");
+
+        // Simulate snapshot drift while preserving the original stored hash.
+        $snapshot = $card->snapshot;
+        $snapshot['student']['full_name'] = 'Tampered Student';
+        $card->update(['snapshot' => $snapshot]);
+
+        $response = $this->actingAs($this->admin)->post("/admin/report-cards/{$card->id}/publish");
+
+        $response->assertSessionHasErrors('general');
+        $card->refresh();
+        $this->assertEquals(ReportCardState::Locked, $card->state);
+        $this->assertNull($card->published_at);
+        $this->assertNull($card->pdf_path);
+    }
+
+    public function test_tampered_snapshot_cannot_be_rendered_for_preview_or_download(): void
+    {
+        ['session' => $session] = $this->makeSessionWithResults();
+        $this->actingAs($this->admin)->post('/admin/report-cards/generate-bulk', ['session_id' => $session->id]);
+
+        $card = ReportCard::where('exam_session_id', $session->id)->firstOrFail();
+        $snapshot = $card->snapshot;
+        $snapshot['student']['full_name'] = 'Tampered Student';
+        $card->update(['snapshot' => $snapshot]);
+
+        try {
+            app(\App\Services\ReportCard\ReportCardService::class)->render($card->fresh());
+            $this->fail('A tampered report-card snapshot must not be rendered.');
+        } catch (\App\Exceptions\ReportCardException $exception) {
+            $this->assertSame(
+                'Report card integrity check failed — the snapshot has been tampered with.',
+                $exception->getMessage()
+            );
+        }
+    }
+
     public function test_cannot_skip_lock_state(): void
     {
         ['session' => $session] = $this->makeSessionWithResults();
@@ -250,6 +296,46 @@ class ReportCardPipelineTest extends TestCase
         // Submit PIN via portal
         $response = $this->post('/portal/pin/verify', ['pin' => 'TESTPIN1']);
         $response->assertRedirect();
+    }
+
+    public function test_bulk_lock_reports_cards_rejected_by_integrity_guard(): void
+    {
+        ['session' => $session] = $this->makeSessionWithResults();
+        $this->actingAs($this->admin)->post('/admin/report-cards/generate-bulk', ['session_id' => $session->id]);
+
+        $card = ReportCard::where('exam_session_id', $session->id)->firstOrFail();
+        $snapshot = $card->snapshot;
+        $snapshot['student']['full_name'] = 'Tampered Student';
+        $card->update(['snapshot' => $snapshot]);
+
+        $response = $this->actingAs($this->admin)->post('/admin/report-cards/bulk-lock', [
+            'session_id' => $session->id,
+        ]);
+
+        $response->assertSessionHas('success', fn ($message) => str_contains($message, 'were not locked and need integrity or workflow review'));
+        $card->refresh();
+        $this->assertEquals(ReportCardState::Generated, $card->state);
+    }
+
+    public function test_bulk_publish_reports_cards_left_locked_for_integrity_review(): void
+    {
+        ['session' => $session] = $this->makeSessionWithResults();
+        $this->actingAs($this->admin)->post('/admin/report-cards/generate-bulk', ['session_id' => $session->id]);
+
+        $card = ReportCard::where('exam_session_id', $session->id)->firstOrFail();
+        $this->actingAs($this->admin)->post("/admin/report-cards/{$card->id}/lock");
+        $snapshot = $card->snapshot;
+        $snapshot['student']['full_name'] = 'Tampered Student';
+        $card->update(['snapshot' => $snapshot]);
+
+        $response = $this->actingAs($this->admin)->post('/admin/report-cards/bulk-publish', [
+            'session_id' => $session->id,
+        ]);
+
+        $response->assertSessionHas('success');
+        $response->assertSessionHas('success', fn ($message) => str_contains($message, 'remain locked and need review'));
+        $card->refresh();
+        $this->assertEquals(ReportCardState::Locked, $card->state);
     }
 
     public function test_bulk_lock_and_publish(): void
