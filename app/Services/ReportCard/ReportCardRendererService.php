@@ -19,6 +19,7 @@ class ReportCardRendererService
         $student = $snap['student'] ?? [];
         $results = $snap['results'] ?? [];
         $att     = $snap['attendance'] ?? [];
+        $classTeacherComment = trim((string) ($snap['class_teacher_comment'] ?? ''));
 
         $subjects    = $results['subjects']    ?? [];
         $meanGrade   = $results['mean_grade']  ?? '—';
@@ -83,6 +84,9 @@ class ReportCardRendererService
         $totalPointsEsc = $esc($totalPoints);
         $avgScoreEsc = $esc($avgScore);
         $contentHash = $esc($card->content_hash);
+        $classTeacherCommentHtml = $classTeacherComment !== ''
+            ? '<div style="padding:16px 24px;border-top:1px solid #e2e8f0"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#64748b;margin-bottom:8px">Class Teacher Comment</div><p style="font-size:13px;line-height:1.6;white-space:pre-wrap;margin:0">' . $esc($classTeacherComment) . '</p></div>'
+            : '';
 
         return <<<HTML
 <!DOCTYPE html>
@@ -169,6 +173,8 @@ class ReportCardRendererService
       {$attHtml}
     </div>
   </div>
+
+  {$classTeacherCommentHtml}
 
   <div class="footer">
     <span>Generated: {$genDate}</span>
