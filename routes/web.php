@@ -8,6 +8,8 @@ use App\Http\Controllers\Admin\CmsController;
 use App\Http\Controllers\Admin\PinController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ImportController;
+use App\Http\Controllers\Admin\SetupController;
 use App\Http\Controllers\Admin\ReportCardController;
 use App\Http\Controllers\Admin\ResultController;
 use App\Http\Controllers\Admin\DocumentController;
@@ -71,6 +73,13 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
     ->group(function () {
 
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+        // School setup wizard + bulk CSV import (P0 end-to-end flows)
+        Route::get('/setup', [SetupController::class, 'index'])->name('setup');
+        Route::get('/import', [ImportController::class, 'index'])->name('import.index');
+        Route::get('/import/template/{entity}', [ImportController::class, 'template'])->name('import.template');
+        Route::post('/import/preview', [ImportController::class, 'preview'])->name('import.preview');
+        Route::post('/import/confirm', [ImportController::class, 'confirm'])->name('import.confirm');
 
         // School-level activation and Level Admin accounts
         Route::get('/school-levels', [SchoolLevelController::class, 'index'])->name('school-levels.index');

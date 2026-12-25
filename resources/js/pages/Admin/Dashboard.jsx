@@ -44,7 +44,80 @@ function TrendBar({ day }) {
 // a `badge-${color}` template would have silently rendered unstyled.
 const HEALTH_BADGE_CLASS = { healthy: 'badge-green', warning: 'badge-gray', critical: 'badge-red' }
 
-export default function Dashboard({ stats, recent_sessions, attendance_trend, term_label, fees, system_health }) {
+
+function LifecycleCard({ lifecycle }) {
+    const { session, term, phase, phases, signals, next_action } = lifecycle
+    const currentIndex = phases.findIndex((p) => p.key === phase)
+
+    const attention = []
+    if (signals.classes_unmarked_today > 0) {
+        attention.push({
+            href: '/admin/attendance',
+            text: `${signals.classes_unmarked_today} class(es) have not marked attendance today` +
+                (signals.classes_unmarked_names.length ? `: ${signals.classes_unmarked_names.join(', ')}${signals.classes_unmarked_today > signals.classes_unmarked_names.length ? '…' : ''}` : ''),
+        })
+    }
+    signals.results_missing_by_class.forEach((m) => {
+        attention.push({ href: m.href, text: `${m.class}: ${m.missing} result(s) still missing this term` })
+    })
+    if (signals.unpaid_invoices > 0) {
+        attention.push({ href: '/admin/fees/invoices', text: `${signals.unpaid_invoices} unpaid invoice(s) this term` })
+    }
+    if (signals.pending_admissions > 0) {
+        attention.push({ href: '/admin/admissions', text: `${signals.pending_admissions} admission application(s) awaiting review` })
+    }
+
+    return (
+        <div className="card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 className="font-semibold text-slate-800">
+                    Term progress{session && term ? ` — ${session.name} · ${term.name}` : ''}
+                </h3>
+                <span className="badge-blue">{lifecycle.phase_label}</span>
+            </div>
+
+            <ol className="flex flex-wrap items-center gap-y-2 mb-4" aria-label="Term lifecycle">
+                {phases.map((p, i) => (
+                    <li key={p.key} className="flex items-center">
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap
+                            ${i < currentIndex ? 'bg-green-100 text-green-700'
+                                : i === currentIndex ? 'bg-blue-700 text-white'
+                                : 'bg-slate-100 text-slate-500'}`}>
+                            {i < currentIndex ? '✓ ' : ''}{p.label}
+                        </span>
+                        {i < phases.length - 1 && <span className="mx-1 text-slate-300">→</span>}
+                    </li>
+                ))}
+            </ol>
+
+            {signals.results_expected > 0 && (
+                <p className="text-sm text-slate-600 mb-3">
+                    Results entered: <strong>{signals.results_entered} / {signals.results_expected}</strong>
+                    {' '}({Math.round((signals.results_entered / signals.results_expected) * 100)}%)
+                    {signals.report_cards_published > 0 && <> · {signals.report_cards_published} report card(s) published</>}
+                </p>
+            )}
+
+            {attention.length > 0 && (
+                <ul className="space-y-1.5 mb-4">
+                    {attention.map((item, i) => (
+                        <li key={i} className="text-sm">
+                            <span className="text-amber-600 mr-1.5">●</span>
+                            <Link href={item.href} className="text-slate-700 hover:text-blue-700 hover:underline">{item.text}</Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+                <Link href={next_action.href} className="btn-primary text-sm">{next_action.label} →</Link>
+                <p className="text-sm text-slate-500">{next_action.hint}</p>
+            </div>
+        </div>
+    )
+}
+
+export default function Dashboard({ stats, recent_sessions, attendance_trend, term_label, fees, system_health, setup, lifecycle }) {
     const attColor = stats?.attendance_pct >= 90 ? 'green' : stats?.attendance_pct >= 75 ? 'amber' : 'red'
 
     return (
@@ -63,6 +136,27 @@ export default function Dashboard({ stats, recent_sessions, attendance_trend, te
                             </span>
                         )}
                     </div>
+
+
+                    {setup && !setup.complete && (
+                        <div className="card p-5 border-2 border-blue-600 bg-blue-50">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <h3 className="font-semibold text-slate-800">Finish setting up your school — {setup.percent}% done</h3>
+                                    <p className="text-sm text-slate-600 mt-1">
+                                        Next step: <strong>{setup.next_step.label}</strong>. {setup.next_step.description}
+                                    </p>
+                                    <div className="w-full max-w-md bg-white rounded-full h-2.5 overflow-hidden mt-3" role="progressbar"
+                                        aria-valuenow={setup.percent} aria-valuemin="0" aria-valuemax="100">
+                                        <div className="bg-blue-700 h-full rounded-full" style={{ width: `${setup.percent}%` }} />
+                                    </div>
+                                </div>
+                                <Link href="/admin/setup" className="btn-primary text-sm shrink-0">Continue setup →</Link>
+                            </div>
+                        </div>
+                    )}
+
+                    {lifecycle && <LifecycleCard lifecycle={lifecycle} />}
 
                     <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
                         <StatCard label="Students"     value={stats?.students}      color="blue"   href="/admin/students" sub="active enrolment" />

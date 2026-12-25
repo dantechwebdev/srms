@@ -13,6 +13,8 @@ use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\Term;
 use App\Services\Provider\HealthCheckService;
+use App\Services\SetupChecklistService;
+use App\Services\TermLifecycleService;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -23,6 +25,8 @@ class DashboardController extends Controller
     public function __construct(
         private readonly SettingsService    $settings,
         private readonly HealthCheckService $health,
+        private readonly SetupChecklistService $setup,
+        private readonly TermLifecycleService  $lifecycle,
     ) {}
 
     public function index(): Response
@@ -119,6 +123,8 @@ class DashboardController extends Controller
             'term_label'       => str_replace('_', ' ', $term) . ' ' . $year,
             'fees'             => $feesSummary,
             'system_health'    => $healthSnapshot ? ['status' => $healthSnapshot['status']] : null,
+            'setup'            => $this->setup->summary(),
+            'lifecycle'        => $this->lifecycle->summary(),
         ]);
     }
 }

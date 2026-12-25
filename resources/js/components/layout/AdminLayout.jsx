@@ -6,6 +6,8 @@ const ADMIN_NAV = [
         label: 'Overview',
         items: [
             { label: 'Dashboard', href: '/admin/dashboard', icon: HomeIcon },
+            { label: 'School Setup', href: '/admin/setup', icon: CheckIcon },
+            { label: 'Bulk Import', href: '/admin/import', icon: DownloadIcon },
         ],
     },
     {

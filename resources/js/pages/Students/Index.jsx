@@ -110,9 +110,14 @@ export default function StudentsIndex({ students, filters }) {
                                     ? `No results for "${filters.search}". Try a different search.`
                                     : 'Get started by enrolling your first student.'}
                                 action={
-                                    <Link href="/admin/students/create" className="btn-primary">
-                                        Enrol Student
-                                    </Link>
+                                    <div className="flex flex-wrap gap-2 justify-center">
+                                        <Link href="/admin/students/create" className="btn-primary">
+                                            Enrol Student
+                                        </Link>
+                                        <Link href="/admin/import?entity=students" className="btn-secondary">
+                                            Import from CSV
+                                        </Link>
+                                    </div>
                                 }
                             />
                         ) : (

@@ -92,7 +92,12 @@ export default function TeachersIndex({ teachers, filters }) {
                             <EmptyState
                                 title="No teachers found"
                                 description="Add your first teacher to get started."
-                                action={<Link href="/admin/teachers/create" className="btn-primary">Add Teacher</Link>}
+                                action={
+                                    <div className="flex flex-wrap gap-2 justify-center">
+                                        <Link href="/admin/teachers/create" className="btn-primary">Add Teacher</Link>
+                                        <Link href="/admin/import?entity=teachers" className="btn-secondary">Import from CSV</Link>
+                                    </div>
+                                }
                             />
                         ) : (
                             <>
