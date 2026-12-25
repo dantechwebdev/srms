@@ -180,6 +180,12 @@ class ReportCardService
      */
     public function render(ReportCard $card): string
     {
+        // Rendering is also a trust boundary: previews and student downloads must
+        // never serve a snapshot whose content no longer matches its stored hash.
+        if (! $this->snapshot->verify($card)) {
+            throw ReportCardException::integrityFailure();
+        }
+
         return $this->cache->remember($card, $this->renderer);
     }
 
