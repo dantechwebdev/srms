@@ -199,3 +199,48 @@
 .border-blue-100{border-color:#d8eee8}.border-blue-200{border-color:#b8e2d8}
 .hover\\:bg-blue-800:hover{background-color:#115e59}
 .focus\\:ring-blue-500:focus{--tw-ring-color:#0f766e}
+
+
+/* Touch-friendly overflow: wide tables and tab strips scroll inside the
+   workspace instead of stretching the viewport on small screens. */
+.srms-main {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+}
+.srms-main .overflow-x-auto,
+.srms-main [data-horizontal-scroll] {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #b8c9cc transparent;
+}
+.srms-main table {
+    max-width: 100%;
+}
+.srms-main th,
+.srms-main td {
+    overflow-wrap: normal;
+}
+@media (max-width: 767px) {
+    .srms-main {
+        padding-left: .875rem !important;
+        padding-right: .875rem !important;
+    }
+    .srms-main .overflow-x-auto table,
+    .srms-main [data-horizontal-scroll] table {
+        min-width: 600px;
+    }
+    .srms-main .overflow-x-auto::-webkit-scrollbar,
+    .srms-main [data-horizontal-scroll]::-webkit-scrollbar {
+        height: 5px;
+    }
+    .srms-main .overflow-x-auto::-webkit-scrollbar-thumb,
+    .srms-main [data-horizontal-scroll]::-webkit-scrollbar-thumb {
+        background: #b8c9cc;
+        border-radius: 999px;
+    }
+}
