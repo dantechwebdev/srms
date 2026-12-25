@@ -103,6 +103,10 @@ class ReportCardService
      */
     public function lock(ReportCard $card, int $userId): ReportCard
     {
+        if (! $this->snapshot->verify($card)) {
+            throw ReportCardException::integrityFailure();
+        }
+
         return $this->lock->lock($card, $userId);
     }
 
