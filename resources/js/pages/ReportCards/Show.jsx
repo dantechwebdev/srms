@@ -33,6 +33,7 @@ function InfoRow({ label, value }) {
 export default function ReportCardsShow({ card, trail, valid }) {
     const [showRevoke, setShowRevoke] = useState(false)
     const [showPublish, setShowPublish] = useState(false)
+    const [showRegenerate, setShowRegenerate] = useState(false)
     const { data, setData, post, processing } = useForm({ reason: '' })
 
     const sessionId = card.exam_session?.id
@@ -78,7 +79,7 @@ export default function ReportCardsShow({ card, trail, valid }) {
                                 {card.state === 'generated' && (
                                     <>
                                         <button
-                                            onClick={() => router.post(`/admin/report-cards/${card.id}/generate`)}
+                                            onClick={() => setShowRegenerate(true)}
                                             className="btn-secondary text-sm"
                                         >
                                             Re-generate
@@ -251,6 +252,25 @@ export default function ReportCardsShow({ card, trail, valid }) {
                         </div>
                     )}
                 </div>
+
+                {/* Regeneration confirmation */}
+                {showRegenerate && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                        <section className="card w-full max-w-md p-6 shadow-lg" role="alertdialog"
+                            aria-modal="true" aria-labelledby="regenerate-title">
+                            <h3 id="regenerate-title" className="font-semibold text-slate-900 mb-2">Regenerate report card?</h3>
+                            <p className="text-sm text-slate-600 mb-4">
+                                A new snapshot version will be built from the current student, result, attendance, and teacher-comment records. The existing generated version will be superseded in the report-card history.
+                            </p>
+                            <div className="flex gap-3 justify-end">
+                                <button type="button" onClick={() => setShowRegenerate(false)} className="btn-secondary">Cancel</button>
+                                <button type="button" onClick={() => router.post(`/admin/report-cards/${card.id}/generate`, {}, {
+                                    onFinish: () => setShowRegenerate(false),
+                                })} className="btn-primary">Create new version</button>
+                            </div>
+                        </section>
+                    </div>
+                )}
 
                 {/* Publication confirmation */}
                 {showPublish && (
