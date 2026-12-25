@@ -29,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Behind Vercel's proxy: trust X-Forwarded-* so asset/redirect URLs
         // are generated as https on the public host.
         $middleware->trustProxies(at: '*');
+        // Login route is named auth.login; Laravel's default guest redirect
+        // looks for route 'login' and 500s without this.
+        $middleware->redirectGuestsTo(fn () => route('auth.login'));
 
         // Share Inertia props on every response
         $middleware->web(append: [
