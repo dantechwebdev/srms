@@ -1,5 +1,54 @@
 # SRMS Deployment Guide
 
+Two paths:
+
+- **(a) Free live demo — Render + Neon Postgres** (below): zero cost, persistent
+  database, good for demos/pilots. Caveats: the free Render service sleeps when
+  idle (first hit after sleep is slow), and its filesystem is ephemeral —
+  uploaded documents/photos do not survive restarts. Do not run a real school's
+  records on it.
+- **(b) Production — Oracle Always Free / VPS with MySQL** (rest of this guide):
+  persistent disk, your domain, backups you control. This is the path for a
+  paying school.
+
+---
+
+## (a) Free live demo: Render + Neon
+
+The repo ships a `Dockerfile` (nginx + php-fpm in one container, assets built
+in-image), `docker/entrypoint.sh` (waits for DB → migrates → seeds **only if
+the database is empty** → caches → serves on `$PORT`), and a `render.yaml`
+blueprint.
+
+1. **Neon** (neon.tech, free): create a project, copy the connection string
+   (`postgresql://user:pass@host/db?sslmode=require`).
+2. **APP_KEY**: generate one anywhere with PHP:
+   `php artisan key:generate --show` (or `php -r "echo 'base64:'.base64_encode(random_bytes(32));"`).
+3. **Render** (render.com, free): New → Blueprint → connect this GitHub repo.
+   Render reads `render.yaml` and prompts for the `sync:false` values:
+   - `APP_KEY` — from step 2
+   - `APP_URL` — leave blank first deploy, then set to your
+     `https://<name>.onrender.com` URL and redeploy
+   - `DB_URL` — the Neon connection string (or fill `DB_HOST`/`DB_DATABASE`/
+     `DB_USERNAME`/`DB_PASSWORD` instead; `DB_SSLMODE=require` is preset)
+   - `SRMS_ADMIN_EMAIL` / `SRMS_ADMIN_PASSWORD` — the initial administrator,
+     created by the first-boot seed only. The production seeder refuses to
+     create the admin without a password.
+4. Deploy. First boot migrates and seeds; later boots skip seeding because
+   users already exist. Health check is `/up`.
+5. Log in at `https://<name>.onrender.com/login` with the admin email/password
+   above — you will be forced to change the password on first login.
+
+Postgres compatibility: migrations use Laravel's schema builder only
+(`enum` becomes varchar+CHECK, `unsigned*` is ignored, the one raw
+`ALTER TABLE ... ENUM` is guarded to MySQL-only), and app queries use portable
+`selectRaw` aggregates. A `pgsql` connection (with `DB_SSLMODE`) is defined in
+`config/database.php`.
+
+---
+
+## (b) Production: Ubuntu VPS / Oracle Always Free
+
 Target: Ubuntu 22.04 LTS · Nginx · PHP 8.3-FPM · MySQL 8 · Node 20
 
 ---
