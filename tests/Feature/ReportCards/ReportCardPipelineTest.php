@@ -298,6 +298,25 @@ class ReportCardPipelineTest extends TestCase
         $response->assertRedirect();
     }
 
+    public function test_bulk_lock_reports_cards_rejected_by_integrity_guard(): void
+    {
+        ['session' => $session] = $this->makeSessionWithResults();
+        $this->actingAs($this->admin)->post('/admin/report-cards/generate-bulk', ['session_id' => $session->id]);
+
+        $card = ReportCard::where('exam_session_id', $session->id)->firstOrFail();
+        $snapshot = $card->snapshot;
+        $snapshot['student']['full_name'] = 'Tampered Student';
+        $card->update(['snapshot' => $snapshot]);
+
+        $response = $this->actingAs($this->admin)->post('/admin/report-cards/bulk-lock', [
+            'session_id' => $session->id,
+        ]);
+
+        $response->assertSessionHas('success', fn ($message) => str_contains($message, 'were not locked and need integrity or workflow review'));
+        $card->refresh();
+        $this->assertEquals(ReportCardState::Generated, $card->state);
+    }
+
     public function test_bulk_publish_reports_cards_left_locked_for_integrity_review(): void
     {
         ['session' => $session] = $this->makeSessionWithResults();
