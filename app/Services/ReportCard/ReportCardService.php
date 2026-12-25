@@ -124,6 +124,12 @@ class ReportCardService
     {
         $this->stateMachine->assertState($card, ReportCardState::Locked);
 
+        // A locked snapshot is immutable, but verify its hash at the publication
+        // boundary as a final guard against accidental or unauthorized mutation.
+        if (! $this->snapshot->verify($card)) {
+            throw ReportCardException::integrityFailure();
+        }
+
         return DB::transaction(function () use ($card, $publishedBy): ReportCard {
             $fromState = $card->state->value;
 
