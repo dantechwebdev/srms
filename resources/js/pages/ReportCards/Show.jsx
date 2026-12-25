@@ -1,7 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
-import { ConfirmModal } from '../../components/ui'
 
 const STATE_COLORS = {
     draft:     'badge-gray',
