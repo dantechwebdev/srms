@@ -84,7 +84,8 @@ return new class extends Migration
         $indexes = Schema::getIndexes($tableName);
 
         foreach ($indexes as $index) {
-            if (($index['unique'] ?? false) && ($index['columns'] ?? []) === [$columnName]) {
+            if (($index['unique'] ?? false) && ($index['columns'] ?? []) === [$columnName]
+                && ! str_contains($index['name'] ?? '', '_active_')) {
                 Schema::table($tableName, function (Blueprint $table) use ($index): void {
                     $table->dropUnique($index['name']);
                 });
@@ -103,6 +104,16 @@ return new class extends Migration
         string $generatedColumn,
         string $indexName
     ): void {
+        if (Schema::getConnection()->getDriverName() === 'pgsql') {
+            // Postgres cannot put a unique constraint on a virtual generated
+            // column; a partial unique index gives the same guarantee.
+            \Illuminate\Support\Facades\DB::statement(
+                "CREATE UNIQUE INDEX {$indexName} ON {$tableName} ({$sourceColumn}) WHERE deleted_at IS NULL"
+            );
+
+            return;
+        }
+
         Schema::table($tableName, function (Blueprint $table) use ($sourceColumn, $length, $generatedColumn): void {
             $expression = "CASE WHEN deleted_at IS NULL THEN {$sourceColumn} ELSE NULL END";
 
@@ -118,6 +129,12 @@ return new class extends Migration
 
     private function removeActiveUniqueColumn(string $tableName, string $generatedColumn, string $indexName): void
     {
+        if (Schema::getConnection()->getDriverName() === 'pgsql') {
+            \Illuminate\Support\Facades\DB::statement("DROP INDEX IF EXISTS {$indexName}");
+
+            return;
+        }
+
         Schema::table($tableName, function (Blueprint $table) use ($indexName): void {
             $table->dropUnique($indexName);
         });

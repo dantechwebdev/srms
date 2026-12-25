@@ -3,6 +3,11 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+// DB_URL belongs to exactly one driver; leaking a Postgres URL into the
+// sqlite/mysql connections breaks tests and local runs. Scope it by scheme.
+$dbUrl = env('DB_URL');
+$urlFor = fn (array $schemes) => $dbUrl && in_array(strtolower((string) parse_url($dbUrl, PHP_URL_SCHEME)), $schemes, true) ? $dbUrl : null;
+
 return [
 
     'default' => env('DB_CONNECTION', 'mysql'),
@@ -11,7 +16,7 @@ return [
 
         'sqlite' => [
             'driver' => 'sqlite',
-            'url' => env('DB_URL'),
+            'url' => $urlFor(['sqlite']),
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
@@ -22,7 +27,7 @@ return [
 
         'mysql' => [
             'driver' => 'mysql',
-            'url' => env('DB_URL'),
+            'url' => $urlFor(['mysql']),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'srms'),
@@ -42,7 +47,7 @@ return [
 
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
+            'url' => $urlFor(['pgsql', 'postgres', 'postgresql']),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
             'database' => env('DB_DATABASE', 'srms'),
