@@ -20,7 +20,8 @@ class UploadDocumentRequest extends FormRequest
             'category'    => ['required', Rule::in(['admission', 'testimonial', 'staff_credential', 'notice', 'policy', 'certificate', 'other'])],
             'visibility'  => ['required', Rule::in(['owner_only', 'staff', 'public'])],
             'owner_type'  => ['nullable', Rule::in(['student', 'teacher'])],
-            'owner_id'    => ['nullable', 'integer', 'required_with:owner_type'],
+            'owner_id'    => ['nullable', 'integer', 'required_with:owner_type',
+                Rule::exists($this->input('owner_type') === 'teacher' ? 'teachers' : 'students', 'id')],
         ];
     }
 }

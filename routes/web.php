@@ -136,7 +136,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
         // the school's own admin, including while suspended.
         Route::prefix('data-export')->name('data-export.')->group(function () {
             Route::get('/',                 [DataExportController::class, 'index'])->name('index');
-            Route::post('/',                [DataExportController::class, 'store'])->name('store');
+            Route::post('/',                [DataExportController::class, 'store'])->middleware('throttle:5,1')->name('store');
             Route::get('/{filename}/download', [DataExportController::class, 'download'])->name('download');
         });
 
@@ -301,7 +301,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
 | Report Card Download (signed URL — no auth required, token-gated)
 |--------------------------------------------------------------------------
 */
-Route::get('/report-cards/{reportCard}/download', [ReportCardController::class, 'download'])
+Route::get('/report-cards/{reportCard}/download', [ReportCardController::class, 'download'])->middleware('throttle:30,1')
     ->name('report-cards.download');
 
 /*

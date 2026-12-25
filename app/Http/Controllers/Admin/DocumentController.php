@@ -66,13 +66,20 @@ class DocumentController extends Controller
 
         $filename = $document->original_filename ?: 'document';
 
+        // Only PDFs and images render inline; office documents download.
+        // nosniff + a sandboxing CSP stop a crafted upload from being
+        // reinterpreted as active HTML in this origin.
+        $inline = in_array($document->mime_type, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], true);
+
         return response($this->documents->streamableContents($document), 200, [
             'Content-Type' => $document->mime_type ?: 'application/octet-stream',
             'Content-Disposition' => HeaderUtils::makeDisposition(
-                'inline',
+                $inline ? 'inline' : 'attachment',
                 $filename,
                 Str::ascii($filename)
             ),
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
         ]);
     }
 

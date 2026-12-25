@@ -59,8 +59,8 @@ class CmsService
 
     public function updateSchoolInfo(array $settings): void
     {
-        foreach ($settings as $key => $value) {
-            SchoolInfo::set($key, $value);
-        }
+        // Same allowlist as SettingsService: only application-defined
+        // setting keys may be written, never arbitrary request keys.
+        app(SettingsService::class)->update($settings);
     }
 }

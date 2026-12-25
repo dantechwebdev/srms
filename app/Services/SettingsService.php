@@ -43,8 +43,16 @@ class SettingsService
      */
     public function update(array $settings): void
     {
+        // Allowlist: only keys the application itself defines (seeded by
+        // ensureDefaults) may be written. Arbitrary request keys must not
+        // create new settings rows that later code might trust.
+        $this->ensureDefaults();
+        $known = SchoolInfo::query()->pluck('key')->all();
+
         foreach ($settings as $key => $value) {
-            SchoolInfo::set($key, $value);
+            if (in_array($key, $known, true)) {
+                SchoolInfo::set($key, $value);
+            }
         }
 
         Cache::forget(self::CACHE_KEY);

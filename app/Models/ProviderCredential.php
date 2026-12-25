@@ -17,6 +17,8 @@ use Illuminate\Support\Str;
  */
 class ProviderCredential extends Model
 {
+    protected $hidden = ['token_hash'];
+
     protected $fillable = [
         'label',
         'token_hash',

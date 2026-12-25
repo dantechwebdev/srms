@@ -19,11 +19,16 @@ use Illuminate\Support\Str;
 class DocumentService
 {
     private const MAX_SIZE_MB = 10;
+    /** Allowed mime type => the ONLY extension ever used on disk. The
+     * client-supplied filename/extension is never trusted for storage:
+     * a PDF named "shell.php" must not land on disk as a .php file. */
     private const ALLOWED_MIMES = [
-        'application/pdf',
-        'image/jpeg', 'image/png', 'image/webp',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/pdf' => 'pdf',
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'application/msword' => 'doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
     ];
 
     /**
@@ -42,13 +47,13 @@ class DocumentService
             throw DocumentException::fileTooLarge(self::MAX_SIZE_MB);
         }
 
-        if (! in_array($file->getMimeType(), self::ALLOWED_MIMES, true)) {
+        if (! array_key_exists((string) $file->getMimeType(), self::ALLOWED_MIMES)) {
             throw DocumentException::unsupportedType($file->getMimeType() ?? 'unknown');
         }
 
         $path = $file->storeAs(
             'documents/' . date('Y/m'),
-            Str::uuid() . '.' . $file->getClientOriginalExtension(),
+            Str::uuid() . '.' . self::ALLOWED_MIMES[$file->getMimeType()],
             'local',
         );
 

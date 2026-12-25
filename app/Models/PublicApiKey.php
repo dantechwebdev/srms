@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
  */
 class PublicApiKey extends Model
 {
+    protected $hidden = ['key_hash'];
+
     protected $fillable = [
         'label', 'key_hash', 'key_prefix', 'revoked_at',
         'last_used_at', 'last_used_ip', 'created_by',
