@@ -142,6 +142,27 @@ class ReportCardPipelineTest extends TestCase
         $this->assertNull($card->pdf_path);
     }
 
+    public function test_tampered_snapshot_cannot_be_rendered_for_preview_or_download(): void
+    {
+        ['session' => $session] = $this->makeSessionWithResults();
+        $this->actingAs($this->admin)->post('/admin/report-cards/generate-bulk', ['session_id' => $session->id]);
+
+        $card = ReportCard::where('exam_session_id', $session->id)->firstOrFail();
+        $snapshot = $card->snapshot;
+        $snapshot['student']['full_name'] = 'Tampered Student';
+        $card->update(['snapshot' => $snapshot]);
+
+        try {
+            app(\\App\\Services\\ReportCard\\ReportCardService::class)->render($card->fresh());
+            $this->fail('A tampered report-card snapshot must not be rendered.');
+        } catch (\\App\\Exceptions\\ReportCardException $exception) {
+            $this->assertSame(
+                'Report card integrity check failed — the snapshot has been tampered with.',
+                $exception->getMessage()
+            );
+        }
+    }
+
     public function test_cannot_skip_lock_state(): void
     {
         ['session' => $session] = $this->makeSessionWithResults();
