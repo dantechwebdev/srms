@@ -153,9 +153,9 @@ class ReportCardPipelineTest extends TestCase
         $card->update(['snapshot' => $snapshot]);
 
         try {
-            app(\\App\\Services\\ReportCard\\ReportCardService::class)->render($card->fresh());
+            app(\App\Services\ReportCard\ReportCardService::class)->render($card->fresh());
             $this->fail('A tampered report-card snapshot must not be rendered.');
-        } catch (\\App\\Exceptions\\ReportCardException $exception) {
+        } catch (\App\Exceptions\ReportCardException $exception) {
             $this->assertSame(
                 'Report card integrity check failed — the snapshot has been tampered with.',
                 $exception->getMessage()
