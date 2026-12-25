@@ -1,9 +1,9 @@
-import { Head, Link, usePage } from '@inertiajs/react'
+import { Head, Link } from '@inertiajs/react'
 import {
     ActionCenter, Announcements, AttendanceToday, Deadlines,
     ProgressBar, QuickActions, ReportProgress,
 } from '../../components/dashboard/MetricSections'
-import SetupPrompt from '../../components/SetupPrompt'
+import AdminLayout from '../../components/layout/AdminLayout'
 
 const STAGE_BANNER = {
     beginning: 'Beginning of term — focus on readiness: classes, class teachers, subject allocations and enrolment.',
@@ -13,7 +13,6 @@ const STAGE_BANNER = {
 }
 
 export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
-    const { auth } = usePage().props
     const stage = metrics?.term_stage ?? { stage: 'unknown', label: '' }
     const readiness = metrics?.readiness
     const performance = metrics?.performance
@@ -71,24 +70,8 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
     return (
         <>
             <Head title={`${schoolLevel.name} Workspace`} />
-            <SetupPrompt />
-            <div className="min-h-screen bg-slate-50">
-                <header className="border-b border-slate-200 bg-white">
-                    <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-                        <div>
-                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">SRMS · Level workspace</p>
-                            <h1 className="mt-1 text-xl font-semibold text-slate-900">{schoolLevel.name}</h1>
-                        </div>
-                        <div className="flex items-center gap-4">
-                            <span className="hidden text-sm text-slate-600 sm:inline">{auth?.user?.name}</span>
-                            <Link href="/logout" method="post" as="button" className="text-sm font-medium text-slate-600 hover:text-slate-900">
-                                Sign out
-                            </Link>
-                        </div>
-                    </div>
-                </header>
-
-                <main className="mx-auto max-w-6xl px-5 py-8 space-y-5">
+            <AdminLayout title={`${schoolLevel.name} Workspace`}>
+                <main className="space-y-5">
                     <div>
                         <p className="text-sm text-slate-500">
                             {metrics?.context?.session?.name ?? 'No current session'}
@@ -143,7 +126,7 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                         </p>
                     </section>
                 </main>
-            </div>
+            </AdminLayout>
         </>
     )
 }
