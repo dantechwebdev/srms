@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { formatNaira } from '../../hooks/useCurrency'
 import { ActionCenter, Announcements, AttendanceToday, Deadlines, QuickActions, ReportProgress } from '../../components/dashboard/MetricSections'
+import GuidanceCard from '../../components/dashboard/GuidanceCard'
 
 function StatCard({ label, value, sub, color = 'blue', href }) {
     const colors = {
@@ -161,7 +162,8 @@ export default function Dashboard({ stats, recent_sessions, attendance_trend, te
                         </div>
                     )}
 
-                    {lifecycle && <LifecycleCard lifecycle={lifecycle} />}
+                    {lifecycle && <LifecycleCard lifecycle={lifecycle} />
+                    <GuidanceCard items={metrics?.alerts ?? []} stage={metrics?.term_stage?.label} title="Your school's next priority" />}
 
                     <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
                         <StatCard label="Students"     value={stats?.students}      color="blue"   href="/admin/students" sub="active enrolment" />
