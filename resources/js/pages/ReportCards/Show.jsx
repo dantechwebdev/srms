@@ -86,6 +86,8 @@ export default function ReportCardsShow({ card, trail, valid }) {
                                         <button
                                             onClick={() => router.post(`/admin/report-cards/${card.id}/lock`)}
                                             className="btn-secondary text-sm text-amber-700"
+                                            disabled={!valid}
+                                            title={!valid ? 'Regenerate this report card before locking it.' : undefined}
                                         >
                                             Lock
                                         </button>
@@ -103,6 +105,8 @@ export default function ReportCardsShow({ card, trail, valid }) {
                                         <button
                                             onClick={() => router.post(`/admin/report-cards/${card.id}/publish`)}
                                             className="btn-primary text-sm"
+                                            disabled={!valid}
+                                            title={!valid ? 'This report card failed its integrity check.' : undefined}
                                         >
                                             Publish
                                         </button>
@@ -120,6 +124,15 @@ export default function ReportCardsShow({ card, trail, valid }) {
                             </div>
                         </div>
                     </div>
+
+                    {!valid && (
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-4" role="alert">
+                            <p className="font-semibold text-red-800">This report card failed its integrity check.</p>
+                            <p className="mt-1 text-sm text-red-700">
+                                Do not lock or publish this snapshot. If it is generated, regenerate it from the source results. If it is locked, unlock it first, then regenerate and review it again.
+                            </p>
+                        </div>
+                    )}
 
                     {/* Results snapshot */}
                     {card.snapshot?.results && (
