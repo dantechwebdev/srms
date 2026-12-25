@@ -26,6 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Behind Vercel's proxy: trust X-Forwarded-* so asset/redirect URLs
+        // are generated as https on the public host.
+        $middleware->trustProxies(at: '*');
+
         // Share Inertia props on every response
         $middleware->web(append: [
             SecurityHeaders::class,
