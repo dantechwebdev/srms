@@ -91,8 +91,12 @@ class ReportCardController extends Controller
      */
     public function preview(ReportCard $reportCard): Response
     {
-        $html = $this->service->render($reportCard);
-        return response($html)->header('Content-Type', 'text/html');
+        try {
+            $html = $this->service->render($reportCard);
+            return response($html)->header('Content-Type', 'text/html');
+        } catch (ReportCardException $e) {
+            abort(409, $e->getMessage());
+        }
     }
 
     /**
