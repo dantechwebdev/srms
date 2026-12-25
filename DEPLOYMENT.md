@@ -459,3 +459,5 @@ The administrator is required to change the password on first login.
 <!-- redeploy: node 20 + framework null -->
 
 <!-- redeploy node24 -->
+
+<!-- redeploy db url endpoint -->
