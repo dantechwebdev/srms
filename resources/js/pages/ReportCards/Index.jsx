@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Head, Link, router } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 
@@ -10,15 +11,62 @@ const STATE_COLORS = {
 }
 
 export default function ReportCardsIndex({ session, cards, stats }) {
+    const [publishTarget, setPublishTarget] = useState(null)
+
     const bulkAction = (action) => {
         router.post(`/admin/report-cards/${action}`, { session_id: session.id })
     }
+
+    const confirmPublish = () => {
+        if (publishTarget === 'bulk') {
+            router.post('/admin/report-cards/bulk-publish', { session_id: session.id }, {
+                onFinish: () => setPublishTarget(null),
+            })
+            return
+        }
+
+        if (publishTarget) {
+            router.post(`/admin/report-cards/${publishTarget}/publish`, {}, {
+                onFinish: () => setPublishTarget(null),
+            })
+        }
+    }
+
+    const selectedCard = cards.find(card => card.id === publishTarget)
 
     return (
         <>
             <Head title="Report Cards" />
             <AdminLayout title="Report Cards">
                 <div className="space-y-5">
+                    {publishTarget && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+                            role="presentation">
+                            <section className="card w-full max-w-lg p-6 shadow-xl" role="alertdialog"
+                                aria-modal="true" aria-labelledby="publish-confirm-title"
+                                aria-describedby="publish-confirm-description">
+                                <h3 id="publish-confirm-title" className="text-lg font-semibold text-slate-900">
+                                    Confirm report publication
+                                </h3>
+                                <p id="publish-confirm-description" className="mt-2 text-sm text-slate-600">
+                                    {publishTarget === 'bulk'
+                                        ? `You are about to publish ${stats.locked} locked report card(s) for ${session.name}. Students will be able to access published reports.`
+                                        : `You are about to publish the report card for ${selectedCard?.student?.full_name ?? 'this student'}. Students will be able to access the published report.`}
+                                </p>
+                                <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                                    Publication is a formal release. Check the report card previews and resolve any outstanding corrections before continuing.
+                                </p>
+                                <div className="mt-5 flex justify-end gap-2">
+                                    <button type="button" onClick={() => setPublishTarget(null)} className="btn-secondary text-sm">
+                                        Cancel
+                                    </button>
+                                    <button type="button" onClick={confirmPublish} className="btn-primary text-sm">
+                                        Confirm publication
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+                    )}
                     <div className="page-header">
                         <div>
                             <h2 className="page-title">{session.name}</h2>
@@ -33,7 +81,7 @@ export default function ReportCardsIndex({ session, cards, stats }) {
                                 disabled={stats.generated === 0}>
                                 Lock All Generated
                             </button>
-                            <button onClick={() => bulkAction('bulk-publish')} className="btn-primary text-sm"
+                            <button onClick={() => setPublishTarget('bulk')} className="btn-primary text-sm"
                                 disabled={stats.locked === 0}>
                                 Publish All Locked
                             </button>
@@ -116,7 +164,7 @@ export default function ReportCardsIndex({ session, cards, stats }) {
                                                         </button>
                                                     )}
                                                     {card.state === 'locked' && (
-                                                        <button onClick={() => router.post(`/admin/report-cards/${card.id}/publish`)}
+                                                        <button onClick={() => setPublishTarget(card.id)}
                                                             className="btn-ghost px-2 py-1 text-xs text-green-700">
                                                             Publish
                                                         </button>
