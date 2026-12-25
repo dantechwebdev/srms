@@ -33,6 +33,7 @@ function InfoRow({ label, value }) {
 
 export default function ReportCardsShow({ card, trail, valid }) {
     const [showRevoke, setShowRevoke] = useState(false)
+    const [showPublish, setShowPublish] = useState(false)
     const { data, setData, post, processing } = useForm({ reason: '' })
 
     const sessionId = card.exam_session?.id
@@ -103,7 +104,7 @@ export default function ReportCardsShow({ card, trail, valid }) {
                                             Unlock
                                         </button>
                                         <button
-                                            onClick={() => router.post(`/admin/report-cards/${card.id}/publish`)}
+                                            onClick={() => setShowPublish(true)}
                                             className="btn-primary text-sm"
                                             disabled={!valid}
                                             title={!valid ? 'This report card failed its integrity check.' : undefined}
@@ -251,6 +252,25 @@ export default function ReportCardsShow({ card, trail, valid }) {
                         </div>
                     )}
                 </div>
+
+                {/* Publication confirmation */}
+                {showPublish && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                        <section className="card w-full max-w-md p-6 shadow-lg" role="alertdialog"
+                            aria-modal="true" aria-labelledby="publish-title">
+                            <h3 id="publish-title" className="font-semibold text-slate-900 mb-2">Publish report card?</h3>
+                            <p className="text-sm text-slate-600 mb-4">
+                                This releases the report card for <strong>{card.student?.full_name}</strong> to student access. Confirm that the results and comments have been reviewed.
+                            </p>
+                            <div className="flex gap-3 justify-end">
+                                <button type="button" onClick={() => setShowPublish(false)} className="btn-secondary">Cancel</button>
+                                <button type="button" onClick={() => router.post(`/admin/report-cards/${card.id}/publish`, {}, {
+                                    onFinish: () => setShowPublish(false),
+                                })} className="btn-primary">Confirm publication</button>
+                            </div>
+                        </section>
+                    </div>
+                )}
 
                 {/* Revoke modal */}
                 {showRevoke && (
