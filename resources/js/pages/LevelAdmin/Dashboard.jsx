@@ -4,6 +4,7 @@ import {
     ProgressBar, QuickActions, ReportProgress,
 } from '../../components/dashboard/MetricSections'
 import SetupPrompt from '../../components/SetupPrompt'
+import GuidanceCard from '../../components/dashboard/GuidanceCard'
 
 const STAGE_BANNER = {
     beginning: 'Beginning of term — focus on readiness: classes, class teachers, subject allocations and enrolment.',
@@ -126,6 +127,8 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                             </section>
                         ))}
                     </div>
+
+                    <GuidanceCard items={metrics?.action_center ?? []} stage={stage.label || STAGE_BANNER[stage.stage]} title={`Next priority for ${schoolLevel.name}`} />
 
                     {/* Section order follows term stage (beginning/mid/end). */}
                     <div className="grid gap-5 lg:grid-cols-2">

@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ActionCenter, Announcements, Deadlines, ProgressBar, QuickActions } from '../../components/dashboard/MetricSections'
+import GuidanceCard from '../../components/dashboard/GuidanceCard'
 
 export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics }) {
     return (
@@ -22,6 +23,8 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                             </p>
                         </div>
                     </div>
+
+                    <GuidanceCard items={metrics?.action_center ?? []} stage={metrics?.term_stage?.label} title="Your next teaching task" />
 
                     <section className="card p-5">
                         <div className="mb-4 flex items-center justify-between gap-3">
