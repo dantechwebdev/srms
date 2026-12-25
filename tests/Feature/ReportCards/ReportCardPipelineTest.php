@@ -117,6 +117,31 @@ class ReportCardPipelineTest extends TestCase
         $this->assertNotNull($card->published_at);
     }
 
+    public function test_tampered_snapshot_cannot_be_published(): void
+    {
+        ['session' => $session] = $this->makeSessionWithResults();
+
+        $this->actingAs($this->admin)->post('/admin/report-cards/generate-bulk', [
+            'session_id' => $session->id,
+        ]);
+
+        $card = ReportCard::where('exam_session_id', $session->id)->firstOrFail();
+        $this->actingAs($this->admin)->post("/admin/report-cards/{$card->id}/lock");
+
+        // Simulate snapshot drift while preserving the original stored hash.
+        $snapshot = $card->snapshot;
+        $snapshot['student']['full_name'] = 'Tampered Student';
+        $card->update(['snapshot' => $snapshot]);
+
+        $response = $this->actingAs($this->admin)->post("/admin/report-cards/{$card->id}/publish");
+
+        $response->assertSessionHasErrors('general');
+        $card->refresh();
+        $this->assertEquals(ReportCardState::Locked, $card->state);
+        $this->assertNull($card->published_at);
+        $this->assertNull($card->pdf_path);
+    }
+
     public function test_cannot_skip_lock_state(): void
     {
         ['session' => $session] = $this->makeSessionWithResults();
