@@ -53,6 +53,24 @@ services:
         value: us-east-2
       - key: AWS_USE_PATH_STYLE_ENDPOINT
         value: "true"
+      # Gmail SMTP (see DEPLOYMENT.md "Email (Gmail SMTP)").
+      # MAIL_PASSWORD is a Gmail App Password, set only in the dashboard.
+      - key: MAIL_MAILER
+        value: smtp
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_ENCRYPTION
+        value: tls
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: "School Management System"
       - key: SESSION_DRIVER
         value: database
       - key: SESSION_SECURE_COOKIE

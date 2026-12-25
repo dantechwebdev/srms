@@ -463,3 +463,69 @@ The administrator is required to change the password on first login.
 <!-- redeploy db url endpoint -->
 
 <!-- redeploy direct db -->
+
+## Email (Gmail SMTP)
+
+SRMS sends mail through Laravel's mail configuration (`config/mail.php`),
+driven entirely by environment variables. Production uses Gmail SMTP:
+
+| Variable | Value |
+|---|---|
+| `MAIL_MAILER` | `smtp` |
+| `MAIL_HOST` | `smtp.gmail.com` |
+| `MAIL_PORT` | `587` |
+| `MAIL_ENCRYPTION` | `tls` (STARTTLS) |
+| `MAIL_USERNAME` | the full Gmail address |
+| `MAIL_PASSWORD` | a Gmail **App Password** (16 characters) — never the account password |
+| `MAIL_FROM_ADDRESS` | the same Gmail address (or a verified "Send mail as" alias; Gmail rewrites anything else) |
+| `MAIL_FROM_NAME` | e.g. `School Management System` |
+
+### Create the App Password
+
+1. Turn on 2-Step Verification for the Google account
+   (myaccount.google.com → Security → 2-Step Verification). App Passwords
+   are unavailable without it.
+2. Go to myaccount.google.com/apppasswords, name it e.g. `SRMS`, create it.
+3. Copy the 16-character password once — Google will not show it again.
+
+### Where the values go (production)
+
+Enter them **only** in the hosting provider's environment-variable settings,
+never in git, `.env.example`, GitHub, or chat:
+
+- **Vercel (current production):** vercel.com → project **srms** →
+  Settings → Environment Variables → add each `MAIL_*` variable above with
+  target **Production** (mark `MAIL_PASSWORD` as Sensitive). Redeploy for
+  the values to take effect.
+- **Render:** the blueprint already declares the `MAIL_*` keys
+  (`sync: false`); fill them in the Render dashboard.
+- **VPS/Oracle:** put them in the server's `.env` file (not committed).
+
+### GitHub Actions secrets (CI) — separate from production
+
+CI does **not** need any mail secrets and must never send real email:
+`phpunit.xml` and `.github/workflows/ci.yml` pin `MAIL_MAILER=array`, and
+mail tests use `Mail::fake()`. Do not add the App Password to GitHub just
+for CI. Only if a future workflow genuinely needs to send mail would you
+add it under GitHub repo → Settings → Secrets and variables → Actions as
+`MAIL_USERNAME` / `MAIL_PASSWORD` repository secrets, referenced as
+`${{ secrets.MAIL_PASSWORD }}` — never written into the workflow file.
+
+### Verify delivery
+
+```bash
+php artisan mail:test you@example.com
+```
+
+This sends one test message through the configured mailer and reports
+success or a sanitized error (credentials are stripped from output and
+logs). On Vercel there is no shell; run it locally with the same env values
+in your local `.env`, or from any host where the app runs.
+
+### Rotation / revocation
+
+If the App Password leaks or a maintainer leaves: delete it at
+myaccount.google.com/apppasswords, create a new one, update
+`MAIL_PASSWORD` in the hosting provider, and redeploy. No code change is
+needed. Gmail sending limits apply (about 500 recipients/day for regular
+Gmail accounts); for bulk mail use a dedicated provider instead.
