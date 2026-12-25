@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Mail\TestMail;
+use App\Support\MailErrorSanitizer;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -41,7 +42,7 @@ class TestMailCommand extends Command
         try {
             Mail::to($email)->send(new TestMail);
         } catch (Throwable $e) {
-            $message = $this->sanitize($e->getMessage());
+            $message = MailErrorSanitizer::sanitize($e->getMessage());
             $this->error('Mail test failed: '.$message);
             Log::warning('mail:test failed', [
                 'mailer' => $mailer,
@@ -56,27 +57,5 @@ class TestMailCommand extends Command
         $this->info('Test email sent successfully. Check the inbox (and spam folder) of '.$email.'.');
 
         return self::SUCCESS;
-    }
-
-    /**
-     * Strip configured credentials from an error message so they can never
-     * leak into terminal output or logs, even if a transport exception
-     * embeds them (e.g. in an SMTP AUTH failure or a DSN string).
-     */
-    private function sanitize(string $message): string
-    {
-        $secrets = array_filter([
-            (string) config('mail.mailers.smtp.username'),
-            (string) config('mail.mailers.smtp.password'),
-        ]);
-
-        foreach ($secrets as $secret) {
-            $message = str_replace($secret, '[redacted]', $message);
-            // Also catch URL-encoded forms that appear in DSN strings.
-            $message = str_replace(urlencode($secret), '[redacted]', $message);
-            $message = str_replace(rawurlencode($secret), '[redacted]', $message);
-        }
-
-        return $message;
     }
 }

@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\PinController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ImportController;
+use App\Http\Controllers\Admin\MailTestController;
 use App\Http\Controllers\Admin\SetupController;
 use App\Http\Controllers\Admin\ReportCardController;
 use App\Http\Controllers\Admin\ResultController;
@@ -91,6 +92,11 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
         Route::get('/import/template/{entity}', [ImportController::class, 'template'])->name('import.template');
         Route::post('/import/preview', [ImportController::class, 'preview'])->name('import.preview');
         Route::post('/import/confirm', [ImportController::class, 'confirm'])->name('import.confirm');
+
+        // SMTP connectivity probe (no shell access on serverless hosting)
+        Route::post('/mail-test', [MailTestController::class, 'store'])
+            ->middleware('throttle:5,1')
+            ->name('mail-test');
 
         // School-level activation and Level Admin accounts
         Route::get('/school-levels', [SchoolLevelController::class, 'index'])->name('school-levels.index');
