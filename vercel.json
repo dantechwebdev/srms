@@ -8,33 +8,27 @@
         "api/index.php": {
             "runtime": "vercel-php@0.7.4",
             "maxDuration": 60,
-            "includeFiles": [
-                "app/**",
-                "bootstrap/**",
-                "config/**",
-                "database/**",
-                "public/**",
-                "resources/**",
-                "routes/**",
-                "storage/**",
-                "artisan",
-                "composer.json",
-                "composer.lock"
-            ],
-            "excludeFiles": [
-                "tests/**",
-                "storage/logs/**",
-                "storage/framework/cache/**",
-                "storage/framework/sessions/**",
-                "storage/framework/views/**"
-            ]
+            "includeFiles": "{app,bootstrap,config,database,public,resources,routes,storage}/**",
+            "excludeFiles": "{tests,storage/logs,storage/framework/cache,storage/framework/sessions,storage/framework/views}/**"
         }
     },
     "routes": [
-        { "src": "/build/(.*)", "dest": "/public/build/$1" },
-        { "src": "/(css|js|images|fonts)/(.*)", "dest": "/public/$1/$2" },
-        { "src": "/(favicon\\.ico|robots\\.txt)", "dest": "/public/$1" },
-        { "src": "/(.*)", "dest": "/api/index.php" }
+        {
+            "src": "/build/(.*)",
+            "dest": "/public/build/$1"
+        },
+        {
+            "src": "/(css|js|images|fonts)/(.*)",
+            "dest": "/public/$1/$2"
+        },
+        {
+            "src": "/(favicon\\.ico|robots\\.txt)",
+            "dest": "/public/$1"
+        },
+        {
+            "src": "/(.*)",
+            "dest": "/api/index.php"
+        }
     ],
     "env": {
         "APP_ENV": "production",
