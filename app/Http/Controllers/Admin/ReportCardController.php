@@ -30,6 +30,7 @@ class ReportCardController extends Controller
 
         $session = ExamSession::with('class')->findOrFail($request->integer('session_id'));
         $cards   = $this->service->forSession($session);
+        $cards->each(fn (ReportCard $card) => $card->setAttribute('integrity_valid', $this->service->verify($card)));
 
         return Inertia::render('ReportCards/Index', [
             'session' => $session,
@@ -39,6 +40,7 @@ class ReportCardController extends Controller
                 'generated' => $cards->where('state.value', 'generated')->count(),
                 'locked'    => $cards->where('state.value', 'locked')->count(),
                 'published' => $cards->where('state.value', 'published')->count(),
+                'integrity_failed' => $cards->where('integrity_valid', false)->count(),
             ],
         ]);
     }
