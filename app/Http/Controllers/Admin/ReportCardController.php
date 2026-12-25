@@ -183,6 +183,7 @@ class ReportCardController extends Controller
         $cards = ReportCard::forSession($request->integer('session_id'))
             ->where('state', 'locked')
             ->get();
+        $eligibleCount = $cards->count();
 
         $published = 0;
         foreach ($cards as $card) {
@@ -194,7 +195,13 @@ class ReportCardController extends Controller
             }
         }
 
-        return back()->with('success', "{$published} report card(s) published.");
+        $skipped = $eligibleCount - $published;
+        $message = "{$published} report card(s) published.";
+        if ($skipped > 0) {
+            $message .= " {$skipped} card(s) remain locked and need review; check their integrity and workflow state.";
+        }
+
+        return back()->with('success', $message);
     }
 
     /**
