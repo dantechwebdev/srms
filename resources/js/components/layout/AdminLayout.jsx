@@ -183,7 +183,7 @@ export default function AdminLayout({ children, title }) {
                         <button
                             onClick={handleLogout}
                             title="Sign out"
-                            className="text-slate-400 hover:text-slate-700 transition-colors"
+                            className="text-slate-400 hover:text-white transition-colors"
                         >
                             <LogoutIcon className="w-4 h-4" />
                         </button>
