@@ -457,3 +457,5 @@ The administrator is required to change the password on first login.
 <!-- Vercel deployment: project srms linked to this repo; env vars set in Vercel dashboard (APP_KEY, DB_URL pooled Neon, AWS_* Neon storage). -->
 
 <!-- redeploy: node 20 + framework null -->
+
+<!-- redeploy node24 -->
