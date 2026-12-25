@@ -148,3 +148,131 @@
         @apply bg-blue-50 text-blue-700;
     }
 }
+
+
+/* SRMS product interface refresh */
+@layer base {
+ :root{--color-primary:#0f766e;--color-primary-dark:#115e59;--color-primary-light:#ccfbf1;--color-bg:#f4f7f8;--color-border:#e5ebed;--color-text:#172b35;--color-muted:#647780;--radius:.85rem;--shadow-sm:0 1px 2px rgb(15 35 45 / .04);--shadow:0 8px 24px rgb(15 35 45 / .045);--shadow-md:0 16px 40px rgb(15 35 45 / .08)}
+ html{background:#f4f7f8;color:#172b35} body{font-size:14px;line-height:1.55} button,input,select,textarea{font:inherit} ::selection{background:#99f6e4;color:#134e4a}
+}
+@layer components {
+ .btn{border-radius:.7rem;padding:.65rem 1rem;font-weight:650;letter-spacing:-.01em}
+ .btn-primary{background:#0f766e;box-shadow:0 2px 5px rgb(15 118 110 / .16)} .btn-primary:hover{background:#115e59}
+ .btn-secondary{border-color:#dce5e8;background:#fff}
+ .input{min-height:42px;border-color:#dce5e8;border-radius:.7rem;box-shadow:0 1px 2px rgb(15 35 45 / .025)} .input:focus{border-color:#0f766e;box-shadow:0 0 0 3px rgb(13 148 136 / .12)}
+ .label{color:#344b55;font-weight:650}
+ .card{border-color:#e4ebed;border-radius:1rem;box-shadow:0 2px 8px rgb(15 35 45 / .025)}
+ .table-wrapper{border-color:#e4ebed;border-radius:1rem;background:#fff}
+ .table thead{background:#f7f9fa;color:#71828a;letter-spacing:.075em}
+ .table th{padding-top:.9rem;padding-bottom:.9rem} .table td{padding-top:.9rem;padding-bottom:.9rem;color:#344b55}
+ .page-header{align-items:flex-start;gap:1rem;margin-bottom:1.5rem}
+ .page-title{font-size:1.65rem;line-height:1.2;letter-spacing:-.04em;color:#172b35}
+ .page-subtitle{color:#71828a;margin-top:.4rem}
+ .sidebar-link{min-height:42px;padding:.65rem .8rem;border-radius:.7rem;color:#b8c8ce;font-weight:550}
+ .sidebar-link:hover{background:rgb(255 255 255 / .07);color:#fff}
+ .sidebar-link.active{background:rgb(45 212 191 / .14);color:#8ff4e4;box-shadow:inset 3px 0 #2dd4bf}
+ .badge{border-radius:999px;padding:.25rem .6rem;font-weight:650}
+}
+.srms-shell{background:#f4f7f8}.srms-sidebar{background:#142b35;border-color:#213c46;color:#e7f0f2;box-shadow:8px 0 32px rgb(15 35 45 / .06)}
+.srms-brand{border-color:rgb(255 255 255 / .09)}.srms-brand-mark{background:#0f766e;box-shadow:0 5px 14px rgb(13 148 136 / .22)}
+.srms-nav-label{color:#718992;font-size:10px;letter-spacing:.14em}.srms-user-panel{border-color:rgb(255 255 255 / .09)}
+.srms-topbar{background:rgb(255 255 255 / .92);border-color:#e5ebed;backdrop-filter:blur(14px)}.srms-main{background:#f4f7f8}
+.srms-main>*{max-width:1600px;margin-left:auto;margin-right:auto}
+.srms-role-pill{display:inline-flex;align-items:center;border:1px solid #dcebe8;background:#effaf7;color:#0f766e;border-radius:999px;padding:.28rem .65rem;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.srms-flash{border-radius:.85rem;box-shadow:0 4px 14px rgb(15 35 45 / .035)}
+@media(max-width:1023px){.srms-sidebar{box-shadow:20px 0 60px rgb(15 35 45 / .2)}.srms-main{padding:1rem!important}}
+@media(min-width:1024px){.srms-main{padding:2rem 2.25rem!important}}
+
+
+/* Authentication experience */
+.srms-auth-story{background:radial-gradient(ellipse at 15% 15%,#1b5960 0%,transparent 38%),linear-gradient(145deg,#102c37 0%,#153e46 58%,#0f343b 100%)}
+.srms-auth-orb{position:absolute;border:1px solid rgb(153 246 228 / .12);border-radius:9999px;pointer-events:none}
+.srms-auth-orb-one{width:560px;height:560px;right:-230px;top:8%;box-shadow:0 0 0 70px rgb(153 246 228 / .025),0 0 0 140px rgb(153 246 228 / .02)}
+.srms-auth-orb-two{width:260px;height:260px;left:-150px;bottom:-110px;background:rgb(45 212 191 / .05)}
+.srms-auth-card{box-shadow:0 20px 55px rgb(15 35 45 / .055)}
+
+
+/* Keep legacy page utilities inside the new SRMS teal identity. */
+.text-blue-700{color:#0f766e}.text-blue-800{color:#115e59}
+.bg-blue-50{background-color:#effaf7}.bg-blue-100{background-color:#d8f3ed}
+.bg-blue-700{background-color:#0f766e}.bg-blue-800{background-color:#115e59}
+.border-blue-100{border-color:#d8eee8}.border-blue-200{border-color:#b8e2d8}
+.hover\\:bg-blue-800:hover{background-color:#115e59}
+.focus\\:ring-blue-500:focus{--tw-ring-color:#0f766e}
+
+
+/* Keep the page itself in its normal responsive orientation. Overflow belongs
+   to the individual card/content surface that owns the wide content. */
+.srms-main {
+    min-width: 0;
+    overflow-x: clip;
+}
+
+.srms-main .card {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Option/summary cards can contain long chip rows, action groups, or other
+   wide content. Scroll that content inside its own card instead of clipping
+   it or making the entire page wider. Cards only show horizontal scrolling
+   when their contents actually exceed the card width. */
+.srms-main .card {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #b8c9cc transparent;
+}
+
+.srms-main .card::-webkit-scrollbar {
+    height: 5px;
+}
+
+.srms-main .card::-webkit-scrollbar-thumb {
+    background: #b8c9cc;
+    border-radius: 999px;
+}
+
+/* Explicit scroll regions and table wrappers remain local to their cards. */
+.srms-main .overflow-x-auto,
+.srms-main [data-horizontal-scroll] {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #b8c9cc transparent;
+}
+
+.srms-main table {
+    max-width: 100%;
+}
+
+.srms-main th,
+.srms-main td {
+    overflow-wrap: normal;
+}
+
+@media (max-width: 767px) {
+    .srms-main {
+        padding-left: .875rem !important;
+        padding-right: .875rem !important;
+    }
+
+    .srms-main .overflow-x-auto table,
+    .srms-main [data-horizontal-scroll] table {
+        min-width: 600px;
+    }
+
+    .srms-main .overflow-x-auto::-webkit-scrollbar,
+    .srms-main [data-horizontal-scroll]::-webkit-scrollbar {
+        height: 5px;
+    }
+
+    .srms-main .overflow-x-auto::-webkit-scrollbar-thumb,
+    .srms-main [data-horizontal-scroll]::-webkit-scrollbar-thumb {
+        background: #b8c9cc;
+        border-radius: 999px;
+    }
+}
