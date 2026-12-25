@@ -182,3 +182,11 @@
 .srms-flash{border-radius:.85rem;box-shadow:0 4px 14px rgb(15 35 45 / .035)}
 @media(max-width:1023px){.srms-sidebar{box-shadow:20px 0 60px rgb(15 35 45 / .2)}.srms-main{padding:1rem!important}}
 @media(min-width:1024px){.srms-main{padding:2rem 2.25rem!important}}
+
+
+/* Authentication experience */
+.srms-auth-story{background:radial-gradient(ellipse at 15% 15%,#1b5960 0%,transparent 38%),linear-gradient(145deg,#102c37 0%,#153e46 58%,#0f343b 100%)}
+.srms-auth-orb{position:absolute;border:1px solid rgb(153 246 228 / .12);border-radius:9999px;pointer-events:none}
+.srms-auth-orb-one{width:560px;height:560px;right:-230px;top:8%;box-shadow:0 0 0 70px rgb(153 246 228 / .025),0 0 0 140px rgb(153 246 228 / .02)}
+.srms-auth-orb-two{width:260px;height:260px;left:-150px;bottom:-110px;background:rgb(45 212 191 / .05)}
+.srms-auth-card{box-shadow:0 20px 55px rgb(15 35 45 / .055)}
