@@ -453,3 +453,5 @@ The administrator is required to change the password on first login.
 **Database connection refused:** Confirm MySQL is running — `sudo systemctl status mysql`.
 
 **Assets not loading:** Run `npm run build` and ensure `public/build` exists.
+
+<!-- Vercel deployment: project srms linked to this repo; env vars set in Vercel dashboard (APP_KEY, DB_URL pooled Neon, AWS_* Neon storage). -->
