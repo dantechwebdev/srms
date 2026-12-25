@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { StatusBadge, EmptyState, Pagination, ConfirmModal } from '../../components/ui'
+import { Avatar } from '../../components/ImageUpload'
 
 export default function StudentsIndex({ students, filters }) {
     const [search, setSearch]         = useState(filters?.search ?? '')
@@ -140,13 +141,18 @@ export default function StudentsIndex({ students, filters }) {
                                             {students.data.map((student) => (
                                                 <tr key={student.id}>
                                                     <td>
-                                                        <Link
-                                                            href={`/admin/students/${student.id}`}
-                                                            className="font-medium text-slate-900 hover:text-blue-700"
-                                                        >
-                                                            {student.full_name}
-                                                        </Link>
-                                                        <p className="text-xs text-slate-400">{student.gender}</p>
+                                                        <div className="flex items-center gap-3">
+                                                            <Avatar photoUrl={student.photo_url} firstName={student.first_name} lastName={student.last_name} />
+                                                            <div>
+                                                                <Link
+                                                                    href={`/admin/students/${student.id}`}
+                                                                    className="font-medium text-slate-900 hover:text-blue-700"
+                                                                >
+                                                                    {student.full_name}
+                                                                </Link>
+                                                                <p className="text-xs text-slate-400">{student.gender}</p>
+                                                            </div>
+                                                        </div>
                                                     </td>
                                                     <td className="font-mono text-xs text-slate-600">
                                                         {student.admission_number}

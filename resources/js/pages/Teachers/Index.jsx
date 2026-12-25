@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { StatusBadge, EmptyState, Pagination, ConfirmModal } from '../../components/ui'
+import { Avatar } from '../../components/ImageUpload'
 
 const TEACHER_STATUS_COLORS = {
     active:    'badge-green',
@@ -118,13 +119,18 @@ export default function TeachersIndex({ teachers, filters }) {
                                             {teachers.data.map((teacher) => (
                                                 <tr key={teacher.id}>
                                                     <td>
-                                                        <Link
-                                                            href={`/admin/teachers/${teacher.id}`}
-                                                            className="font-medium text-slate-900 hover:text-blue-700"
-                                                        >
-                                                            {teacher.full_name}
-                                                        </Link>
-                                                        <p className="text-xs text-slate-400">{teacher.email}</p>
+                                                        <div className="flex items-center gap-3">
+                                                            <Avatar photoUrl={teacher.photo_url} firstName={teacher.first_name} lastName={teacher.last_name} />
+                                                            <div>
+                                                                <Link
+                                                                    href={`/admin/teachers/${teacher.id}`}
+                                                                    className="font-medium text-slate-900 hover:text-blue-700"
+                                                                >
+                                                                    {teacher.full_name}
+                                                                </Link>
+                                                                <p className="text-xs text-slate-400">{teacher.email}</p>
+                                                            </div>
+                                                        </div>
                                                     </td>
                                                     <td className="font-mono text-xs text-slate-600">
                                                         {teacher.employee_number}

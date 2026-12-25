@@ -14,7 +14,7 @@ export default function PublicWebsite({ school, news }) {
                 <header className="border-b border-slate-100">
                     <div className="max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            {school.logo_path && <img src={`/storage/${school.logo_path}`} alt="" className="w-10 h-10 rounded object-cover" />}
+                            {school.logo_url && <img src={school.logo_url} alt="" className="w-10 h-10 rounded object-cover" />}
                             <span className="font-semibold text-lg">{school.school_name}</span>
                         </div>
                         <Link href="/login" className="text-sm font-medium text-blue-700 hover:underline">Staff / Parent Login</Link>

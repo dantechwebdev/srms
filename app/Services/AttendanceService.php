@@ -6,18 +6,36 @@ use App\DTO\RecordAttendanceDTO;
 use App\DTO\UpdateAttendanceDTO;
 use App\Enums\AttendanceStatus;
 use App\Exceptions\AttendanceException;
+use App\Enums\UserRole;
 use App\Models\Attendance;
+use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AttendanceService
 {
+    /** Correction requests queued by the most recent record() call. */
+    public int $correctionsQueued = 0;
+
     public function __construct(
         private readonly AcademicCalendarService $calendar,
+        private readonly ?TeacherAccessService $access = null,
+        private readonly ?TeacherOpsService $ops = null,
     ) {}
+
+    private function access(): TeacherAccessService
+    {
+        return $this->access ?? app(TeacherAccessService::class);
+    }
+
+    private function ops(): TeacherOpsService
+    {
+        return $this->ops ?? app(TeacherOpsService::class);
+    }
 
     /**
      * Get the attendance register for a class on a given date.
@@ -63,12 +81,27 @@ class AttendanceService
     }
 
     /**
-     * Record or overwrite a full class attendance session.
+     * Record a full class attendance session.
+     *
+     * Enforcement (all in the service, so no caller can bypass it):
+     *  - authorization: admin, or the class teacher of this class;
+     *  - holiday/non-school days for the class's level are refused unless
+     *    the caller passes an explicit override with a reason (midterm
+     *    periods are flagged on the register but not blocked: schools run
+     *    exams/classes then, so blocking would be wrong);
+     *  - a student cannot be marked before their enrollment date
+     *    (admission_date, or their enrollment row for this class when one
+     *    exists and is later);
+     *  - changing an existing entry: admins apply immediately with an
+     *    audit correction record; teachers queue a pending correction
+     *    request and the original entry is preserved until approval.
      *
      * @throws AttendanceException
      */
     public function record(RecordAttendanceDTO $dto): Collection
     {
+        $this->correctionsQueued = 0;
+
         if ($dto->date->isFuture()) {
             throw AttendanceException::futureDateNotAllowed();
         }
@@ -79,38 +112,97 @@ class AttendanceService
             throw AttendanceException::classHasNoStudents($class->name);
         }
 
+        $actor = User::find($dto->recordedBy);
+        if (! $actor || ! $this->access()->canRecordAttendance($actor, $dto->classId)) {
+            throw AttendanceException::unauthorized();
+        }
+        $isAdmin = $actor->role === UserRole::Admin;
+
+        $dateString = $dto->date->toDateString();
+        $term = $this->calendar->termForDate($dto->date, $class->schoolLevel);
+        if ($term && $class->schoolLevel) {
+            $levelCalendar = $this->calendar->calendarForLevel($term, $class->schoolLevel);
+            $isHoliday = in_array($dateString, $levelCalendar['holiday_dates'], true);
+            if ($isHoliday && ! ($dto->allowNonSchoolDay && filled($dto->overrideReason))) {
+                throw AttendanceException::holidayNotAllowed($dateString);
+            }
+        }
+
         // Integrity guard (see ResultService::saveResults for the same
         // reasoning): every submitted student must actually be in this
-        // class — and stream, when one is given. Without this, the
-        // client-supplied class_id was stored against any student ID
-        // submitted, which is an object-level authorization hole as soon
-        // as anyone other than an admin can record attendance.
+        // class — and stream, when one is given.
         $submittedIds = array_keys($dto->entries);
-        $validIds = Student::query()
+        $students = Student::query()
             ->where('class_id', $dto->classId)
             ->when($dto->streamId, fn ($q) => $q->where('stream_id', $dto->streamId))
             ->active()
             ->whereIn('id', $submittedIds)
-            ->pluck('id')
-            ->all();
+            ->get()
+            ->keyBy('id');
 
-        $invalid = array_values(array_diff($submittedIds, $validIds));
+        $invalid = array_values(array_diff($submittedIds, $students->keys()->all()));
         if ($invalid !== []) {
             throw AttendanceException::studentsNotInClass($invalid);
         }
 
-        // Stamp the term this date falls in so attendance can be reported
-        // per term/session (null only if no terms are configured at all).
-        $termId = $this->calendar->termForDate($dto->date, $class->schoolLevel)?->id;
+        // Enrollment-date guard.
+        $enrolledOn = Enrollment::query()
+            ->whereIn('student_id', $submittedIds)
+            ->where('class_id', $dto->classId)
+            ->whereNotNull('enrolled_on')
+            ->pluck('enrolled_on', 'student_id');
+        $beforeEnrollment = [];
+        foreach ($students as $student) {
+            $start = $student->admission_date?->toDateString();
+            $enrollmentStart = isset($enrolledOn[$student->id])
+                ? Carbon::parse($enrolledOn[$student->id])->toDateString()
+                : null;
+            if ($enrollmentStart && (! $start || $enrollmentStart > $start)) {
+                $start = $enrollmentStart;
+            }
+            if ($start && $dateString < $start) {
+                $beforeEnrollment[] = $student->id;
+            }
+        }
+        if ($beforeEnrollment !== []) {
+            throw AttendanceException::beforeEnrollment($beforeEnrollment, $dateString);
+        }
 
-        return DB::transaction(function () use ($dto, $termId): Collection {
+        $termId = $term?->id;
+
+        return DB::transaction(function () use ($dto, $termId, $actor, $isAdmin): Collection {
             $saved = collect();
 
             foreach ($dto->entries as $studentId => $status) {
+                $remarks = $dto->remarks[$studentId] ?? null;
+                $existing = Attendance::query()
+                    ->where('student_id', $studentId)
+                    ->whereDate('date', $dto->date->toDateString())
+                    ->first();
+
+                if ($existing && ($existing->status !== $status || ($existing->remarks ?? null) !== $remarks)) {
+                    if (! $isAdmin) {
+                        // Teacher change to an existing entry: queue an
+                        // auditable correction, preserve the original.
+                        $this->ops()->requestCorrection(
+                            $actor,
+                            $existing,
+                            $status,
+                            $remarks,
+                            $dto->correctionReason ?: 'Register re-submitted with a changed entry.',
+                        );
+                        $this->correctionsQueued++;
+                        $saved->push($existing);
+                        continue;
+                    }
+                    $this->ops()->logAppliedCorrection(
+                        $actor->id, $existing, $status, $remarks,
+                        $dto->correctionReason ?: 'Register re-submitted by an admin.',
+                    );
+                }
+
                 $record = Attendance::updateOrCreate(
                     [
-                        // The database guarantees one attendance record per
-                        // student per day, regardless of class/stream.
                         'student_id' => $studentId,
                         'date'       => $dto->date->copy()->startOfDay()->toDateTimeString(),
                     ],
@@ -120,7 +212,7 @@ class AttendanceService
                         'term_id'     => $termId,
                         'recorded_by' => $dto->recordedBy,
                         'status'      => $status,
-                        'remarks'     => $dto->remarks[$studentId] ?? null,
+                        'remarks'     => $remarks,
                     ]
                 );
 
@@ -133,15 +225,80 @@ class AttendanceService
 
     /**
      * Update a single attendance record.
+     *
+     * With a teacher actor this queues a pending correction request
+     * (reason required, original preserved); the returned record is the
+     * unchanged original. Admins (and legacy callers with no actor, which
+     * are admin-route only) apply immediately with an audit record.
      */
-    public function update(Attendance $attendance, UpdateAttendanceDTO $dto): Attendance
+    public function update(Attendance $attendance, UpdateAttendanceDTO $dto, ?int $actorId = null): Attendance
     {
-        $attendance->update([
-            'status'  => $dto->status,
-            'remarks' => $dto->remarks,
-        ]);
+        $actor = $actorId ? User::find($actorId) : null;
 
-        return $attendance->fresh(['student', 'recordedBy']);
+        if ($actor && $actor->role === UserRole::Teacher) {
+            $this->ops()->requestCorrection(
+                $actor,
+                $attendance,
+                $dto->status,
+                $dto->remarks,
+                $dto->reason ?: 'Correction requested by class teacher.',
+            );
+
+            return $attendance->fresh(['student', 'recordedBy']);
+        }
+
+        if ($actor && $actor->role !== UserRole::Admin) {
+            throw AttendanceException::unauthorized();
+        }
+
+        return DB::transaction(function () use ($attendance, $dto, $actorId) {
+            $this->ops()->logAppliedCorrection(
+                $actorId, $attendance, $dto->status, $dto->remarks,
+                $dto->reason ?: 'Attendance record edited by an admin.',
+            );
+            $attendance->update([
+                'status'  => $dto->status,
+                'remarks' => $dto->remarks,
+            ]);
+
+            return $attendance->fresh(['student', 'recordedBy']);
+        });
+    }
+
+    /**
+     * Students with repeated absences in a class over a window — flagged
+     * for class-teacher / level-admin follow-up. Default threshold is
+     * 3 absences in the last 30 days.
+     *
+     * @return array<int, array{student_id:int, name:string, admission_number:?string, absences:int, last_absent_on:?string}>
+     */
+    public function repeatedAbsences(int $classId, int $threshold = 3, int $windowDays = 30, ?int $streamId = null): array
+    {
+        $from = today()->subDays($windowDays - 1)->toDateString();
+
+        return Attendance::query()
+            ->where('class_id', $classId)
+            ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))
+            ->where('status', AttendanceStatus::Absent)
+            ->whereDate('date', '>=', $from)
+            ->selectRaw('student_id, COUNT(*) as absences, MAX(date) as last_absent_on')
+            ->groupBy('student_id')
+            ->havingRaw('COUNT(*) >= ?', [$threshold])
+            ->orderByDesc('absences')
+            ->get()
+            ->map(function ($row) {
+                $student = Student::find($row->student_id);
+
+                return [
+                    'student_id'       => (int) $row->student_id,
+                    'name'             => $student ? trim($student->first_name . ' ' . $student->last_name) : 'Unknown',
+                    'admission_number' => $student?->admission_number,
+                    'absences'         => (int) $row->absences,
+                    'last_absent_on'   => $row->last_absent_on ? Carbon::parse($row->last_absent_on)->toDateString() : null,
+                    'flag'             => 'repeated_absence',
+                ];
+            })
+            ->all();
     }
 
     /**
@@ -167,6 +324,7 @@ class AttendanceService
             'late'       => $late,
             'excused'    => $excused,
             'percentage' => $total > 0 ? round(($present / $total) * 100, 1) : 0,
+            'repeated_absence' => $absent >= 3,
             'records'    => $records->load('class'),
         ];
     }
@@ -206,6 +364,7 @@ class AttendanceService
                 'excused'    => $excused,
                 'total'      => $total,
                 'percentage' => $total > 0 ? round(($present / $total) * 100, 1) : 0,
+                'repeated_absence' => $absent >= 3,
             ];
         });
 

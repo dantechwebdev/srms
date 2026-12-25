@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\Attendance;
 use App\Models\TeacherAssignment;
+use App\Services\DashboardMetricsService;
 use App\Services\TeacherAccessService;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class TeacherDashboardController extends Controller
 {
-    public function __construct(private readonly TeacherAccessService $access) {}
+    public function __construct(
+        private readonly TeacherAccessService $access,
+        private readonly DashboardMetricsService $metrics,
+    ) {}
 
     public function index(): Response
     {
@@ -62,6 +66,10 @@ class TeacherDashboardController extends Controller
             'classes' => $classes,
             'pending_attendance' => $pendingAttendance,
             'recent_sessions' => $sessions,
+            // Assignment-scoped metrics: today's attendance completion,
+            // assessment progress/missing marks, report-card prep status,
+            // class-teacher extras, announcements, deadlines, actions.
+            'metrics' => $this->metrics->teacher($user),
         ]);
     }
 }

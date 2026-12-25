@@ -19,4 +19,15 @@ class TeacherUpdateAttendanceRequest extends UpdateAttendanceRequest
         return $attendance !== null
             && app(TeacherAccessService::class)->canRecordAttendance($this->user(), (int) $attendance->class_id);
     }
+
+    /**
+     * A teacher edit is an auditable correction request, so a reason is
+     * mandatory; the original entry is preserved until approval.
+     */
+    public function rules(): array
+    {
+        return array_merge(parent::rules(), [
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+    }
 }

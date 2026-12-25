@@ -16,6 +16,11 @@ final readonly class RecordAttendanceDTO
         public array           $entries,
         /** @var array<int, string> studentId => remarks */
         public array           $remarks,
+        /** Explicit override for a configured holiday/non-school day. */
+        public bool            $allowNonSchoolDay = false,
+        public ?string         $overrideReason = null,
+        /** Reason recorded on correction requests queued by a re-submission. */
+        public ?string         $correctionReason = null,
     ) {}
 
     public static function fromRequest(array $data, int $userId): self
@@ -35,6 +40,9 @@ final readonly class RecordAttendanceDTO
             recordedBy: $userId,
             entries:    $entries,
             remarks:    $remarks,
+            allowNonSchoolDay: (bool) ($data['allow_non_school_day'] ?? false),
+            overrideReason: $data['override_reason'] ?? null,
+            correctionReason: $data['correction_reason'] ?? null,
         );
     }
 }

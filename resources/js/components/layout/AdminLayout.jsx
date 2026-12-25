@@ -1,5 +1,6 @@
 import { Link, usePage, router } from '@inertiajs/react'
 import { useState } from 'react'
+import SetupPrompt from '../SetupPrompt'
 
 const ADMIN_NAV = [
     {
@@ -67,6 +68,24 @@ const TEACHER_NAV = [
     },
 ]
 
+const LEVEL_ADMIN_NAV = [
+    {
+        label: 'Overview',
+        items: [
+            { label: 'Dashboard', href: '/level-admin/dashboard', icon: HomeIcon },
+            { label: 'Level Setup', href: '/level-admin/setup', icon: CheckIcon },
+        ],
+    },
+    {
+        label: 'My Level',
+        items: [
+            { label: 'Students', href: '/level-admin/students', icon: UsersIcon },
+            { label: 'Teacher Assignments', href: '/level-admin/teachers/assignments', icon: TeacherIcon },
+            { label: 'Calendar', href: '/level-admin/calendar', icon: CalendarIcon },
+        ],
+    },
+]
+
 const STUDENT_NAV = [
     {
         label: 'Overview',
@@ -78,9 +97,10 @@ const STUDENT_NAV = [
 // independently (role middleware + object-level checks); this list only
 // avoids offering dead links. Guardian accounts have no self-service portal.
 const NAV_BY_ROLE = {
-    admin:   ADMIN_NAV,
-    teacher: TEACHER_NAV,
-    student: STUDENT_NAV,
+    admin:       ADMIN_NAV,
+    level_admin: LEVEL_ADMIN_NAV,
+    teacher:     TEACHER_NAV,
+    student:     STUDENT_NAV,
 }
 
 export default function AdminLayout({ children, title }) {
@@ -114,7 +134,7 @@ export default function AdminLayout({ children, title }) {
                 {/* Logo */}
                 <div className="flex items-center gap-3 px-4 py-4 border-b border-slate-100">
                     <div className="w-8 h-8 rounded-lg bg-blue-700 flex items-center justify-center shrink-0">
-                        <span className="text-white font-bold text-sm">{schoolName[0]?.toUpperCase()}</span>
+                        {school?.logo_url ? <img src={school.logo_url} alt="" className="h-full w-full object-cover" /> : <span className="text-white font-bold text-sm">{schoolName[0]?.toUpperCase()}</span>}
                     </div>
                     <div className="min-w-0">
                         <div className="font-semibold text-slate-900 text-sm leading-tight truncate" title={schoolName}>{schoolName}</div>
@@ -212,6 +232,10 @@ export default function AdminLayout({ children, title }) {
                 <main className="flex-1 overflow-y-auto p-6">
                     {children}
                 </main>
+
+                {/* First-login setup choice (admin / level_admin, until
+                    dismissed or complete; renders nothing otherwise) */}
+                <SetupPrompt />
             </div>
         </div>
     )

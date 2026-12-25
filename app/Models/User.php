@@ -30,6 +30,7 @@ class User extends Authenticatable
         'is_active',
         'last_login_at',
         'force_password_change',
+        'setup_prompt_dismissed_at',
     ];
 
     protected $hidden = [
@@ -44,6 +45,7 @@ class User extends Authenticatable
             'recovery_verified_at' => 'datetime',
             'account_activated_at' => 'datetime',
             'last_login_at'     => 'datetime',
+            'setup_prompt_dismissed_at' => 'datetime',
             'password'          => 'hashed',
             'is_active'         => 'boolean',
             'force_password_change' => 'boolean',

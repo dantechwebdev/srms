@@ -7,16 +7,14 @@ use App\Enums\TeacherStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\ExamSession;
-use App\Models\Invoice;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Teacher;
-use App\Models\Term;
 use App\Services\Provider\HealthCheckService;
+use App\Services\DashboardMetricsService;
 use App\Services\SetupChecklistService;
 use App\Services\TermLifecycleService;
 use App\Services\SettingsService;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,6 +25,7 @@ class DashboardController extends Controller
         private readonly HealthCheckService $health,
         private readonly SetupChecklistService $setup,
         private readonly TermLifecycleService  $lifecycle,
+        private readonly DashboardMetricsService $metrics,
     ) {}
 
     public function index(): Response
@@ -82,21 +81,11 @@ class DashboardController extends Controller
             ->distinct('class_id')
             ->count('class_id');
 
-        // Fees outstanding for the current term (mandate Section 28: the
-        // admin dashboard should surface fees/outstanding balances).
-        $currentTerm = Term::current()->first();
-        $feesSummary = null;
-        if ($currentTerm) {
-            $invoices = Invoice::where('term_id', $currentTerm->id)->get();
-            $feesSummary = [
-                'total_billed'      => number_format((float) $invoices->sum('total_amount'), 2, '.', ''),
-                'total_outstanding' => number_format(
-                    (float) $invoices->sum('total_amount') - (float) $invoices->sum('amount_paid') - (float) $invoices->sum('amount_waived'),
-                    2, '.', ''
-                ),
-                'overdue_count' => $invoices->where('status', 'overdue')->count(),
-            ];
-        }
+        // Whole-school metrics: per-level status, attendance monitoring,
+        // report-card progress, fees (invoiced/collected/outstanding),
+        // pending actions, deadlines and alerts.
+        $metrics = $this->metrics->superAdmin();
+        $feesSummary = $metrics['fees'];
 
         // System health: the most recently generated snapshot, not a fresh
         // check on every dashboard load — running full diagnostics
@@ -123,6 +112,7 @@ class DashboardController extends Controller
             'term_label'       => str_replace('_', ' ', $term) . ' ' . $year,
             'fees'             => $feesSummary,
             'system_health'    => $healthSnapshot ? ['status' => $healthSnapshot['status']] : null,
+            'metrics'          => $metrics,
             'setup'            => $this->setup->summary(),
             'lifecycle'        => $this->lifecycle->summary(),
         ]);

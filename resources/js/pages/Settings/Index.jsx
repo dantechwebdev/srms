@@ -1,4 +1,5 @@
-import { Head, useForm } from '@inertiajs/react'
+import { Head, useForm, usePage } from '@inertiajs/react'
+import ImageUpload from '../../components/ImageUpload'
 import AdminLayout from '../../components/layout/AdminLayout'
 
 const GROUP_META = {
@@ -28,13 +29,15 @@ const SELECT_FIELDS = {
 
 export default function SettingsIndex({ settings }) {
     // Flatten all settings into a single key-value object for the form
+    const IMAGE_KEYS = ['school_logo_path', 'website_hero_image']
+    const { school } = usePage().props
     const initialValues = {}
     Object.values(settings).forEach(group => {
         if (Array.isArray(group)) {
-            group.forEach(item => { initialValues[item.key] = item.value ?? '' })
+            group.forEach(item => { if (!IMAGE_KEYS.includes(item.key)) initialValues[item.key] = item.value ?? '' })
         } else {
             Object.values(group).forEach(item => {
-                if (item && item.key) initialValues[item.key] = item.value ?? ''
+                if (item && item.key && !IMAGE_KEYS.includes(item.key)) initialValues[item.key] = item.value ?? ''
             })
         }
     })
@@ -82,6 +85,18 @@ export default function SettingsIndex({ settings }) {
                         </button>
                     </div>
 
+                    <section className="card p-6">
+                        <ImageUpload
+                            label="School logo"
+                            shape="rounded"
+                            currentUrl={school?.logo_url ?? null}
+                            uploadUrl="/admin/settings/logo"
+                            removeUrl="/admin/settings/logo"
+                            initials={(school?.name ?? 'S')[0]}
+                        />
+                        <p className="text-xs text-slate-400 mt-3">Shown on the public school website and in school branding.</p>
+                    </section>
+
                     {wasSuccessful && (
                         <div className="px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
                             ✓ Settings saved successfully.
@@ -96,7 +111,7 @@ export default function SettingsIndex({ settings }) {
                             </h3>
 
                             {group.items.map(item => {
-                                if (!item || !item.key) return null
+                                if (!item || !item.key || IMAGE_KEYS.includes(item.key)) return null
                                 const selectOpts = SELECT_FIELDS[item.key]
                                 const value = data.settings[item.key] ?? ''
 

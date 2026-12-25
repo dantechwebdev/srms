@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\SettingsService;
+use App\Services\SetupPromptService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
@@ -36,6 +37,17 @@ class HandleInertiaRequests extends Middleware
             // Closures are evaluated lazily, only when a page is rendered.
             'school' => fn () => $this->shared()['school'],
             'labels' => fn () => $this->shared()['labels'],
+            // First-login setup choice (admin / level_admin only, until
+            // dismissed or setup completes). Rendered by SetupPrompt.jsx
+            // in the layout; never blocks the dashboard. Fail-safe: a
+            // pre-migration database must not take down any page.
+            'setupPrompt' => function () use ($request) {
+                try {
+                    return app(SetupPromptService::class)->promptFor($request->user());
+                } catch (Throwable) {
+                    return null;
+                }
+            },
         ]);
     }
 
@@ -57,7 +69,11 @@ class HandleInertiaRequests extends Middleware
                 $terms    = $settings->terminology();
 
                 return [
-                    'school' => ['name' => (string) $settings->get('school_name', 'School')],
+                    'school' => [
+                        'name' => (string) $settings->get('school_name', 'School'),
+                        // Branding for layouts: render when non-null.
+                        'logo_url' => $settings->get('school_logo_path') ? '/school-logo' : null,
+                    ],
                     'labels' => [
                         'class'   => $terms['class_label'],
                         'stream'  => $terms['stream_label'],
@@ -68,7 +84,7 @@ class HandleInertiaRequests extends Middleware
             });
         } catch (Throwable) {
             return [
-                'school' => ['name' => 'School'],
+                'school' => ['name' => 'School', 'logo_url' => null],
                 'labels' => ['class' => 'Class', 'stream' => 'Arm', 'term' => 'Term', 'session' => 'Session'],
             ];
         }

@@ -1,4 +1,5 @@
-import { Head, Link } from '@inertiajs/react'
+import { Head, Link, router } from '@inertiajs/react'
+import { ProgressBar } from '../../../components/dashboard/MetricSections'
 import AdminLayout from '../../../components/layout/AdminLayout'
 import { useLabels } from '../../../hooks/useLabels'
 
@@ -13,7 +14,11 @@ export default function TeacherResultsIndex({ sessions }) {
                     <div className="page-header">
                         <div>
                             <h2 className="page-title">Results Entry</h2>
-                            <p className="page-subtitle">Enter scores for the subjects you teach.</p>
+                            <p className="page-subtitle">
+                                Enter scores for the subjects you teach. One score per student per exam
+                                session (no separate CA/exam split). Drafts save and can be resumed;
+                                submitting locks the marks until your Level Admin returns them.
+                            </p>
                         </div>
                     </div>
 
@@ -37,16 +42,51 @@ export default function TeacherResultsIndex({ sessions }) {
                             </div>
                             <div className="divide-y divide-slate-100">
                                 {session.entries.map(entry => (
-                                    <div key={`${entry.subject_id}-${entry.stream_id ?? 'all'}`} className="flex items-center justify-between px-5 py-3">
-                                        <div>
-                                            <p className="text-sm font-medium text-slate-800">{entry.subject_name}</p>
-                                            <p className="text-xs text-slate-400">
-                                                {entry.stream_name ? `${labels.stream}: ${entry.stream_name}` : `Entire ${labels.class.toLowerCase()}`}
-                                            </p>
+                                    <div key={`${entry.subject_id}-${entry.stream_id ?? 'all'}`} className="px-5 py-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-3">
+                                            <div>
+                                                <p className="text-sm font-medium text-slate-800">{entry.subject_name}</p>
+                                                <p className="text-xs text-slate-400">
+                                                    {entry.stream_name ? `${labels.stream}: ${entry.stream_name}` : `Entire ${labels.class.toLowerCase()}`}
+                                                    {entry.progress ? ` · max mark ${entry.progress.max_mark} · pass ${entry.progress.pass_mark}` : ''}
+                                                    {entry.progress?.average_pct !== null && entry.progress?.average_pct !== undefined ? ` · average ${entry.progress.average_pct}%` : ''}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <span className={entry.submission_status === 'submitted' ? 'badge-green text-xs' : entry.submission_status === 'returned' ? 'badge-red text-xs' : 'badge-gray text-xs'}>
+                                                    {session.is_published ? 'published' : entry.submission_status}
+                                                </span>
+                                                <Link href={entry.url} className="btn-secondary text-sm">
+                                                    {session.is_published || entry.submission_status === 'submitted' ? 'View' : entry.progress?.entered > 0 ? 'Resume draft' : 'Enter scores'}
+                                                </Link>
+                                                {!session.is_published && entry.submission_status !== 'submitted' && (
+                                                    <button type="button" className="btn-primary text-sm"
+                                                        disabled={!entry.progress || entry.progress.missing > 0}
+                                                        title={entry.progress?.missing > 0 ? `${entry.progress.missing} mark(s) still missing` : 'Submit for review'}
+                                                        onClick={() => router.post(entry.submit_url, {
+                                                            exam_session_id: session.id,
+                                                            subject_id: entry.subject_id,
+                                                            stream_id: entry.stream_id,
+                                                        }, { preserveScroll: true })}>
+                                                        Submit marks
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
-                                        <Link href={entry.url} className="btn-secondary text-sm">
-                                            {session.is_published ? 'View' : 'Enter scores'}
-                                        </Link>
+                                        {entry.progress && (
+                                            <div className="mt-2">
+                                                <ProgressBar percent={entry.progress.percent_complete}
+                                                    label={`${entry.progress.entered}/${entry.progress.expected} entered · ${entry.progress.missing} missing`} />
+                                                {entry.progress.missing_students?.length > 0 && (
+                                                    <p className="text-xs text-amber-700 mt-1">
+                                                        Missing: {entry.progress.missing_students.map(m => m.name).join(', ')}
+                                                    </p>
+                                                )}
+                                                {entry.submission_status === 'returned' && entry.return_reason && (
+                                                    <p className="text-xs text-red-700 mt-1">Returned for correction: {entry.return_reason}</p>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>

@@ -33,7 +33,7 @@ function StatusButton({ value, selected, onClick }) {
  * hardcoded string in JavaScript. `urls.reports` is optional — teachers do
  * not get the school-wide report screen.
  */
-export default function AttendanceRegister({ title, subtitle, classes, register, filters, urls, emptyClassesMessage }) {
+export default function AttendanceRegister({ title, subtitle, classes, register, filters, urls, emptyClassesMessage, children }) {
     const labels = useLabels()
     const today = new Date().toISOString().split('T')[0]
 
@@ -61,6 +61,9 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
     }
 
     const [entries, setEntries] = useState(() => initEntries())
+    const [allowNonSchoolDay, setAllowNonSchoolDay] = useState(false)
+    const [overrideReason, setOverrideReason] = useState('')
+    const [correctionReason, setCorrectionReason] = useState('')
 
     const setStatus  = (id, status)  => setEntries(prev => ({ ...prev, [id]: { ...prev[id], status } }))
     const setRemarks = (id, remarks) => setEntries(prev => ({ ...prev, [id]: { ...prev[id], remarks } }))
@@ -74,7 +77,12 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
     const handleSubmit = (e) => {
         e.preventDefault()
         post(urls.save, {
-            data: { class_id: register.class.id, stream_id: streamId || null, date, entries },
+            data: {
+                class_id: register.class.id, stream_id: streamId || null, date, entries,
+                allow_non_school_day: allowNonSchoolDay,
+                override_reason: overrideReason || null,
+                correction_reason: correctionReason || null,
+            },
         })
     }
 
@@ -137,7 +145,7 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
                     {register?.calendar && (
                         <div className="rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600">
                             <span className="font-medium text-slate-800">Academic calendar: {register.calendar.term_name}</span>
-                            {register.calendar.is_holiday && <p className="mt-1 text-amber-800">This date is configured as a holiday / non-school day for this level. Attendance can still be recorded for a special school event.</p>}
+                            {register.calendar.is_holiday && <p className="mt-1 text-amber-800">This date is configured as a holiday / non-school day for this level. Recording is blocked unless you tick the override below and give a reason (e.g. a special school event).</p>}
                             {register.calendar.is_midterm && <p className="mt-1 text-blue-800">This date falls within the level’s configured midterm period ({register.calendar.midterm_start_date} to {register.calendar.midterm_end_date}).</p>}
                         </div>
                     )}
@@ -202,6 +210,33 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
                                     </div>
                                 )}
 
+                                {register.calendar?.is_holiday && (
+                                    <div className="px-5 py-3 border-t border-amber-200 bg-amber-50 space-y-2">
+                                        <label className="flex items-center gap-2 text-sm text-amber-900">
+                                            <input type="checkbox" checked={allowNonSchoolDay}
+                                                onChange={e => setAllowNonSchoolDay(e.target.checked)} />
+                                            Record anyway — special school event on a non-school day
+                                        </label>
+                                        {allowNonSchoolDay && (
+                                            <input type="text" className="input text-sm" placeholder="Override reason (required)"
+                                                value={overrideReason} onChange={e => setOverrideReason(e.target.value)} />
+                                        )}
+                                        {(errors.override_reason || errors.allow_non_school_day) && (
+                                            <p className="text-sm text-red-700">{errors.override_reason || errors.allow_non_school_day}</p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {register.recorded && (
+                                    <div className="px-5 py-3 border-t border-slate-100 bg-white">
+                                        <label className="label" htmlFor="att-correction-reason">Reason for changes to existing entries</label>
+                                        <input id="att-correction-reason" type="text" className="input text-sm"
+                                            placeholder="e.g. Student arrived late and was first marked absent"
+                                            value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} />
+                                        <p className="mt-1 text-xs text-slate-500">Teacher changes to existing entries are queued as correction requests with the original preserved, for Level Admin approval.</p>
+                                    </div>
+                                )}
+
                                 {register.students.length > 0 && (
                                     <div className="flex justify-end px-5 py-4 border-t border-slate-100 bg-slate-50">
                                         <button type="submit" disabled={processing} className="btn-primary">
@@ -212,6 +247,7 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
                             </div>
                         </form>
                     )}
+                    {children}
                 </div>
             </AdminLayout>
         </>

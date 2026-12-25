@@ -43,7 +43,9 @@ use App\Services\ResultService;
 use App\Services\SettingsService;
 use App\Services\StudentService;
 use App\Services\SubjectService;
+use App\Services\DashboardMetricsService;
 use App\Services\TeacherAccessService;
+use App\Services\TeacherOpsService;
 use App\Services\TeacherService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -86,6 +88,8 @@ class AppServiceProvider extends ServiceProvider
         // not work, since the container would hand out a fresh,
         // empty-cache instance to every injection point.
         $this->app->singleton(TeacherAccessService::class);
+        $this->app->singleton(TeacherOpsService::class);
+        $this->app->singleton(DashboardMetricsService::class);
         $this->app->singleton(GuardianAccessService::class);
 
         $this->app->singleton(FeeService::class);

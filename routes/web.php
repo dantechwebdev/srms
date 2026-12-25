@@ -22,6 +22,9 @@ use App\Http\Controllers\LevelAdmin\DashboardController as LevelAdminDashboardCo
 use App\Http\Controllers\LevelAdmin\StudentController as LevelAdminStudentController;
 use App\Http\Controllers\LevelAdmin\TeacherAssignmentController as LevelAdminTeacherAssignmentController;
 use App\Http\Controllers\LevelAdmin\CalendarController as LevelAdminCalendarController;
+use App\Http\Controllers\LevelAdmin\SetupController as LevelAdminSetupController;
+use App\Http\Controllers\OpsReviewController;
+use App\Http\Controllers\Teacher\OpsController as TeacherOpsController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -76,6 +79,14 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
 
         // School setup wizard + bulk CSV import (P0 end-to-end flows)
         Route::get('/setup', [SetupController::class, 'index'])->name('setup');
+        Route::post('/setup/steps/{step}/skip', [SetupController::class, 'skipStep'])->name('setup.steps.skip');
+        Route::delete('/setup/steps/{step}/skip', [SetupController::class, 'unskipStep'])->name('setup.steps.unskip');
+        Route::post('/setup/dismiss-prompt', [SetupController::class, 'dismissPrompt'])->name('setup.dismiss-prompt');
+        Route::get('/ops', [OpsReviewController::class, 'index'])->name('ops.index');
+        Route::post('/ops/corrections/{correction}/decide', [OpsReviewController::class, 'decideCorrection'])->name('ops.corrections.decide');
+        Route::post('/ops/issues/{issue}/decide', [OpsReviewController::class, 'decideIssue'])->name('ops.issues.decide');
+        Route::post('/ops/submissions/{submission}/return', [OpsReviewController::class, 'returnSubmission'])->name('ops.submissions.return');
+        Route::post('/ops/preparations/{preparation}/return', [OpsReviewController::class, 'returnPreparation'])->name('ops.preparations.return');
         Route::get('/import', [ImportController::class, 'index'])->name('import.index');
         Route::get('/import/template/{entity}', [ImportController::class, 'template'])->name('import.template');
         Route::post('/import/preview', [ImportController::class, 'preview'])->name('import.preview');
@@ -337,6 +348,12 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
             Route::get('/sessions/{session}/entry',  [TeacherResultEntryController::class, 'entrySheet'])->name('entry');
             Route::post('/save',                     [TeacherResultEntryController::class, 'save'])->name('save');
         });
+        Route::post('/results/submit', [TeacherResultEntryController::class, 'submit'])->name('results.submit');
+        Route::get('/report-cards', [TeacherOpsController::class, 'reportCards'])->name('report-cards.index');
+        Route::post('/report-cards/draft', [TeacherOpsController::class, 'savePreparation'])->name('report-cards.draft');
+        Route::post('/report-cards/submit', [TeacherOpsController::class, 'submitPreparation'])->name('report-cards.submit');
+        Route::post('/issues', [TeacherOpsController::class, 'storeIssue'])->name('issues.store');
+        Route::post('/attendance/{attendance}/correction', [TeacherOpsController::class, 'storeCorrection'])->name('attendance.correction');
     });
 
 /*
@@ -349,6 +366,15 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
     ->name('level-admin.')
     ->group(function () {
         Route::get('/dashboard', [LevelAdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/setup', [LevelAdminSetupController::class, 'index'])->name('setup');
+        Route::post('/setup/steps/{step}/skip', [LevelAdminSetupController::class, 'skipStep'])->name('setup.steps.skip');
+        Route::delete('/setup/steps/{step}/skip', [LevelAdminSetupController::class, 'unskipStep'])->name('setup.steps.unskip');
+        Route::post('/setup/dismiss-prompt', [LevelAdminSetupController::class, 'dismissPrompt'])->name('setup.dismiss-prompt');
+        Route::get('/ops', [OpsReviewController::class, 'index'])->name('ops.index');
+        Route::post('/ops/corrections/{correction}/decide', [OpsReviewController::class, 'decideCorrection'])->name('ops.corrections.decide');
+        Route::post('/ops/issues/{issue}/decide', [OpsReviewController::class, 'decideIssue'])->name('ops.issues.decide');
+        Route::post('/ops/submissions/{submission}/return', [OpsReviewController::class, 'returnSubmission'])->name('ops.submissions.return');
+        Route::post('/ops/preparations/{preparation}/return', [OpsReviewController::class, 'returnPreparation'])->name('ops.preparations.return');
         Route::get('/students', [LevelAdminStudentController::class, 'index'])->name('students.index');
         Route::put('/students/{student}/class', [LevelAdminStudentController::class, 'assignClass'])->name('students.assign-class');
         Route::post('/students/{student}/portal-account', [LevelAdminStudentController::class, 'issuePortalAccount'])->name('students.portal-account');
@@ -398,3 +424,6 @@ Route::prefix('portal')->name('portal.')->group(function () {
     Route::post('/pin/verify',                          [PortalController::class, 'verifyPin'])->name('pin-verify');
     Route::get('/report-card/{reportCard}',             [PortalController::class, 'viewReportCard'])->name('report-card.view');
 });
+
+// Profile/school images (authorized serving; see routes/images.php)
+require __DIR__.'/images.php';

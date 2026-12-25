@@ -111,6 +111,10 @@ class SettingsService
             'about'         => (string) $this->get('website_about', ''),
             'admissions'    => (string) $this->get('website_admissions', ''),
             'logo_path'     => (string) $this->get('school_logo_path', ''),
+            // Public serving route (ProfileImageController::showLogo); the
+            // file itself lives on the private configured disk, so the old
+            // /storage/<logo_path> URL never resolves in production.
+            'logo_url'      => $this->get('school_logo_path') ? '/school-logo' : null,
             'hero_image'    => (string) $this->get('website_hero_image', ''),
             'address'       => (string) $this->get('school_address', ''),
             'phone'         => (string) $this->get('school_phone', ''),

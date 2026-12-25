@@ -1,65 +1,87 @@
 import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import SetupStateSummary from '../../components/SetupStateSummary'
+import SetupSteps from '../../components/SetupSteps'
+
+const CHECK_LABELS = {
+    classes: 'Classes',
+    subjects: 'Subjects',
+    subjects_allocated: 'Subjects allocated',
+    students_placed: 'Students placed',
+    class_teachers: 'Class teachers',
+    subject_teachers: 'Subject teachers',
+    calendar: 'Calendar',
+    level_admin: 'Level admin',
+}
 
 export default function Setup({ setup }) {
-    const { steps, percent, complete, next_step } = setup
+    const { steps, complete, next_step, levels_readiness } = setup
 
     return (
         <>
             <Head title="School Setup" />
             <AdminLayout title="School Setup">
-                <div className="space-y-6 max-w-3xl">
-                    <div className="card p-5">
-                        <div className="flex items-center justify-between gap-4 mb-2">
-                            <h3 className="font-semibold text-slate-800">
-                                {complete ? 'Your school is set up 🎉' : 'Get your school running'}
-                            </h3>
-                            <span className="text-2xl font-bold text-blue-700">{percent}%</span>
-                        </div>
-                        <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden" role="progressbar"
-                            aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100">
-                            <div className="bg-blue-700 h-full rounded-full transition-all" style={{ width: `${percent}%` }} />
-                        </div>
-                        <p className="text-sm text-slate-500 mt-3">
+                <div className="space-y-6 max-w-4xl">
+                    <div>
+                        <h2 className="text-lg font-semibold text-slate-800">
+                            {complete ? 'Your school is set up 🎉' : 'Get your school running'}
+                        </h2>
+                        <p className="text-sm text-slate-500 mt-1">
                             {complete
-                                ? 'All required setup steps are done. You can revisit any step below to add more classes, subjects, teachers or students.'
-                                : <>Next up: <strong className="text-slate-700">{next_step.label}</strong>. Work through the steps in order — each one unlocks the next part of the system.</>}
+                                ? 'All required setup steps are done. Revisit any step below to review or edit — setup, term readiness and session state are tracked separately.'
+                                : <>Work through the steps in order; <strong className="text-slate-700">{next_step?.label}</strong> is where to resume. Optional steps can be skipped and revisited any time — the dashboard is never blocked.</>}
                         </p>
                     </div>
 
-                    <ol className="space-y-3">
-                        {steps.map((step, i) => {
-                            const isNext = next_step && step.key === next_step.key
-                            return (
-                                <li key={step.key}
-                                    className={`card p-5 flex gap-4 ${isNext ? 'border-2 border-blue-600' : ''} ${step.done ? 'opacity-90' : ''}`}>
-                                    <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-sm
-                                        ${step.done ? 'bg-green-100 text-green-700' : isNext ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                                        {step.done ? '✓' : i + 1}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
+                    <SetupStateSummary setup={setup} />
+
+                    <SetupSteps steps={steps} nextStep={next_step} skipBase="/admin/setup" />
+
+                    {levels_readiness?.length > 0 && (
+                        <section className="card p-5">
+                            <h3 className="font-semibold text-slate-800">Readiness by level</h3>
+                            <p className="text-sm text-slate-500 mt-1">
+                                Whole-school commissioning, broken down per level. A level is ready when its
+                                classes, subjects, allocations, placements and class teachers are in place.
+                            </p>
+                            <div className="mt-4 space-y-4">
+                                {levels_readiness.map((level) => (
+                                    <div key={level.id} className="rounded-lg border border-slate-200 p-4">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <h4 className="font-semibold text-slate-800">{step.label}</h4>
-                                            {step.optional && <span className="badge-gray">Optional</span>}
-                                            {step.done && step.detail && <span className="badge-green">{step.detail}</span>}
-                                            {isNext && <span className="badge-blue">Next step</span>}
-                                        </div>
-                                        <p className="text-sm text-slate-500 mt-1">{step.description}</p>
-                                        <div className="flex flex-wrap gap-2 mt-3">
-                                            <Link href={step.href} className={step.done ? 'btn-secondary text-sm' : 'btn-primary text-sm'}>
-                                                {step.done ? 'Review / add more' : step.action}
-                                            </Link>
-                                            {step.secondary_href && !step.done && (
-                                                <Link href={step.secondary_href} className="btn-secondary text-sm">
-                                                    {step.secondary_action}
-                                                </Link>
+                                            <h4 className="font-semibold text-slate-800">{level.name}</h4>
+                                            {level.is_active
+                                                ? <span className={level.ready ? 'badge-green' : 'badge-orange'}>{level.ready ? 'Ready' : 'Not ready'}</span>
+                                                : <span className="badge-gray">Inactive</span>}
+                                            {level.sections?.length > 0 && (
+                                                <span className="badge-gray">{level.sections.join(' · ')}</span>
                                             )}
+                                            <span className="ml-auto text-sm font-semibold text-slate-700">{level.readiness_percent}%</span>
+                                        </div>
+                                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                                            <div className={`h-full rounded-full ${level.ready ? 'bg-green-600' : 'bg-blue-700'}`}
+                                                style={{ width: `${level.readiness_percent}%` }} />
+                                        </div>
+                                        <p className="mt-2 text-xs text-slate-500">
+                                            {level.counts.classes} classes · {level.counts.streams} streams ·{' '}
+                                            {level.counts.students_placed}/{level.counts.students} students placed ·{' '}
+                                            {level.counts.subjects} subjects ({level.counts.subjects_allocated} allocated) ·{' '}
+                                            {level.counts.classes_with_class_teacher}/{level.counts.classes} class teachers ·{' '}
+                                            {level.counts.subject_assignments} subject assignments ·{' '}
+                                            {level.counts.level_admins} level admin(s)
+                                            {level.calendar_override ? ' · local calendar override' : ' · inherits shared calendar'}
+                                        </p>
+                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                            {Object.entries(level.checks).map(([key, done]) => (
+                                                <span key={key} className={done ? 'badge-green' : 'badge-gray'}>
+                                                    {done ? '✓ ' : ''}{CHECK_LABELS[key] ?? key}
+                                                </span>
+                                            ))}
                                         </div>
                                     </div>
-                                </li>
-                            )
-                        })}
-                    </ol>
+                                ))}
+                            </div>
+                        </section>
+                    )}
 
                     {complete && (
                         <div className="card p-5 flex flex-wrap items-center justify-between gap-3">

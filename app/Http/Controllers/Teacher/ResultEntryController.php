@@ -12,6 +12,7 @@ use App\Models\Stream;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Services\ResultService;
+use App\Services\TeacherOpsService;
 use App\Services\TeacherAccessService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,7 @@ class ResultEntryController extends Controller
     public function __construct(
         private readonly ResultService        $results,
         private readonly TeacherAccessService $access,
+        private readonly TeacherOpsService    $ops,
     ) {}
 
     public function index(Request $request): Response
@@ -43,7 +45,12 @@ class ResultEntryController extends Controller
         // assemble URLs itself.
         $rows = $sessions->map(function (ExamSession $session) use ($user, $subjectNames, $streamNames) {
             $entries = $this->access->resultAssignmentsForClass($user, (int) $session->class_id)
-                ->map(fn ($a) => [
+                ->map(function ($a) use ($session, $subjectNames, $streamNames) {
+                    $streamId = $a->stream_id !== null ? (int) $a->stream_id : null;
+                    $progress = $this->ops->assessmentProgress($session, (int) $a->subject_id, $streamId);
+                    $submission = $this->ops->submissionFor($session->id, (int) $a->subject_id, $streamId);
+
+                    return [
                     'subject_id'   => (int) $a->subject_id,
                     'subject_name' => $subjectNames[$a->subject_id] ?? 'Unknown subject',
                     'stream_id'    => $a->stream_id !== null ? (int) $a->stream_id : null,
@@ -53,7 +60,12 @@ class ResultEntryController extends Controller
                         'subject_id' => $a->subject_id,
                         'stream_id'  => $a->stream_id,
                     ], fn ($v) => $v !== null)),
-                ])
+                    'progress'     => $progress,
+                    'submission_status' => $submission?->status ?? 'draft',
+                    'return_reason' => $submission?->return_reason,
+                    'submit_url'   => '/teacher/results/submit',
+                    ];
+                })
                 ->sortBy('subject_name')
                 ->values();
 
@@ -105,6 +117,9 @@ class ResultEntryController extends Controller
             'students' => $students,
             'existing' => $existing,
             'streamId' => $streamId,
+            'progress' => $this->ops->assessmentProgress($session, $subjectId, $streamId),
+            'submission' => $this->ops->submissionFor($session->id, $subjectId, $streamId),
+            'submit_url' => '/teacher/results/submit',
             'urls'     => [
                 'save' => route('teacher.results.save'),
                 'back' => route('teacher.results.index'),
@@ -115,13 +130,47 @@ class ResultEntryController extends Controller
     public function save(TeacherSaveResultsRequest $request): RedirectResponse
     {
         try {
+            $data = $request->validated();
+            $this->ops->assertTeacherCanEditResults(
+                $request->user(),
+                (int) $data['exam_session_id'],
+                (int) $data['subject_id'],
+                ! empty($data['stream_id']) ? (int) $data['stream_id'] : null,
+            );
             $this->results->saveResults(
-                SaveResultsDTO::fromRequest($request->validated(), $request->user()->id)
+                SaveResultsDTO::fromRequest($data, $request->user()->id)
             );
 
-            return back()->with('success', 'Results saved successfully.');
+            return back()->with('success', 'Draft marks saved. You can leave and resume entry at any time before submitting.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors());
         } catch (ResultException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
+    }
+
+    /** Submit completed marks for Level Admin review (locks teacher edits). */
+    public function submit(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'exam_session_id' => ['required', 'exists:exam_sessions,id'],
+            'subject_id' => ['required', 'exists:subjects,id'],
+            'stream_id' => ['nullable', 'exists:streams,id'],
+        ]);
+
+        $session = ExamSession::findOrFail($data['exam_session_id']);
+
+        try {
+            $this->ops->submitResults(
+                $request->user(),
+                $session,
+                (int) $data['subject_id'],
+                ! empty($data['stream_id']) ? (int) $data['stream_id'] : null,
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'Marks submitted for review. They are locked until returned for correction.');
     }
 }

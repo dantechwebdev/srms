@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import TeacherForm from '../../components/teachers/TeacherForm'
+import ImageUpload from '../../components/ImageUpload'
 
 export default function TeachersEdit({ teacher }) {
     const { data, setData, put, processing, errors } = useForm({
@@ -41,6 +42,16 @@ export default function TeachersEdit({ teacher }) {
                             </button>
                         </div>
                     </div>
+
+                    <section className="card p-6">
+                        <ImageUpload
+                            label="Passport photo"
+                            currentUrl={teacher.photo_url}
+                            uploadUrl={`/teachers/${teacher.id}/photo`}
+                            removeUrl={`/teachers/${teacher.id}/photo`}
+                            initials={`${teacher.first_name[0]}${teacher.last_name[0]}`}
+                        />
+                    </section>
 
                     {errors.general && (
                         <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">

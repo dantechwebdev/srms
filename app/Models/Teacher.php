@@ -15,7 +15,7 @@ class Teacher extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $appends = ['full_name'];
+    protected $appends = ['full_name', 'photo_url'];
 
     protected $hidden = ['active_external_registration_number'];
 
@@ -110,5 +110,13 @@ class Teacher extends Model
     public function getFullNameAttribute(): string
     {
         return trim("{$this->first_name} {$this->middle_name} {$this->last_name}");
+    }
+
+    /** Authorized serving URL (ProfileImageController), null when no photo. */
+    public function getPhotoUrlAttribute(): ?string
+    {
+        return $this->photo_path
+            ? "/teachers/{$this->id}/photo?v=" . substr(md5($this->photo_path), 0, 8)
+            : null;
     }
 }

@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ConfirmModal } from '../../components/ui'
+import { Avatar } from '../../components/ImageUpload'
 
 const STATUS_COLORS = {
     active: 'badge-green', inactive: 'badge-gray', on_leave: 'badge-blue',
@@ -46,11 +47,7 @@ export default function TeachersShow({ teacher, classes = [] }) {
                 <div className="max-w-3xl space-y-5">
                     {/* Header */}
                     <div className="card p-6 flex items-start gap-4">
-                        <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center shrink-0">
-                            <span className="text-green-700 font-semibold text-xl">
-                                {teacher.first_name[0]}{teacher.last_name[0]}
-                            </span>
-                        </div>
+                        <Avatar photoUrl={teacher.photo_url} firstName={teacher.first_name} lastName={teacher.last_name} className="w-14 h-14 text-xl" />
                         <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-3 flex-wrap">
                                 <div>

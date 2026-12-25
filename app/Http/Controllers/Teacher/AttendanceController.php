@@ -54,6 +54,24 @@ class AttendanceController extends Controller
         return Inertia::render('Teacher/Attendance/Index', [
             'classes'  => $classes,
             'register' => $register,
+            'repeated_absences' => $classId
+                ? $this->attendance->repeatedAbsences($classId, 3, 30, $streamId)
+                : [],
+            'my_corrections' => \App\Models\AttendanceCorrection::query()
+                ->with(['attendance.student:id,first_name,last_name', 'attendance.class:id,name'])
+                ->where('requested_by', $request->user()->id)
+                ->orderByDesc('id')->limit(20)->get()
+                ->map(fn ($c) => [
+                    'id' => $c->id,
+                    'student' => $c->attendance?->student
+                        ? trim($c->attendance->student->first_name . ' ' . $c->attendance->student->last_name) : null,
+                    'class_name' => $c->attendance?->class?->name,
+                    'date' => $c->attendance?->date?->toDateString(),
+                    'original_status' => $c->original_status,
+                    'new_status' => $c->new_status,
+                    'reason' => $c->reason,
+                    'status' => $c->status,
+                ]),
             'filters'  => compact('classId', 'streamId', 'date'),
             'urls'     => [
                 'load'    => route('teacher.attendance.index'),
@@ -70,7 +88,14 @@ class AttendanceController extends Controller
                 RecordAttendanceDTO::fromRequest($request->validated(), $request->user()->id)
             );
 
-            return back()->with('success', 'Attendance saved successfully.');
+            $queued = $this->attendance->correctionsQueued;
+            $message = 'Attendance saved successfully.';
+            if ($queued > 0) {
+                $message .= " {$queued} changed entr" . ($queued === 1 ? 'y was' : 'ies were')
+                    . ' queued as correction request(s) for Level Admin approval — the original entries stay until approved.';
+            }
+
+            return back()->with('success', $message);
         } catch (AttendanceException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
@@ -78,8 +103,18 @@ class AttendanceController extends Controller
 
     public function update(TeacherUpdateAttendanceRequest $request, Attendance $attendance): RedirectResponse
     {
-        $this->attendance->update($attendance, UpdateAttendanceDTO::fromRequest($request->validated()));
+        // Teacher edits are correction requests: original preserved until
+        // a Level/Super Admin approves (reason is required by the request).
+        try {
+            $this->attendance->update(
+                $attendance,
+                UpdateAttendanceDTO::fromRequest($request->validated()),
+                $request->user()->id,
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
 
-        return back()->with('success', 'Attendance record updated.');
+        return back()->with('success', 'Correction requested. The original entry stays until your Level Admin approves.');
     }
 }

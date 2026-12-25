@@ -5,7 +5,7 @@ import AdminLayout from '../layout/AdminLayout'
  * Score-entry sheet shared by the admin and teacher screens. URLs come from
  * the server (`urls.save`, `urls.back`) — see AttendanceRegister for why.
  */
-export default function ResultEntryForm({ session, subject, students, existing, streamId, urls }) {
+export default function ResultEntryForm({ session, subject, students, existing, streamId, urls, header, locked: lockedProp = false }) {
     const initEntries = () => Object.fromEntries(
         students.map(s => [s.id, {
             score:     existing[s.id]?.score ?? '',
@@ -32,12 +32,14 @@ export default function ResultEntryForm({ session, subject, students, existing, 
         !e.is_absent && e.score !== '' && Number(e.score) >= subject.pass_mark
     ).length
 
-    const locked = session.is_published
+    const locked = session.is_published || lockedProp
 
     return (
         <>
             <Head title={`Results — ${subject.name}`} />
             <AdminLayout title="Results Entry">
+                <div className="space-y-5">
+                    {header}
                 <form onSubmit={submit} className="space-y-5">
                     <div className="page-header">
                         <div>
@@ -130,6 +132,7 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                         </div>
                     </div>
                 </form>
+                </div>
             </AdminLayout>
         </>
     )

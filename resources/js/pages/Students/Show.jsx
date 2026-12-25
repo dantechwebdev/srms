@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { StatusBadge, ConfirmModal } from '../../components/ui'
+import { Avatar } from '../../components/ImageUpload'
 
 function InfoRow({ label, value }) {
     return (
@@ -37,11 +38,7 @@ export default function StudentsShow({ student }) {
                 <div className="max-w-3xl space-y-5">
                     {/* Header card */}
                     <div className="card p-6 flex items-start gap-4">
-                        <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-                            <span className="text-blue-700 font-semibold text-xl">
-                                {student.first_name[0]}{student.last_name[0]}
-                            </span>
-                        </div>
+                        <Avatar photoUrl={student.photo_url} firstName={student.first_name} lastName={student.last_name} className="w-14 h-14 text-xl" />
                         <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-3 flex-wrap">
                                 <div>

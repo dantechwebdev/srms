@@ -98,7 +98,7 @@ class P0FlowsTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Admin/Setup')
                 ->where('setup.complete', false)
-                ->has('setup.steps', 8));
+                ->has('setup.steps', 12));
 
         $this->actingAs($this->admin)->get('/admin/dashboard')
             ->assertOk()

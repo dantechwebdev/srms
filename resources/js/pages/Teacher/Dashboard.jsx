@@ -1,7 +1,8 @@
 import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import { ActionCenter, Announcements, Deadlines, ProgressBar, QuickActions } from '../../components/dashboard/MetricSections'
 
-export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [] }) {
+export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics }) {
     return (
         <>
             <Head title="Teacher Dashboard" />
@@ -132,6 +133,146 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                 ))}
                             </div>
                         </div>
+                    )}
+
+                    {metrics && (
+                        <>
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                <ActionCenter items={metrics.action_center} />
+                                <section className="card p-5">
+                                    <h3 className="font-semibold text-slate-800 mb-3">My students &amp; rosters</h3>
+                                    <p className="text-sm text-slate-600 mb-3">
+                                        {metrics.my_students.count} active student(s) across your classes
+                                        {metrics.context?.term?.name ? ` · ${metrics.context.term.name}` : ''}
+                                        {metrics.term_stage?.label ? ` · ${metrics.term_stage.label}` : ''}
+                                    </p>
+                                    <div className="space-y-2">
+                                        {metrics.my_students.rosters.map(r => (
+                                            <Link key={r.class_id} href={r.href}
+                                                className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg hover:bg-slate-100 text-sm">
+                                                <span className="font-medium text-slate-800">{r.class_name}</span>
+                                                <span className="text-slate-500">{r.students} student(s) · roster →</span>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </section>
+                            </div>
+
+                            {metrics.attendance_today?.length > 0 && (
+                                <section className="card p-5">
+                                    <h3 className="font-semibold text-slate-800 mb-3">Today&apos;s attendance — my classes</h3>
+                                    <div className="space-y-3">
+                                        {metrics.attendance_today.map(row => (
+                                            <div key={row.class_id}>
+                                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                                    <Link href={row.href} className="font-medium text-slate-800 hover:text-blue-700 hover:underline">{row.class_name}</Link>
+                                                    <span className="text-slate-500">
+                                                        {row.marked}/{row.roster} marked · {row.present} present · {row.absent} absent
+                                                        {row.complete ? ' · complete' : ''}
+                                                    </span>
+                                                </div>
+                                                <ProgressBar percent={row.percent} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
+
+                            <section className="card p-5">
+                                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                    <h3 className="font-semibold text-slate-800">Assessment progress — current term</h3>
+                                    <Link href="/teacher/results" className="text-xs text-blue-700 hover:underline">Enter / resume marks →</Link>
+                                </div>
+                                <p className="text-xs text-slate-500 mb-3">
+                                    One score per student per exam session (no separate CA/exam split).
+                                    Draft marks save as you go and can be resumed; submitting locks them for review.
+                                    {' '}{metrics.assessment_totals.entered}/{metrics.assessment_totals.expected} entered
+                                    · {metrics.assessment_totals.missing} missing.
+                                </p>
+                                {!metrics.assessments?.length && <p className="text-sm text-slate-500">No current-term exam sessions for your subjects yet.</p>}
+                                <div className="space-y-3">
+                                    {metrics.assessments?.map(row => (
+                                        <div key={`${row.exam_session_id}-${row.subject_id}-${row.stream_id ?? 'all'}`}>
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                                <Link href={row.href} className="font-medium text-slate-800 hover:text-blue-700 hover:underline">
+                                                    {row.subject_name} · {row.class_name}
+                                                </Link>
+                                                <span className="text-slate-500">
+                                                    {row.entered}/{row.expected} · {row.missing} missing · max {row.max_mark}
+                                                    {' '}· <span className="capitalize">{row.is_published ? 'published' : row.submission_status}</span>
+                                                </span>
+                                            </div>
+                                            <ProgressBar percent={row.percent_complete} />
+                                            {row.missing_students?.length > 0 && (
+                                                <p className="text-xs text-amber-700 mt-1">
+                                                    Missing: {row.missing_students.slice(0, 6).map(m => m.name).join(', ')}
+                                                    {row.missing_students.length > 6 ? ` and ${row.missing_students.length - 6} more` : ''}
+                                                </p>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </section>
+
+                            {metrics.report_prep?.length > 0 && (
+                                <section className="card p-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                        <h3 className="font-semibold text-slate-800">Report-card preparation</h3>
+                                        <Link href="/teacher/report-cards" className="text-xs text-blue-700 hover:underline">Open workspace →</Link>
+                                    </div>
+                                    <div className="space-y-3">
+                                        {metrics.report_prep.map(row => (
+                                            <div key={`${row.exam_session_id}-${row.class_id}`}>
+                                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                                    <span className="font-medium text-slate-800">{row.class_name} · {row.exam_session_name}</span>
+                                                    <span className="text-slate-500 capitalize">
+                                                        {row.prep_status.replace('_', ' ')} · {row.missing_entries} mark(s) missing
+                                                    </span>
+                                                </div>
+                                                <ProgressBar percent={row.percent_complete} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
+
+                            {metrics.class_teacher_extras?.length > 0 && (
+                                <section className="card p-5">
+                                    <h3 className="font-semibold text-slate-800 mb-3">Class teacher overview</h3>
+                                    <div className="space-y-4">
+                                        {metrics.class_teacher_extras.map(row => (
+                                            <div key={row.class_id} className="border-b border-slate-100 pb-4 last:border-0 last:pb-0">
+                                                <p className="font-medium text-slate-800 text-sm">
+                                                    {row.class_name} · {row.students} student(s) · register marked on {row.attendance_days_marked} day(s) this term
+                                                </p>
+                                                <p className="text-sm text-slate-600 mt-1">
+                                                    Academic completeness: {row.academic_entered}/{row.academic_expected} marks
+                                                    ({row.academic_percent}%) · {row.academic_missing} missing
+                                                </p>
+                                                {row.subject_submission_progress?.length > 0 && (
+                                                    <p className="text-xs text-slate-500 mt-1">
+                                                        Subjects: {row.subject_submission_progress.map(sp =>
+                                                            `${sp.subject_name} ${sp.entered}/${sp.expected} (${sp.submission_status})`).join(' · ')}
+                                                    </p>
+                                                )}
+                                                {row.repeated_absences?.length > 0 && (
+                                                    <p className="text-sm text-red-700 mt-1">
+                                                        Repeated absences (3+ in 30 days):{' '}
+                                                        {row.repeated_absences.map(r => `${r.name} (${r.absences})`).join(', ')}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                <Deadlines items={metrics.deadlines} />
+                                <Announcements items={metrics.announcements} />
+                            </div>
+                            <QuickActions actions={metrics.quick_actions} />
+                        </>
                     )}
                 </div>
             </AdminLayout>

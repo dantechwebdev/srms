@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { formatNaira } from '../../hooks/useCurrency'
+import { ActionCenter, Announcements, AttendanceToday, Deadlines, QuickActions, ReportProgress } from '../../components/dashboard/MetricSections'
 
 function StatCard({ label, value, sub, color = 'blue', href }) {
     const colors = {
@@ -117,7 +118,7 @@ function LifecycleCard({ lifecycle }) {
     )
 }
 
-export default function Dashboard({ stats, recent_sessions, attendance_trend, term_label, fees, system_health, setup, lifecycle }) {
+export default function Dashboard({ stats, recent_sessions, attendance_trend, term_label, fees, system_health, setup, lifecycle, metrics }) {
     const attColor = stats?.attendance_pct >= 90 ? 'green' : stats?.attendance_pct >= 75 ? 'amber' : 'red'
 
     return (
@@ -128,7 +129,11 @@ export default function Dashboard({ stats, recent_sessions, attendance_trend, te
                     <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                             <span className="badge-blue capitalize">{term_label}</span>
-                            <span className="text-xs text-slate-500">Current academic period</span>
+                            <span className="text-xs text-slate-500">
+                                {metrics?.context?.session?.name ?? 'Current academic period'}
+                                {metrics?.term_stage?.label ? ` · ${metrics.term_stage.label}` : ''}
+                                {metrics?.totals ? ` · ${metrics.totals.levels_active} active level(s)` : ''}
+                            </span>
                         </div>
                         {system_health && (
                             <span className={`${HEALTH_BADGE_CLASS[system_health.status] ?? 'badge-gray'} text-xs capitalize`}>
@@ -169,12 +174,60 @@ export default function Dashboard({ stats, recent_sessions, attendance_trend, te
                     </div>
 
                     {fees && (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <StatCard label="Billed This Term"     value={formatNaira(fees.total_billed)}      color="blue" href="/admin/fees/summary" />
-                            <StatCard label="Outstanding"          value={formatNaira(fees.total_outstanding)} color="red"  href="/admin/fees/invoices" />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                            <StatCard label="Invoiced This Term"   value={formatNaira(fees.invoiced ?? fees.total_billed)} color="blue" href="/admin/fees/summary"
+                                sub={fees.invoice_count !== undefined ? `${fees.invoice_count} invoice(s)` : undefined} />
+                            <StatCard label="Collected"            value={formatNaira(fees.collected)} color="green" href="/admin/fees/summary"
+                                sub={fees.collection_pct !== null && fees.collection_pct !== undefined ? `${fees.collection_pct}% of invoiced` : undefined} />
+                            <StatCard label="Outstanding"          value={formatNaira(fees.outstanding ?? fees.total_outstanding)} color="red" href="/admin/fees/invoices" />
                             <StatCard label="Overdue Invoices"     value={fees.overdue_count}                  color="amber" href="/admin/fees/invoices?status=overdue" />
                         </div>
                     )}
+
+                    {metrics?.per_level?.length > 0 && (
+                        <section className="card p-5 overflow-x-auto">
+                            <h3 className="font-semibold text-slate-800 mb-3">School levels</h3>
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="border-b text-left text-slate-500">
+                                        <th className="py-2 pr-4">Level</th><th className="py-2 pr-4">Students</th>
+                                        <th className="py-2 pr-4">Teachers</th><th className="py-2 pr-4">Classes</th>
+                                        <th className="py-2 pr-4">Attendance today</th><th className="py-2">Report progress</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {metrics.per_level.map(level => (
+                                        <tr key={level.id} className="border-b last:border-0">
+                                            <td className="py-2.5 pr-4 font-medium text-slate-800">
+                                                {level.name} {!level.is_active && <span className="badge-gray text-xs ml-1">inactive</span>}
+                                            </td>
+                                            <td className="py-2.5 pr-4">{level.students}</td>
+                                            <td className="py-2.5 pr-4">{level.teachers}</td>
+                                            <td className="py-2.5 pr-4">{level.classes}</td>
+                                            <td className="py-2.5 pr-4">
+                                                {level.attendance_today_pct !== null ? `${level.attendance_today_pct}%` : '—'}
+                                                <span className="text-slate-400"> ({level.classes_marked}/{level.classes_total} classes)</span>
+                                            </td>
+                                            <td className="py-2.5">
+                                                {level.report_percent_entered}% marks · {level.report_cards_published}/{level.report_cards_total} published
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </section>
+                    )}
+
+                    {metrics && (
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                            <AttendanceToday attendance={metrics.attendance_today} title="Attendance monitoring — today" />
+                            <ReportProgress report={metrics.report_progress} />
+                            <ActionCenter title="Pending actions & alerts"
+                                items={(metrics.alerts ?? []).map(a => ({ text: a.text, href: a.href }))} />
+                            <Deadlines items={metrics.deadlines} />
+                        </div>
+                    )}
+                    <Announcements items={metrics?.announcements} />
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         {attendance_trend?.length > 0 && (
@@ -212,21 +265,24 @@ export default function Dashboard({ stats, recent_sessions, attendance_trend, te
                         </div>
                     </div>
 
-                    <div className="card p-5">
-                        <h3 className="font-semibold text-slate-800 mb-4">Quick Actions</h3>
-                        <div className="flex flex-wrap gap-3">
-                            {[
-                                ['/admin/attendance',              '📋 Take Attendance'],
-                                ['/admin/students/create',         '👤 Enrol Student'],
-                                ['/admin/results/sessions/create', '📝 New Exam Session'],
-                                ['/admin/report-cards',            '📄 Report Cards'],
-                                ['/admin/pins',                    '🔑 Manage PINs'],
-                                ['/admin/promotions',              '🎓 Promotions'],
-                            ].map(([href, label]) => (
-                                <Link key={href} href={href} className="btn-secondary text-sm">{label}</Link>
-                            ))}
-                        </div>
-                    </div>
+                    {metrics?.quick_actions
+                        ? <QuickActions actions={metrics.quick_actions} />
+                        : (
+                            <div className="card p-5">
+                                <h3 className="font-semibold text-slate-800 mb-4">Quick Actions</h3>
+                                <div className="flex flex-wrap gap-3">
+                                    {[
+                                        ['/admin/setup',                   'Setup wizard'],
+                                        ['/admin/attendance',              'Take Attendance'],
+                                        ['/admin/students/create',         'Enrol Student'],
+                                        ['/admin/results/sessions/create', 'New Exam Session'],
+                                        ['/admin/report-cards',            'Report Cards'],
+                                    ].map(([href, label]) => (
+                                        <Link key={href} href={href} className="btn-secondary text-sm">{label}</Link>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                 </div>
             </AdminLayout>
         </>

@@ -22,6 +22,7 @@ class UpdateAttendanceRequest extends FormRequest
         return [
             'status'  => ['required', Rule::enum(AttendanceStatus::class)],
             'remarks' => ['nullable', 'string', 'max:255'],
+            'reason'  => ['nullable', 'string', 'max:500'],
         ];
     }
 }

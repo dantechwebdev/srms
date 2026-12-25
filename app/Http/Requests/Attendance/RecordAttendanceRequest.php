@@ -24,6 +24,9 @@ class RecordAttendanceRequest extends FormRequest
             'entries'               => ['required', 'array', 'min:1'],
             'entries.*.status'      => ['required', Rule::enum(AttendanceStatus::class)],
             'entries.*.remarks'     => ['nullable', 'string', 'max:255'],
+            'allow_non_school_day'  => ['boolean'],
+            'override_reason'       => ['nullable', 'string', 'max:500', 'required_if:allow_non_school_day,true'],
+            'correction_reason'     => ['nullable', 'string', 'max:500'],
         ];
     }
 

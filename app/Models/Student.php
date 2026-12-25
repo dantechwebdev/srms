@@ -15,7 +15,7 @@ class Student extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $appends = ['full_name', 'age'];
+    protected $appends = ['full_name', 'age', 'photo_url'];
 
     protected $hidden = ['active_external_registration_number'];
 
@@ -148,5 +148,13 @@ class Student extends Model
     public function getAgeAttribute(): int
     {
         return $this->date_of_birth->age;
+    }
+
+    /** Authorized serving URL (ProfileImageController), null when no photo. */
+    public function getPhotoUrlAttribute(): ?string
+    {
+        return $this->photo_path
+            ? "/students/{$this->id}/photo?v=" . substr(md5($this->photo_path), 0, 8)
+            : null;
     }
 }
