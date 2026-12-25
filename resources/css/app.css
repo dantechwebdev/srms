@@ -190,3 +190,12 @@
 .srms-auth-orb-one{width:560px;height:560px;right:-230px;top:8%;box-shadow:0 0 0 70px rgb(153 246 228 / .025),0 0 0 140px rgb(153 246 228 / .02)}
 .srms-auth-orb-two{width:260px;height:260px;left:-150px;bottom:-110px;background:rgb(45 212 191 / .05)}
 .srms-auth-card{box-shadow:0 20px 55px rgb(15 35 45 / .055)}
+
+
+/* Keep legacy page utilities inside the new SRMS teal identity. */
+.text-blue-700{color:#0f766e}.text-blue-800{color:#115e59}
+.bg-blue-50{background-color:#effaf7}.bg-blue-100{background-color:#d8f3ed}
+.bg-blue-700{background-color:#0f766e}.bg-blue-800{background-color:#115e59}
+.border-blue-100{border-color:#d8eee8}.border-blue-200{border-color:#b8e2d8}
+.hover\\:bg-blue-800:hover{background-color:#115e59}
+.focus\\:ring-blue-500:focus{--tw-ring-color:#0f766e}
