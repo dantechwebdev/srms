@@ -33,21 +33,26 @@ services:
         sync: false
       - key: DB_SSLMODE
         value: require
-      - key: DB_HOST
-        sync: false
       - key: DB_PORT
         value: "5432"
-      - key: DB_DATABASE
-        sync: false
-      - key: DB_USERNAME
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
       # Initial administrator, created by the first-boot seed only.
       - key: SRMS_ADMIN_EMAIL
         sync: false
       - key: SRMS_ADMIN_PASSWORD
         sync: false
+      # Neon Object Storage (optional but recommended: uploads persist)
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_BUCKET
+        value: uploads
+      - key: AWS_REGION
+        value: us-east-2
+      - key: AWS_USE_PATH_STYLE_ENDPOINT
+        value: "true"
       - key: SESSION_DRIVER
         value: database
       - key: SESSION_SECURE_COOKIE
