@@ -28,7 +28,7 @@
     ],
     "env": {
         "APP_ENV": "production",
-        "APP_DEBUG": "false",
+        "APP_DEBUG": "true",
         "APP_CONFIG_CACHE": "/tmp/srms/config.php",
         "APP_ROUTES_CACHE": "/tmp/srms/routes.php",
         "APP_SERVICES_CACHE": "/tmp/srms/services.php",
