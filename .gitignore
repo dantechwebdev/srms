@@ -39,3 +39,5 @@ database/database.sqlite
 # Local SQLite databases and backups
 /database/*.sqlite
 /database/*.sqlite-*
+.neon
+.env.local
