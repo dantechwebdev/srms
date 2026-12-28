@@ -60,7 +60,9 @@ class TeacherDashboardController extends Controller
                 'secondary' => 'Secondary Teacher Workspace',
                 default => 'Teaching Workspace',
             },
-            'learner_term' => in_array($singleLevelCode, ['nursery', 'primary'], true) ? 'pupil' : 'student',
+            'learner_term' => in_array($singleLevelCode, ['nursery', 'primary'], true)
+                ? 'pupil'
+                : ($singleLevelCode === null && $schoolLevels->count() > 1 ? 'learner' : 'student'),
         ];
 
         // Only class teachers may take attendance. Do not advertise
