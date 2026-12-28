@@ -13,7 +13,7 @@ export default function StudentDashboard({ student, report_cards, attendance, po
             ? 'Your class, attendance and school reports.'
             : 'Your class, attendance and academic results.'
     const reportHeading = levelCode === 'nursery'
-        ? 'Published progress reports'
+        ? 'Developmental progress'
         : levelCode === 'primary'
             ? 'My school reports'
             : 'My report cards'
@@ -77,7 +77,9 @@ export default function StudentDashboard({ student, report_cards, attendance, po
 
                         {!report_cards?.length ? (
                             <p className="text-sm text-slate-500">
-                                No published reports are available yet. Your school will display them here when they are released.
+                                {levelCode === 'nursery'
+                                    ? 'Developmental observations and progress reports will appear here when your school records and publishes them.'
+                                    : 'No published reports are available yet. Your school will display them here when they are released.'}
                             </p>
                         ) : (
                             <div className="space-y-3">
@@ -106,14 +108,16 @@ export default function StudentDashboard({ student, report_cards, attendance, po
                             </div>
                         )}
 
-                        <div className="mt-4 pt-4 border-t border-slate-100">
-                            <p className="text-xs text-slate-500 mb-2">
-                                Use the report PIN provided by your school to open a published report.
-                            </p>
-                            <Link href="/portal/pin" className="btn-primary btn-sm">
-                                Enter PIN to View Report Card →
-                            </Link>
-                        </div>
+                        {levelCode !== 'nursery' && (
+                            <div className="mt-4 pt-4 border-t border-slate-100">
+                                <p className="text-xs text-slate-500 mb-2">
+                                    Use the report PIN provided by your school to open a published report.
+                                </p>
+                                <Link href="/portal/pin" className="btn-primary btn-sm">
+                                    Enter PIN to View Report Card →
+                                </Link>
+                            </div>
+                        )}
                     </div>
                 </div>
             </AdminLayout>
