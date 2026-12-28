@@ -91,6 +91,18 @@ class NurseryObservationTest extends TestCase
             'published_at' => null,
         ]);
 
+        $studentUser = User::factory()->create([
+            'role' => UserRole::Student,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+        $this->pupil->update(['user_id' => $studentUser->id]);
+
+        // A saved teacher draft is not a pupil-facing report.
+        $this->actingAs($studentUser)->get('/portal/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('developmental_reports', 0));
+
         $observationId = DB::table('developmental_observations')->value('id');
 
         $this->actingAs($this->teacherUser)
@@ -104,13 +116,6 @@ class NurseryObservationTest extends TestCase
             'status' => 'published',
             'public_summary' => $payload['public_summary'],
         ]);
-
-        $studentUser = User::factory()->create([
-            'role' => UserRole::Student,
-            'is_active' => true,
-            'force_password_change' => false,
-        ]);
-        $this->pupil->update(['user_id' => $studentUser->id]);
 
         $this->actingAs($studentUser)->get('/portal/dashboard')
             ->assertOk()
