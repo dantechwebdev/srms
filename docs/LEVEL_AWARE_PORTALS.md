@@ -63,7 +63,7 @@ Student experience:
 ## Implementation status in this branch
 
 - Teacher dashboard now receives the school levels represented by the teacher's assigned classes and current-session assignments.
-- Teacher assignments and class lists are grouped under their actual school level, so a cross-level teacher can distinguish Nursery, Primary and Secondary responsibilities.
+- Teacher assignments, class lists and pending attendance actions are grouped or labelled by their actual school level, so a cross-level teacher can distinguish Nursery, Primary and Secondary responsibilities.
 - Teacher workspace headings and learner terminology adapt to the assigned level; cross-level teachers use neutral learner terminology.
 - Student dashboard receives the student's authoritative school-level context and uses pupil-facing or student-facing portal language.
 - Student portal orientation and published-report headings adapt to Nursery, Primary or Secondary.
