@@ -62,10 +62,13 @@ Student experience:
 
 ## Implementation status in this branch
 
-- Teacher dashboard now receives the school levels represented by the teacher's class assignments and shows level-aware workspace terminology.
-- Student dashboard now receives the student's authoritative school-level context and distinguishes pupil-facing from secondary student-facing portal language.
+- Teacher dashboard now receives the school levels represented by the teacher's assigned classes and current-session assignments.
+- Teacher assignments and class lists are grouped under their actual school level, so a cross-level teacher can distinguish Nursery, Primary and Secondary responsibilities.
+- Teacher workspace headings and learner terminology adapt to the assigned level; cross-level teachers use neutral learner terminology.
+- Student dashboard receives the student's authoritative school-level context and uses pupil-facing or student-facing portal language.
+- Student portal orientation and published-report headings adapt to Nursery, Primary or Secondary.
 - Class and assignment queries load the relevant SchoolLevel relation for these experiences.
-- Cross-level teachers use neutral learner terminology rather than incorrectly calling every learner a pupil or student.
+- These changes reuse existing data and workflows. They do not claim that Nursery developmental observations or milestones have been implemented.
 
 ## Next implementation phases
 
@@ -73,8 +76,9 @@ Student experience:
 2. Define and implement Nursery learning observations, developmental milestones and progress reporting as explicit domain workflows, including permissions and tests.
 3. Refine Primary class-teacher and subject-assessment workflows without assuming all primary teachers have identical assignments.
 4. Refine Secondary subject-teacher, class-teacher, timetable and assessment workflows.
-5. Add level-isolation and cross-level-teacher tests, plus student enrolment-level authorization tests.
-6. Validate each experience at Android portrait widths and desktop widths.
+5. Make dashboard metrics and action-centre items level-aware rather than combining unrelated responsibilities for cross-level teachers.
+6. Add level-isolation and cross-level-teacher tests, plus student enrolment-level authorization tests.
+7. Validate each experience at Android portrait widths and desktop widths.
 
 ## Acceptance criteria
 
