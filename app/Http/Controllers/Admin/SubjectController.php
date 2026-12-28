@@ -41,7 +41,7 @@ class SubjectController extends Controller
     public function create(): Response
     {
         return Inertia::render('Subjects/Create', [
-            'schoolLevels' => SchoolLevel::active()->orderBy('sort_order')->get(['id', 'code', 'name']),
+            'schoolLevels' => \App\Support\LevelModule::ownLevelOptions(),
         ]);
     }
 
@@ -72,7 +72,7 @@ class SubjectController extends Controller
     {
         return Inertia::render('Subjects/Edit', [
             'subject' => $subject->load('schoolLevel'),
-            'schoolLevels' => SchoolLevel::orderBy('sort_order')->get(['id', 'code', 'name']),
+            'schoolLevels' => \App\Support\LevelModule::ownLevelOptions(),
         ]);
     }
 

@@ -619,3 +619,10 @@ not weakened; several became stronger (403 -> 404 invisibility).
 - MySQL 8 execution must be confirmed in an environment with MySQL; the
   migration uses portable schema-builder operations and standard
   `UPDATE ... (SELECT ...)` backfills with no Postgres-only syntax.
+- Module purity (2026-12-28, Reginald): level selectors no longer exist
+  inside a module — class/subject/learner forms show the account's
+  selected level locked, payloads contain only that level, and every
+  class/subject/teacher/learner/stream/term/session `exists` validation
+  is module-scoped (`LevelModule::existsInModule`), so cross-module ids
+  are rejected on submit, not merely hidden. Teacher eligibility is
+  likewise locked to the actor's module (Secondary: JSS/SSS sections).

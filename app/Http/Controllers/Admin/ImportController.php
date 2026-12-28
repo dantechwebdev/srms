@@ -42,7 +42,7 @@ class ImportController extends Controller
     {
         $validated = $request->validate([
             'entity'          => ['required', Rule::in(CsvImportService::ENTITIES)],
-            'exam_session_id' => ['nullable', 'integer', 'exists:exam_sessions,id'],
+            'exam_session_id' => ['nullable', 'integer', \App\Support\LevelModule::existsInModule('exam_sessions')],
             // Extension + size guard; content is parsed as CSV regardless
             // of the client-supplied mime type.
             'file'            => ['required', 'file', 'max:5120', 'extensions:csv,txt'],
@@ -85,7 +85,7 @@ class ImportController extends Controller
     {
         $validated = $request->validate([
             'entity'          => ['required', Rule::in(CsvImportService::ENTITIES)],
-            'exam_session_id' => ['nullable', 'integer', 'exists:exam_sessions,id'],
+            'exam_session_id' => ['nullable', 'integer', \App\Support\LevelModule::existsInModule('exam_sessions')],
             'rows'            => ['required', 'array', 'min:1', 'max:' . CsvImportService::MAX_ROWS],
             'rows.*'          => ['array'],
         ]);

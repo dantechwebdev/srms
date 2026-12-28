@@ -5,7 +5,10 @@ namespace App\Support;
 use App\Enums\UserRole;
 use App\Models\SchoolLevel;
 use App\Models\User;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 /**
  * The level-module context: the single source of truth for "which
@@ -187,6 +190,54 @@ final class LevelModule
         $id = self::currentLevelId();
 
         return $id ? SchoolLevel::find($id) : null;
+    }
+
+    /**
+     * Module-scoped exists validation. Plain `exists:table,id` queries
+     * the database directly and bypasses the LevelScoped global scope,
+     * so a manipulated cross-module id would pass validation. This rule
+     * only accepts records belonging to the authenticated actor's own
+     * module (derived server-side); with no actor module it fails
+     * closed. Legacy null-level calendar rows stay acceptable, matching
+     * the global scope.
+     */
+    public static function existsInModule(string $table): Exists
+    {
+        $levelId = self::currentLevelId();
+
+        return Rule::exists($table, 'id')->where(function (QueryBuilder $query) use ($table, $levelId): void {
+            if ($levelId === null) {
+                $query->whereRaw('1 = 0');
+                return;
+            }
+
+            match ($table) {
+                // Relation-scoped: module inherited via parent record.
+                'streams', 'exam_sessions' => $query->whereExists(fn (QueryBuilder $sub) => $sub
+                    ->selectRaw('1')->from('school_classes')
+                    ->whereColumn('school_classes.id', $table.'.class_id')
+                    ->where('school_classes.school_level_id', $levelId)),
+                'invoices' => $query->whereExists(fn (QueryBuilder $sub) => $sub
+                    ->selectRaw('1')->from('students')
+                    ->whereColumn('students.id', 'invoices.student_id')
+                    ->where('students.school_level_id', $levelId)),
+                // Legacy school-wide calendar rows remain readable.
+                'terms', 'academic_sessions' => $query->where(
+                    fn (QueryBuilder $q) => $q->where($table.'.school_level_id', $levelId)
+                        ->orWhereNull($table.'.school_level_id')),
+                default => $query->where($table.'.school_level_id', $levelId),
+            };
+        });
+    }
+
+    /** Selector payload containing only the actor's own module level. */
+    public static function ownLevelOptions(): \Illuminate\Support\Collection
+    {
+        $levelId = self::currentLevelId();
+
+        return $levelId
+            ? SchoolLevel::whereKey($levelId)->get(['id', 'code', 'name'])
+            : collect();
     }
 
     /** Payload shared with the frontend shell for module-aware UI. */

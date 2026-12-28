@@ -85,8 +85,8 @@ class ResultEntryController extends Controller
     public function entrySheet(Request $request, ExamSession $session): Response
     {
         $request->validate([
-            'subject_id' => ['required', 'exists:subjects,id'],
-            'stream_id'  => ['nullable', 'exists:streams,id'],
+            'subject_id' => ['required', \App\Support\LevelModule::existsInModule('subjects')],
+            'stream_id'  => ['nullable', \App\Support\LevelModule::existsInModule('streams')],
         ]);
 
         $subjectId = $request->integer('subject_id');
@@ -153,9 +153,9 @@ class ResultEntryController extends Controller
     public function submit(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'exam_session_id' => ['required', 'exists:exam_sessions,id'],
-            'subject_id' => ['required', 'exists:subjects,id'],
-            'stream_id' => ['nullable', 'exists:streams,id'],
+            'exam_session_id' => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')],
+            'subject_id' => ['required', \App\Support\LevelModule::existsInModule('subjects')],
+            'stream_id' => ['nullable', \App\Support\LevelModule::existsInModule('streams')],
         ]);
 
         $session = ExamSession::findOrFail($data['exam_session_id']);

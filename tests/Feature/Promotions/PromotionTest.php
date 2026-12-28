@@ -124,7 +124,7 @@ class PromotionTest extends TestCase
             'from_year' => 2026,
             'to_year' => 2027,
             'status' => 'promoted',
-        ])->assertNotFound();
+        ])->assertSessionHasErrors('to_class_id');
 
         $this->assertDatabaseHas('students', [
             'id' => $student->id,

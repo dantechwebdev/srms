@@ -86,9 +86,13 @@ class TeacherEligibilityTest extends TestCase
 
     public function test_secondary_eligibility_requires_junior_or_senior_selection(): void
     {
-        $teacher = Teacher::factory()->create();
+        $teacher = Teacher::factory()->create(['school_level_id' => $this->secondary->id]);
+        $secondaryAdmin = User::factory()->create([
+            'role' => UserRole::LevelAdmin, 'school_level_id' => $this->secondary->id,
+            'is_active' => true, 'force_password_change' => false,
+        ]);
 
-        $response = $this->actingAs($this->admin)->from("/admin/teachers/{$teacher->id}/eligibility")->put(
+        $response = $this->actingAs($secondaryAdmin)->from("/admin/teachers/{$teacher->id}/eligibility")->put(
             "/admin/teachers/{$teacher->id}/eligibility",
             [
                 'levels' => [

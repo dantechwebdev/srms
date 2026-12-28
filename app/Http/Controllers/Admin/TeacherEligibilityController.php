@@ -20,8 +20,8 @@ class TeacherEligibilityController extends Controller
 
         return Inertia::render('Teachers/Eligibility', [
             'teacher' => $teacher,
-            'levels' => SchoolLevel::active()->orderBy('sort_order')->get(['id', 'code', 'name']),
-            'subjects' => Subject::active()->with('schoolLevel:id,code,name')->orderBy('name')->get(['id', 'name', 'code', 'school_level_id', 'section']),
+            'levels' => \App\Support\LevelModule::ownLevelOptions(),
+            'subjects' => Subject::active()->orderBy('name')->get(['id', 'name', 'code', 'school_level_id', 'section']),
             'selectedLevels' => $teacher->levelEligibilities
                 ->groupBy('school_level_id')
                 ->map(fn ($rows) => [
@@ -38,11 +38,11 @@ class TeacherEligibilityController extends Controller
     {
         $validated = $request->validate([
             'levels' => ['present', 'array'],
-            'levels.*.school_level_id' => ['required', 'integer', 'distinct', 'exists:school_levels,id'],
+            'levels.*.school_level_id' => ['required', 'integer', 'distinct', \Illuminate\Validation\Rule::in([\App\Support\LevelModule::currentLevelId()])],
             'levels.*.sections' => ['sometimes', 'array'],
             'levels.*.sections.*' => ['string', 'in:junior,senior'],
             'subject_ids' => ['present', 'array'],
-            'subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
+            'subject_ids.*' => ['integer', 'distinct', \App\Support\LevelModule::existsInModule('subjects')],
         ]);
 
         $service->syncEligibility($teacher, $validated['levels'], $validated['subject_ids']);

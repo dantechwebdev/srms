@@ -14,10 +14,10 @@ class SaveResultsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'exam_session_id'      => ['required', 'exists:exam_sessions,id'],
-            'class_id'             => ['required', 'exists:school_classes,id'],
-            'stream_id'            => ['nullable', 'exists:streams,id'],
-            'subject_id'           => ['required', 'exists:subjects,id'],
+            'exam_session_id'      => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')],
+            'class_id'             => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
+            'stream_id'            => ['nullable', \App\Support\LevelModule::existsInModule('streams')],
+            'subject_id'           => ['required', \App\Support\LevelModule::existsInModule('subjects')],
             'entries'              => ['required', 'array', 'min:1'],
             'entries.*.score'      => ['nullable', 'numeric', 'min:0'],
             // Optional CA/exam split: both components or neither, and

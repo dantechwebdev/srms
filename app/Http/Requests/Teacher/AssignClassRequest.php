@@ -14,7 +14,7 @@ class AssignClassRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_id'        => ['required', 'exists:school_classes,id'],
+            'class_id'        => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
             'is_class_teacher' => ['boolean'],
         ];
     }

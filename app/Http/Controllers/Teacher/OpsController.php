@@ -75,8 +75,8 @@ class OpsController extends Controller
     public function savePreparation(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'exam_session_id' => ['required', 'exists:exam_sessions,id'],
-            'class_id' => ['required', 'exists:school_classes,id'],
+            'exam_session_id' => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')],
+            'class_id' => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
             'class_teacher_comment' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -97,8 +97,8 @@ class OpsController extends Controller
     public function submitPreparation(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'exam_session_id' => ['required', 'exists:exam_sessions,id'],
-            'class_id' => ['required', 'exists:school_classes,id'],
+            'exam_session_id' => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')],
+            'class_id' => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
             'class_teacher_comment' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -119,7 +119,7 @@ class OpsController extends Controller
     public function storeIssue(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'class_id' => ['required', 'exists:school_classes,id'],
+            'class_id' => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
             'category' => ['required', Rule::in(['general', 'attendance', 'academics', 'facilities', 'student_welfare', 'resources'])],
             'title' => ['required', 'string', 'max:200'],
             'description' => ['required', 'string', 'max:2000'],

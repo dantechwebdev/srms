@@ -11,8 +11,8 @@ class RecordExpenseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'expense_category_id' => ['required', 'exists:expense_categories,id'],
-            'term_id'             => ['nullable', 'exists:terms,id'],
+            'expense_category_id' => ['required', \App\Support\LevelModule::existsInModule('expense_categories')],
+            'term_id'             => ['nullable', \App\Support\LevelModule::existsInModule('terms')],
             'amount'              => ['required', 'numeric', 'min:0.01'],
             'description'         => ['required', 'string', 'max:255'],
             'incurred_on'         => ['required', 'date', 'before_or_equal:today'],

@@ -19,7 +19,7 @@ class RecordPaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'invoice_id'        => ['required', 'exists:invoices,id'],
+            'invoice_id'        => ['required', \App\Support\LevelModule::existsInModule('invoices')],
             'amount'            => ['required', 'numeric', 'min:0.01'],
             'channel'           => ['required', Rule::in(['cash', 'bank_transfer', 'card', 'online', 'other'])],
             'gateway_reference' => ['nullable', 'string', 'max:150'],

@@ -29,7 +29,7 @@ class ReportCardController extends Controller
      */
     public function index(Request $request): InertiaResponse
     {
-        $request->validate(['session_id' => ['required', 'exists:exam_sessions,id']]);
+        $request->validate(['session_id' => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')]]);
 
         $session = ExamSession::with('class')->findOrFail($request->integer('session_id'));
         $cards   = $this->service->forSession($session);
@@ -51,7 +51,7 @@ class ReportCardController extends Controller
      */
     public function generateBulk(Request $request): RedirectResponse
     {
-        $request->validate(['session_id' => ['required', 'exists:exam_sessions,id']]);
+        $request->validate(['session_id' => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')]]);
 
         $session   = ExamSession::findOrFail($request->integer('session_id'));
         $generated = $this->service->generateForSession($session, $request->user()->id);
@@ -160,7 +160,7 @@ class ReportCardController extends Controller
      */
     public function bulkLock(Request $request): RedirectResponse
     {
-        $request->validate(['session_id' => ['required', 'exists:exam_sessions,id']]);
+        $request->validate(['session_id' => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')]]);
 
         $cards = ReportCard::forSession($request->integer('session_id'))
             ->where('state', 'generated')
@@ -184,7 +184,7 @@ class ReportCardController extends Controller
      */
     public function bulkPublish(Request $request): RedirectResponse
     {
-        $request->validate(['session_id' => ['required', 'exists:exam_sessions,id']]);
+        $request->validate(['session_id' => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')]]);
 
         $cards = ReportCard::forSession($request->integer('session_id'))
             ->where('state', 'locked')

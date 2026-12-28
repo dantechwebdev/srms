@@ -24,21 +24,8 @@ export default function SubjectForm({ data, setData, errors, schoolLevels = [] }
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field label="School level" error={errors?.school_level_id} required>
-                        <Select
-                            name="school_level_id"
-                            value={data.school_level_id}
-                            onChange={e => {
-                                setData('school_level_id', e.target.value)
-                                const nextLevel = schoolLevels.find((level) => String(level.id) === e.target.value)
-                                setData('section', nextLevel?.code === 'secondary' ? '' : 'general')
-                            }}
-                            error={errors?.school_level_id}
-                        >
-                            <option value="">Choose a level</option>
-                            {schoolLevels.map(level => (
-                                <option key={level.id} value={level.id}>{level.name}</option>
-                            ))}
-                        </Select>
+                        <p className="input flex items-center bg-slate-50 font-medium text-slate-800" aria-readonly="true">{selectedLevel?.name ?? 'Your module'}</p>
+                        <p className="mt-1 text-xs text-slate-500">Locked to your module — subjects belong only to the level you selected.</p>
                     </Field>
 
                     {selectedLevel?.code === 'secondary' && (
@@ -77,7 +64,7 @@ export default function SubjectForm({ data, setData, errors, schoolLevels = [] }
                             maxLength={20}
                             className="uppercase"
                         />
-                        <p className="text-xs text-slate-400 mt-1">Use a level-specific code, e.g. JSMATH for Junior or SSMATH for Senior Mathematics.</p>
+                        {selectedLevel?.code === 'secondary' && <p className="text-xs text-slate-400 mt-1">Use a section-specific code, e.g. JSMATH for Junior or SSMATH for Senior Mathematics.</p>}
                     </Field>
 
                     <Field label="Category" error={errors?.category} required>

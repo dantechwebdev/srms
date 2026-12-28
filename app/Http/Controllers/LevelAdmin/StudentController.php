@@ -55,8 +55,8 @@ class StudentController extends Controller
             ->findOrFail($student->id);
 
         $data = $request->validate([
-            'class_id' => ['required', 'integer', 'exists:school_classes,id'],
-            'stream_id' => ['nullable', 'integer', 'exists:streams,id'],
+            'class_id' => ['required', 'integer', \App\Support\LevelModule::existsInModule('school_classes')],
+            'stream_id' => ['nullable', 'integer', \App\Support\LevelModule::existsInModule('streams')],
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 

@@ -37,7 +37,7 @@ class ClassController extends Controller
     public function create(): Response
     {
         return Inertia::render('Classes/Create', [
-            'schoolLevels' => SchoolLevel::active()->orderBy('sort_order')->get(['id', 'code', 'name']),
+            'schoolLevels' => \App\Support\LevelModule::ownLevelOptions(),
         ]);
     }
 
@@ -66,7 +66,7 @@ class ClassController extends Controller
     {
         return Inertia::render('Classes/Edit', [
             'class' => $class->load(['streams', 'schoolLevel']),
-            'schoolLevels' => SchoolLevel::orderBy('sort_order')->get(['id', 'code', 'name']),
+            'schoolLevels' => \App\Support\LevelModule::ownLevelOptions(),
         ]);
     }
 

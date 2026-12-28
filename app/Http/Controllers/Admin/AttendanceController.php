@@ -85,10 +85,10 @@ class AttendanceController extends Controller
     public function classReport(Request $request): Response
     {
         $request->validate([
-            'class_id'  => ['required', 'exists:school_classes,id'],
+            'class_id'  => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
             'from'      => ['required', 'date'],
             'to'        => ['required', 'date', 'after_or_equal:from'],
-            'stream_id' => ['nullable', 'exists:streams,id'],
+            'stream_id' => ['nullable', \App\Support\LevelModule::existsInModule('streams')],
         ]);
 
         $summary = $this->attendanceService->classSummary(

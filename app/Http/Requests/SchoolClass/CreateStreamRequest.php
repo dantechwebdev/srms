@@ -14,7 +14,7 @@ class CreateStreamRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_id'  => ['required', 'exists:school_classes,id'],
+            'class_id'  => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
             'name'      => ['required', 'string', 'max:100'],
             'capacity'  => ['required', 'integer', 'min:1', 'max:200'],
             'is_active' => ['boolean'],

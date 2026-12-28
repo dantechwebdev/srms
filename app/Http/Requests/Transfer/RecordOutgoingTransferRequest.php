@@ -12,7 +12,7 @@ class RecordOutgoingTransferRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'student_id'         => ['required', 'exists:students,id'],
+            'student_id'         => ['required', \App\Support\LevelModule::existsInModule('students')],
             'other_school_name'  => ['required', 'string', 'max:255'],
             'transfer_date'      => ['required', 'date'],
             'reason'             => ['nullable', 'string', 'max:1000'],

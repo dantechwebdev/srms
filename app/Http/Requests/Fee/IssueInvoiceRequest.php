@@ -12,8 +12,8 @@ class IssueInvoiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'student_id' => ['required', 'exists:students,id'],
-            'term_id'    => ['required', 'exists:terms,id'],
+            'student_id' => ['required', \App\Support\LevelModule::existsInModule('students')],
+            'term_id'    => ['required', \App\Support\LevelModule::existsInModule('terms')],
             'due_date'   => ['nullable', 'date'],
         ];
     }

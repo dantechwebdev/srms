@@ -11,8 +11,8 @@ class IssueClassInvoicesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_id' => ['required', 'exists:school_classes,id'],
-            'term_id'  => ['required', 'exists:terms,id'],
+            'class_id' => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
+            'term_id'  => ['required', \App\Support\LevelModule::existsInModule('terms')],
         ];
     }
 }

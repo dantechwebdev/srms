@@ -80,28 +80,19 @@ export default function StudentForm({ student, schoolLevels = [], isEdit = false
             {/* School-level allocation */}
             <section className="card p-6">
                 <h3 className="font-semibold text-slate-800 mb-2 pb-2 border-b border-slate-100">
-                    School-level Allocation
+                    Module Allocation
                 </h3>
                 {isEdit ? (
                     <div>
                         <p className="text-sm font-medium text-slate-800">{student.school_level?.name ?? 'Level not assigned'}</p>
                         <p className="mt-1 text-xs text-slate-500">
-                            Class and stream placement are managed by the assigned Level Admin. School-level transfers follow the approval workflow.
+                            Class and stream placement are managed within this module. Moving to another level is a new admission in that module.
                         </p>
                     </div>
                 ) : (
                     <Field label="School level" error={errors?.school_level_id} required>
-                        <Select
-                            name="school_level_id"
-                            value={student.school_level_id ?? ''}
-                            onChange={(e) => onSubmit('school_level_id', e.target.value)}
-                            error={errors?.school_level_id}
-                        >
-                            <option value="">Choose a school level</option>
-                            {schoolLevels.map((level) => (
-                                <option key={level.id} value={level.id}>{level.name}</option>
-                            ))}
-                        </Select>
+                        <p className="input flex items-center bg-slate-50 font-medium text-slate-800" aria-readonly="true">{schoolLevels[0]?.name ?? 'Your module'}</p>
+                        <p className="mt-1 text-xs text-slate-500">Locked to your module — admission is into the level you selected only.</p>
                     </Field>
                 )}
             </section>

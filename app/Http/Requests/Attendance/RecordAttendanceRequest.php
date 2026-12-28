@@ -19,8 +19,8 @@ class RecordAttendanceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_id'              => ['required', 'exists:school_classes,id'],
-            'stream_id'             => ['nullable', 'exists:streams,id'],
+            'class_id'              => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
+            'stream_id'             => ['nullable', \App\Support\LevelModule::existsInModule('streams')],
             'date'                  => ['required', 'date', 'before_or_equal:today'],
             'entries'               => ['required', 'array', 'min:1'],
             'entries.*.status'      => ['required', Rule::enum(AttendanceStatus::class)],

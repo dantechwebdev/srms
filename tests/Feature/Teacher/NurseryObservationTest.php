@@ -179,7 +179,7 @@ class NurseryObservationTest extends TestCase
                 'learning_area' => 'Mathematics',
                 'observation' => 'Must not be accepted in the Nursery workflow.',
             ])
-            ->assertForbidden();
+            ->assertSessionHasErrors('class_id');
 
         $this->assertDatabaseCount('developmental_observations', 0);
     }

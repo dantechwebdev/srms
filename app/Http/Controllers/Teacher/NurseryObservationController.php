@@ -293,8 +293,8 @@ class NurseryObservationController extends Controller
         ];
         if ($creating) {
             $rules = [
-                'class_id' => ['required', 'integer', 'exists:school_classes,id'],
-                'student_id' => ['required', 'integer', 'exists:students,id'],
+                'class_id' => ['required', 'integer', \App\Support\LevelModule::existsInModule('school_classes')],
+                'student_id' => ['required', 'integer', \App\Support\LevelModule::existsInModule('students')],
                 ...$rules,
             ];
         }

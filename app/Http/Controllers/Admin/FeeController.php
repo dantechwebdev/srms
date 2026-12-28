@@ -137,8 +137,8 @@ class FeeController extends Controller
     public function remindBulk(Request $request, FeeReminderService $reminders): RedirectResponse
     {
         $data = $request->validate([
-            'term_id'  => ['nullable', 'integer', 'exists:terms,id'],
-            'class_id' => ['nullable', 'integer', 'exists:school_classes,id'],
+            'term_id'  => ['nullable', 'integer', \App\Support\LevelModule::existsInModule('terms')],
+            'class_id' => ['nullable', 'integer', \App\Support\LevelModule::existsInModule('school_classes')],
         ]);
 
         $invoices = Invoice::outstanding()

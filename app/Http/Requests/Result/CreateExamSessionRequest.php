@@ -18,7 +18,7 @@ class CreateExamSessionRequest extends FormRequest
             'exam_type'  => ['required', Rule::enum(ExamType::class)],
             'term'       => ['required', Rule::enum(Term::class)],
             'year'       => ['required', 'integer', 'min:2000', 'max:2100'],
-            'class_id'   => ['required', 'exists:school_classes,id'],
+            'class_id'   => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
             'start_date' => ['nullable', 'date'],
             'end_date'   => ['nullable', 'date', 'after_or_equal:start_date'],
         ];

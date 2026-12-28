@@ -196,7 +196,7 @@ class FeeReminderTest extends TestCase
 
         $this->actingAs($levelAdmin)
             ->post(route('level-admin.fees.remind-bulk'), ['class_id' => $this->secondaryClass->id])
-            ->assertNotFound();
+            ->assertSessionHasErrors('class_id');
 
         Mail::assertNothingSent();
     }

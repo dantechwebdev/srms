@@ -105,9 +105,9 @@ class TeacherAssignmentController extends Controller
         abort_unless($levelId > 0, 403, 'Your Level Admin account is not scoped to a school level.');
 
         $data = $request->validate([
-            'teacher_id' => ['required', 'integer', 'exists:teachers,id'],
-            'class_id' => ['required', 'integer', 'exists:school_classes,id'],
-            'term_id' => ['nullable', 'integer', 'exists:terms,id'],
+            'teacher_id' => ['required', 'integer', \App\Support\LevelModule::existsInModule('teachers')],
+            'class_id' => ['required', 'integer', \App\Support\LevelModule::existsInModule('school_classes')],
+            'term_id' => ['nullable', 'integer', \App\Support\LevelModule::existsInModule('terms')],
             'replace_existing' => ['sometimes', 'boolean'],
         ]);
 
@@ -132,11 +132,11 @@ class TeacherAssignmentController extends Controller
         abort_unless($levelId > 0, 403, 'Your Level Admin account is not scoped to a school level.');
 
         $data = $request->validate([
-            'teacher_id' => ['required', 'integer', 'exists:teachers,id'],
-            'class_id' => ['required', 'integer', 'exists:school_classes,id'],
-            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
-            'stream_id' => ['nullable', 'integer', 'exists:streams,id'],
-            'term_id' => ['nullable', 'integer', 'exists:terms,id'],
+            'teacher_id' => ['required', 'integer', \App\Support\LevelModule::existsInModule('teachers')],
+            'class_id' => ['required', 'integer', \App\Support\LevelModule::existsInModule('school_classes')],
+            'subject_id' => ['required', 'integer', \App\Support\LevelModule::existsInModule('subjects')],
+            'stream_id' => ['nullable', 'integer', \App\Support\LevelModule::existsInModule('streams')],
+            'term_id' => ['nullable', 'integer', \App\Support\LevelModule::existsInModule('terms')],
         ]);
 
         $class = SchoolClass::where('school_level_id', $levelId)->findOrFail($data['class_id']);

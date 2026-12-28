@@ -64,8 +64,8 @@ class ResultController extends Controller
     public function entrySheet(Request $request, ExamSession $session): Response
     {
         $request->validate([
-            'subject_id' => ['required', 'exists:subjects,id'],
-            'stream_id'  => ['nullable', 'exists:streams,id'],
+            'subject_id' => ['required', \App\Support\LevelModule::existsInModule('subjects')],
+            'stream_id'  => ['nullable', \App\Support\LevelModule::existsInModule('streams')],
         ]);
 
         $subjectId = $request->integer('subject_id');

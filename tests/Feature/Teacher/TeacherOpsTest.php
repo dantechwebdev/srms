@@ -519,12 +519,12 @@ class TeacherOpsTest extends TestCase
         ]);
         $otherSubject = Subject::factory()->create(['name' => 'English', 'code' => 'ENG']);
 
-        // Class B is another module: invisible to this teacher (404
-        // where binding is scoped, 403 where authorization decides).
+        // Class B is another module: module-scoped validation rejects its
+        // id outright; scoped binding 404s direct record access.
         $this->actingAs($this->teacherUser)->post('/teacher/issues', [
             'class_id' => $this->classB->id, 'category' => 'general',
             'title' => 'Nope', 'description' => 'Not my class.',
-        ])->assertForbidden();
+        ])->assertSessionHasErrors('class_id');
         $this->actingAs($this->teacherUser)
             ->post("/teacher/attendance/{$foreignRecord->id}/correction", [
                 'status' => 'absent', 'reason' => 'Trying it on',
@@ -532,7 +532,7 @@ class TeacherOpsTest extends TestCase
         $this->actingAs($this->teacherUser)->post('/teacher/report-cards/draft', [
             'exam_session_id' => $exam->id, 'class_id' => $this->classB->id,
             'class_teacher_comment' => 'Nope',
-        ])->assertForbidden();
+        ])->assertSessionHasErrors('class_id');
 
         // Not assigned to teach English: cannot submit its marks.
         $this->actingAs($this->teacherUser)->post('/teacher/results/submit', [

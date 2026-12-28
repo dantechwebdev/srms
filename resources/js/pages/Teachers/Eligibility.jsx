@@ -56,8 +56,8 @@ export default function TeacherEligibility({ teacher, levels, subjects, selected
 
                     <section className="card p-6 space-y-4">
                         <div>
-                            <h3 className="font-semibold text-slate-900">School levels</h3>
-                            <p className="text-sm text-slate-500 mt-1">Select every level this teacher is qualified and approved to teach. Secondary eligibility must specify Junior, Senior, or both.</p>
+                            <h3 className="font-semibold text-slate-900">Module eligibility</h3>
+                            <p className="text-sm text-slate-500 mt-1">This teacher belongs to your module only. Secondary eligibility must specify Junior, Senior, or both.</p>
                         </div>
                         {levels.map(level => (
                             <div key={level.id} className="border border-slate-200 rounded-lg p-4 space-y-3">
@@ -92,7 +92,7 @@ export default function TeacherEligibility({ teacher, levels, subjects, selected
                                     <input className="mt-0.5" type="checkbox" checked={data.subject_ids.map(Number).includes(Number(subject.id))} onChange={e => toggleSubject(subject.id, e.target.checked)} />
                                     <span>
                                         <span className="font-medium text-slate-800">{subject.name} <span className="text-slate-400">({subject.code})</span></span>
-                                        <span className="block text-xs text-slate-500">{subject.school_level?.name ?? 'School level'}{subject.section && subject.section !== 'general' ? ` · ${subject.section}` : ''}</span>
+                                        <span className="block text-xs text-slate-500">{subject.section && subject.section !== 'general' ? subject.section : 'General'}</span>
                                     </span>
                                 </label>
                             ))}

@@ -14,8 +14,8 @@ class AssignSubjectToClassRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_id'   => ['required', 'exists:school_classes,id'],
-            'subject_id' => ['required', 'exists:subjects,id'],
+            'class_id'   => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
+            'subject_id' => ['required', \App\Support\LevelModule::existsInModule('subjects')],
         ];
     }
 }

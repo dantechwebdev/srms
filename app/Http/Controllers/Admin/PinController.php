@@ -25,7 +25,7 @@ class PinController extends Controller
     public function generate(Request $request): RedirectResponse
     {
         $request->validate([
-            'exam_session_id' => ['required', 'exists:exam_sessions,id'],
+            'exam_session_id' => ['required', \App\Support\LevelModule::existsInModule('exam_sessions')],
         ]);
 
         $session = ExamSession::findOrFail($request->integer('exam_session_id'));

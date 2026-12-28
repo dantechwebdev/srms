@@ -47,20 +47,8 @@ export default function ClassesEdit({ class: cls, schoolLevels = [] }) {
                             <Input name="name" value={data.name} onChange={e => setData('name', e.target.value)} error={errors.name} />
                         </Field>
                         <Field label="School level" error={errors.school_level_id} required>
-                            <select
-                                className={`input ${errors.school_level_id ? 'input-error' : ''}`}
-                                value={data.school_level_id}
-                                onChange={(e) => {
-                                    setData('school_level_id', e.target.value)
-                                    const nextLevel = schoolLevels.find((level) => String(level.id) === e.target.value)
-                                    setData('section', nextLevel?.code === 'secondary' ? '' : 'general')
-                                }}
-                            >
-                                <option value="">Choose a level</option>
-                                {schoolLevels.map((level) => (
-                                    <option key={level.id} value={level.id}>{level.name}</option>
-                                ))}
-                            </select>
+                            <p className="input flex items-center bg-slate-50 font-medium text-slate-800" aria-readonly="true">{selectedLevel?.name ?? 'Your module'}</p>
+                            <p className="mt-1 text-xs text-slate-500">Locked to your module — classes are created only inside the level you selected.</p>
                         </Field>
                         {selectedLevel?.code === 'secondary' && (
                             <Field label="Secondary section" error={errors.section} required>
@@ -76,7 +64,7 @@ export default function ClassesEdit({ class: cls, schoolLevels = [] }) {
                             </Field>
                         )}
                         <Field label="Level" error={errors.level}>
-                            <Input name="level" value={data.level} onChange={e => setData('level', e.target.value)} placeholder="e.g. Junior Secondary" />
+                            <Input name="level" value={data.level} onChange={e => setData('level', e.target.value)} placeholder={selectedLevel?.code === 'secondary' ? 'e.g. Junior Secondary' : 'Optional year group'} />
                         </Field>
                         <Field label="Capacity" error={errors.capacity} required>
                             <Input type="number" min={1} max={200} value={data.capacity} onChange={e => setData('capacity', e.target.value)} error={errors.capacity} />

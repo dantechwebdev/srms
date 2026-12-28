@@ -29,8 +29,8 @@ class PromotionController extends Controller
     public function bulk(Request $request): RedirectResponse
     {
         $request->validate([
-            'from_class_id' => ['required', 'exists:school_classes,id'],
-            'to_class_id'   => ['required', 'exists:school_classes,id', 'different:from_class_id'],
+            'from_class_id' => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
+            'to_class_id'   => ['required', \App\Support\LevelModule::existsInModule('school_classes'), 'different:from_class_id'],
             'from_year'     => ['required', 'integer', 'min:2000'],
             'to_year'       => ['required', 'integer', 'gte:from_year'],
             'remarks'       => ['nullable', 'string', 'max:500'],
@@ -52,8 +52,8 @@ class PromotionController extends Controller
     public function single(Request $request, Student $student): RedirectResponse
     {
         $request->validate([
-            'to_class_id'  => ['required', 'exists:school_classes,id'],
-            'to_stream_id' => ['nullable', 'exists:streams,id'],
+            'to_class_id'  => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
+            'to_stream_id' => ['nullable', \App\Support\LevelModule::existsInModule('streams')],
             'from_year'    => ['required', 'integer'],
             'to_year'      => ['required', 'integer', 'gte:from_year'],
             'status'       => ['required', 'in:promoted,repeated,graduated,withdrawn'],
@@ -79,7 +79,7 @@ class PromotionController extends Controller
     public function history(Request $request): Response
     {
         $request->validate([
-            'class_id' => ['required', 'exists:school_classes,id'],
+            'class_id' => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
             'year'     => ['nullable', 'integer'],
         ]);
 

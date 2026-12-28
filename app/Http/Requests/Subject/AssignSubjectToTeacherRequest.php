@@ -14,9 +14,9 @@ class AssignSubjectToTeacherRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'subject_id' => ['required', 'exists:subjects,id'],
-            'class_id'   => ['required', 'exists:school_classes,id'],
-            'stream_id'  => ['nullable', 'exists:streams,id'],
+            'subject_id' => ['required', \App\Support\LevelModule::existsInModule('subjects')],
+            'class_id'   => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
+            'stream_id'  => ['nullable', \App\Support\LevelModule::existsInModule('streams')],
         ];
     }
 }

@@ -11,9 +11,9 @@ class FeeStructureRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'fee_category_id' => ['required', 'exists:fee_categories,id'],
-            'class_id'        => ['required', 'exists:school_classes,id'],
-            'term_id'         => ['required', 'exists:terms,id'],
+            'fee_category_id' => ['required', \App\Support\LevelModule::existsInModule('fee_categories')],
+            'class_id'        => ['required', \App\Support\LevelModule::existsInModule('school_classes')],
+            'term_id'         => ['required', \App\Support\LevelModule::existsInModule('terms')],
             'amount'          => ['required', 'numeric', 'min:0'],
             'is_mandatory'    => ['boolean'],
         ];

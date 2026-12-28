@@ -113,7 +113,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
         $this->actingAs($this->levelAdmin)->post('/level-admin/teachers/class-teacher', [
             'teacher_id' => $teacher->id,
             'class_id' => $class->id,
-        ])->assertNotFound();
+        ])->assertSessionHasErrors(['teacher_id', 'class_id']);
 
         $this->assertDatabaseMissing('teacher_assignments', [
             'teacher_id' => $teacher->id,
