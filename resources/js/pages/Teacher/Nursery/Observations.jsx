@@ -63,7 +63,7 @@ export default function NurseryObservations({ classes = [], students = [], obser
 
                     <section className="panel space-y-3 px-4 py-4 sm:px-5">
                         <label className="block text-sm font-medium text-slate-700" htmlFor="nursery-class">Nursery class</label>
-                        <select id="nursery-class" value={selected_class_id ?? ''} onChange={event => changeClass(event.target.value)} className="form-select w-full sm:max-w-sm" disabled={!classes.length}>
+                        <select id="nursery-class" value={selected_class_id ?? ''} onChange={event => changeClass(event.target.value)} className="input w-full sm:max-w-sm" disabled={!classes.length}>
                             {classes.map(cls => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
                         </select>
                         {!classes.length && <p className="text-sm text-slate-500">No Nursery class is currently assigned to you as class teacher. Ask your Level Admin to check your class assignment.</p>}
@@ -77,38 +77,38 @@ export default function NurseryObservations({ classes = [], students = [], obser
                             </div>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <label className="block text-sm font-medium text-slate-700">Pupil
-                                    <select value={form.data.student_id} onChange={e => form.setData('student_id', e.target.value)} className="form-select mt-1 w-full" required>
+                                    <select value={form.data.student_id} onChange={e => form.setData('student_id', e.target.value)} className="input mt-1 w-full" required>
                                         <option value="">Choose a pupil</option>
                                         {students.map(pupil => <option key={pupil.id} value={pupil.id}>{pupil.first_name} {pupil.last_name} · {pupil.admission_number}</option>)}
                                     </select>
                                     {form.errors.student_id && <span className="mt-1 block text-xs text-red-600">{form.errors.student_id}</span>}
                                 </label>
                                 <label className="block text-sm font-medium text-slate-700">Date observed
-                                    <input type="date" value={form.data.observed_on} max={observed_on_default} onChange={e => form.setData('observed_on', e.target.value)} className="form-input mt-1 w-full" required />
+                                    <input type="date" value={form.data.observed_on} max={observed_on_default} onChange={e => form.setData('observed_on', e.target.value)} className="input mt-1 w-full" required />
                                     {form.errors.observed_on && <span className="mt-1 block text-xs text-red-600">{form.errors.observed_on}</span>}
                                 </label>
                             </div>
                             <label className="block text-sm font-medium text-slate-700">Learning area
-                                <input value={form.data.learning_area} onChange={e => form.setData('learning_area', e.target.value)} placeholder="e.g. Communication and language" className="form-input mt-1 w-full" maxLength={100} required />
+                                <input value={form.data.learning_area} onChange={e => form.setData('learning_area', e.target.value)} placeholder="e.g. Communication and language" className="input mt-1 w-full" maxLength={100} required />
                                 {form.errors.learning_area && <span className="mt-1 block text-xs text-red-600">{form.errors.learning_area}</span>}
                             </label>
                             <label className="block text-sm font-medium text-slate-700">What did you observe?
-                                <textarea value={form.data.observation} onChange={e => form.setData('observation', e.target.value)} rows={3} maxLength={5000} className="form-input mt-1 w-full" placeholder="Describe the activity, what the pupil did, said or demonstrated." required />
+                                <textarea value={form.data.observation} onChange={e => form.setData('observation', e.target.value)} rows={3} maxLength={5000} className="input mt-1 w-full" placeholder="Describe the activity, what the pupil did, said or demonstrated." required />
                                 {form.errors.observation && <span className="mt-1 block text-xs text-red-600">{form.errors.observation}</span>}
                             </label>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <label className="block text-sm font-medium text-slate-700">Strengths noticed
-                                    <textarea value={form.data.strengths} onChange={e => form.setData('strengths', e.target.value)} rows={2} className="form-input mt-1 w-full" />
+                                    <textarea value={form.data.strengths} onChange={e => form.setData('strengths', e.target.value)} rows={2} className="input mt-1 w-full" />
                                 </label>
                                 <label className="block text-sm font-medium text-slate-700">Suggested next steps
-                                    <textarea value={form.data.next_steps} onChange={e => form.setData('next_steps', e.target.value)} rows={2} className="form-input mt-1 w-full" />
+                                    <textarea value={form.data.next_steps} onChange={e => form.setData('next_steps', e.target.value)} rows={2} className="input mt-1 w-full" />
                                 </label>
                             </div>
                             <label className="block text-sm font-medium text-slate-700">Private teacher notes
-                                <textarea value={form.data.private_notes} onChange={e => form.setData('private_notes', e.target.value)} rows={2} className="form-input mt-1 w-full" placeholder="Visible only in the teacher workspace." />
+                                <textarea value={form.data.private_notes} onChange={e => form.setData('private_notes', e.target.value)} rows={2} className="input mt-1 w-full" placeholder="Visible only in the teacher workspace." />
                             </label>
                             <label className="block text-sm font-medium text-slate-700">Pupil-facing summary
-                                <textarea value={form.data.public_summary} onChange={e => form.setData('public_summary', e.target.value)} rows={2} className="form-input mt-1 w-full" placeholder="Write a clear, encouraging summary suitable for the pupil portal." />
+                                <textarea value={form.data.public_summary} onChange={e => form.setData('public_summary', e.target.value)} rows={2} className="input mt-1 w-full" placeholder="Write a clear, encouraging summary suitable for the pupil portal." />
                             </label>
                             <div className="flex flex-wrap items-center gap-3">
                                 <button type="submit" disabled={form.processing} className="btn-primary">{form.processing ? 'Saving…' : editingId ? 'Save revision as private draft' : 'Save private draft'}</button>
