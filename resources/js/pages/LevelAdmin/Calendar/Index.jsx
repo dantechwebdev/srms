@@ -23,7 +23,7 @@ export default function LevelCalendarIndex({ schoolLevel, session, calendars = [
                     <div className="page-header">
                         <div>
                             <h2 className="page-title">Your level calendar</h2>
-                            <p className="page-subtitle">Shared term dates are inherited unless the Super Admin has set an override for {schoolLevel?.name}.</p>
+                            <p className="page-subtitle">Your module calendar dates and holidays for {schoolLevel?.name}.</p>
                         </div>
                         <span className="badge-blue">{session?.name ?? 'No current session'}</span>
                     </div>
@@ -63,7 +63,7 @@ export default function LevelCalendarIndex({ schoolLevel, session, calendars = [
                             </div>
                             {term.notes && <div className="rounded-lg border border-slate-200 p-3 text-sm text-slate-600"><strong>Notes:</strong> {term.notes}</div>}
                         </section>
-                    )) : <section className="card p-6 text-sm text-slate-500">No terms are configured for the current academic session. Contact the Super Admin.</section>}
+                    )) : <section className="card p-6 text-sm text-slate-500">No terms are configured for the current academic session in this module yet.</section>}
                 </main>
             </div>
         </>

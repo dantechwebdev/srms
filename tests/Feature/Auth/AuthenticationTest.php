@@ -24,7 +24,7 @@ class AuthenticationTest extends TestCase
         $user = User::factory()->create([
             'email'    => 'admin@test.com',
             'password' => bcrypt('password'),
-            'role'     => UserRole::Admin,
+            'role'     => UserRole::LevelAdmin,
             'is_active' => true,
         ]);
 
@@ -33,7 +33,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response->assertRedirect('/admin/dashboard');
+        $response->assertRedirect('/level-admin/dashboard');
         $this->assertAuthenticatedAs($user);
     }
 
@@ -42,7 +42,7 @@ class AuthenticationTest extends TestCase
         User::factory()->create([
             'email'    => 'admin@test.com',
             'password' => bcrypt('correct'),
-            'role'     => UserRole::Admin,
+            'role'     => UserRole::LevelAdmin,
         ]);
 
         $response = $this->post('/login', [
@@ -59,7 +59,7 @@ class AuthenticationTest extends TestCase
         User::factory()->create([
             'email'     => 'inactive@test.com',
             'password'  => bcrypt('password'),
-            'role'      => UserRole::Admin,
+            'role'      => UserRole::LevelAdmin,
             'is_active' => false,
         ]);
 
@@ -75,7 +75,7 @@ class AuthenticationTest extends TestCase
     public function test_force_password_change_redirects_to_change_page(): void
     {
         $user = User::factory()->create([
-            'role'                  => UserRole::Admin,
+            'role'                  => UserRole::LevelAdmin,
             'is_active'             => true,
             'force_password_change' => true,
         ]);
@@ -146,7 +146,7 @@ class AuthenticationTest extends TestCase
 
     public function test_user_can_logout(): void
     {
-        $user = User::factory()->create(['role' => UserRole::Admin]);
+        $user = User::factory()->create(['role' => UserRole::LevelAdmin]);
         $this->actingAs($user);
 
         $response = $this->post('/logout');
@@ -174,7 +174,7 @@ class AuthenticationTest extends TestCase
     public function test_level_admin_can_login_with_their_login_id_and_reaches_scoped_workspace(): void
     {
         $level = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $level->update(['is_active' => true]);
+        $level->update(['is_active' => true, 'initialized_at' => now()]);
 
         $user = User::factory()->create([
             'role' => UserRole::LevelAdmin,

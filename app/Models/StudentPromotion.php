@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use App\Enums\PromotionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +11,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StudentPromotion extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'student';
     use HasFactory;
 
     protected $fillable = [

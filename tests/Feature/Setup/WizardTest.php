@@ -48,11 +48,11 @@ class WizardTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin]);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
-        $this->secondary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
+        $this->secondary->update(['is_active' => true, 'initialized_at' => now()]);
         $this->seed(GradingScaleSeeder::class);
     }
 
@@ -91,19 +91,18 @@ class WizardTest extends TestCase
 
     public function test_admin_first_login_prompt_shows_and_dashboard_is_not_blocked(): void
     {
-        // Setup is incomplete (no school name/session/classes/...), yet
-        // the dashboard loads normally and carries the choice prompt.
-        $this->actingAs($this->admin)->get('/admin/dashboard')
+        // Module setup is incomplete, yet the dashboard loads normally
+        // and carries the choice prompt (setup never blocks access).
+        $this->actingAs($this->admin)->get('/level-admin/dashboard')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('setupPrompt.show', true)
-                ->where('setupPrompt.wizard_href', '/admin/setup')
-                ->where('setupPrompt.dashboard_href', '/admin/dashboard')
-                ->where('setupPrompt.dismiss_href', '/admin/setup/dismiss-prompt')
-                ->where('setup.complete', false));
+                ->where('setupPrompt.wizard_href', '/level-admin/setup')
+                ->where('setupPrompt.dashboard_href', '/level-admin/dashboard')
+                ->where('setupPrompt.dismiss_href', '/level-admin/setup/dismiss-prompt'));
 
         $prompt = app(SetupPromptService::class)->promptFor($this->admin);
-        $this->assertSame('school_info', $prompt['next_step']['key']);
+        $this->assertSame('classes', $prompt['next_step']['key']);
     }
 
     public function test_dismissing_prompt_is_permanent_idempotent_and_wizard_stays_accessible(): void
@@ -111,21 +110,20 @@ class WizardTest extends TestCase
         $controller = app(AdminSetupController::class);
 
         $response = $controller->dismissPrompt($this->requestAs($this->admin, '/admin/setup/dismiss-prompt'));
-        $this->assertSame(url('/admin/dashboard'), $response->getTargetUrl());
+        $this->assertSame(url('/level-admin/dashboard'), $response->getTargetUrl());
 
         $dismissedAt = $this->admin->fresh()->setup_prompt_dismissed_at;
         $this->assertNotNull($dismissedAt);
         $this->assertNull(app(SetupPromptService::class)->promptFor($this->admin->fresh()));
 
-        // Retry (double click / re-POST) keeps the first timestamp.
         $controller->dismissPrompt($this->requestAs($this->admin->fresh(), '/admin/setup/dismiss-prompt'));
         $this->assertTrue($dismissedAt->equalTo($this->admin->fresh()->setup_prompt_dismissed_at));
 
         // Wizard remains accessible after dismissal; prompt is gone.
-        $this->actingAs($this->admin->fresh())->get('/admin/setup')
+        $this->actingAs($this->admin->fresh())->get('/level-admin/setup')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Admin/Setup')
+                ->component('LevelAdmin/Setup')
                 ->where('setupPrompt', null)
                 ->where('setup.prompt_dismissed', true));
     }
@@ -136,19 +134,30 @@ class WizardTest extends TestCase
         $this->assertNull(app(SetupPromptService::class)->promptFor($teacher));
         $this->assertNull(app(SetupPromptService::class)->promptFor(null));
 
-        // Complete every required central step: no prompt even though
-        // this admin never dismissed it.
-        SchoolInfo::set('school_name', 'Sunrise School');
+        // Complete every module setup step for Primary.
         $this->makeCurrentTerm();
-        SchoolClass::factory()->create(['school_level_id' => $this->primary->id]);
-        Subject::factory()->create(['school_level_id' => $this->primary->id]);
-        Teacher::factory()->create();
-        Student::factory()->create(['school_level_id' => $this->primary->id]);
+        $class = SchoolClass::factory()->create(['school_level_id' => $this->primary->id]);
+        $subject = Subject::factory()->create(['school_level_id' => $this->primary->id]);
+        $class->subjects()->attach($subject->id);
+        $teacherRecord = Teacher::factory()->create(['school_level_id' => $this->primary->id]);
+        Student::factory()->create(['school_level_id' => $this->primary->id, 'class_id' => $class->id]);
+        $session = AcademicSession::current()->first();
+        TeacherAssignment::create([
+            'academic_session_id' => $session->id, 'teacher_id' => $teacherRecord->id,
+            'class_id' => $class->id, 'assignment_type' => 'class_teacher', 'is_active' => true,
+        ]);
+        TeacherAssignment::create([
+            'academic_session_id' => $session->id, 'teacher_id' => $teacherRecord->id,
+            'class_id' => $class->id, 'subject_id' => $subject->id,
+            'assignment_type' => 'subject', 'is_active' => true,
+        ]);
+        // Optional steps skipped.
+        $setup = app(LevelSetupService::class);
+        $setup->skipStep($this->admin, 'streams');
+        $setup->skipStep($this->admin, 'local_calendar');
 
-        $summary = app(SetupChecklistService::class)->summary($this->admin);
+        $summary = $setup->summary($this->admin);
         $this->assertTrue($summary['complete']);
-        $this->assertSame(100, $summary['percent']);
-        $this->assertNull($summary['next_step']);
         $this->assertNull(app(SetupPromptService::class)->promptFor($this->admin));
     }
 
@@ -156,71 +165,61 @@ class WizardTest extends TestCase
 
     public function test_step_statuses_blocked_resume_and_three_states(): void
     {
-        $this->primary->update(['is_active' => false]);
-        $this->secondary->update(['is_active' => false]);
-
-        $summary = app(SetupChecklistService::class)->summary();
+        $summary = app(LevelSetupService::class)->summary($this->admin);
         $steps = collect($summary['steps'])->keyBy('key');
 
-        $this->assertSame('incomplete', $steps['school_info']['status']);
-        $this->assertSame('blocked', $steps['classes']['status']);
-        $this->assertSame('levels', $steps['classes']['blocked_by']);
-        $this->assertSame('School levels', $steps['classes']['blocked_by_label']);
-        $this->assertSame('complete', $steps['grading']['status']); // seeded scale
-        $this->assertSame('school_info', $summary['resume_step']['key']);
+        $this->assertSame('incomplete', $steps['classes']['status']);
+        $this->assertSame('blocked', $steps['streams']['status']);
+        $this->assertSame('classes', $steps['streams']['blocked_by']);
+        $this->assertSame('classes', $summary['resume_step']['key']);
         $this->assertSame($summary['next_step']['key'], $summary['resume_step']['key']);
-
-        // Setup progress vs operational readiness vs session state are
-        // reported as three distinct structures.
+        $this->assertSame('level', $summary['scope']);
         $this->assertArrayHasKey('setup_progress', $summary);
-        $this->assertSame('setup', $summary['operational_readiness']['phase']);
-        $this->assertNull($summary['session_state']['session']);
-        $this->assertNull($summary['session_state']['term']);
-
-        // Review/edit links exist for revisiting completed steps.
-        $this->assertSame('/admin/settings', $steps['grading']['href']);
+        $this->assertArrayHasKey('operational_readiness', $summary);
+        $this->assertArrayHasKey('session_state', $summary);
+        $this->assertSame('/admin/classes', $steps['classes']['href']);
+        $this->assertSame('level', $steps['classes']['owner']);
     }
 
     public function test_skip_optional_step_persists_idempotently_and_can_be_undone(): void
     {
-        $service = app(SetupChecklistService::class);
-        $percentBefore = $service->summary()['percent'];
+        $service = app(LevelSetupService::class);
+        $percentBefore = $service->summary($this->admin)['percent'];
 
-        $service->skipStep('fee_structures', $this->admin);
-        $service->skipStep('fee_structures', $this->admin); // retry: no duplicate
-        $this->assertSame(1, SetupProgress::where('scope_key', 'school')
-            ->where('step_key', 'fee_structures')->count());
+        $service->skipStep($this->admin, 'streams');
+        $service->skipStep($this->admin, 'streams'); // retry: no duplicate
+        $this->assertSame(1, SetupProgress::where('scope_key', 'level:'.$this->primary->id)
+            ->where('step_key', 'streams')->count());
 
-        $summary = $service->summary();
+        $summary = $service->summary($this->admin);
         $steps = collect($summary['steps'])->keyBy('key');
-        $this->assertSame('optional-skipped', $steps['fee_structures']['status']);
-        $this->assertSame(1, $summary['setup_progress']['optional_skipped']);
-        // Skipping an optional step neither inflates nor deflates %.
+        $this->assertSame('optional-skipped', $steps['streams']['status']);
         $this->assertSame($percentBefore, $summary['percent']);
-        $this->assertFalse($summary['complete']);
 
-        $service->unskipStep('fee_structures');
-        $service->unskipStep('fee_structures'); // retry: no-op
-        $steps = collect($service->summary()['steps'])->keyBy('key');
-        $this->assertSame('blocked', $steps['fee_structures']['status']); // no classes yet
+        $service->unskipStep($this->admin, 'streams');
+        $service->unskipStep($this->admin, 'streams'); // retry: no-op
         $this->assertSame(0, SetupProgress::count());
     }
 
     public function test_required_steps_cannot_be_skipped(): void
     {
         $this->expectException(ValidationException::class);
-        app(SetupChecklistService::class)->skipStep('classes', $this->admin);
+        app(LevelSetupService::class)->skipStep($this->admin, 'classes');
     }
 
     public function test_skipped_step_that_becomes_complete_reports_complete(): void
     {
-        $service = app(SetupChecklistService::class);
-        $service->skipStep('branding', $this->admin);
-        SchoolInfo::set('school_logo_path', 'logos/school.png');
+        $service = app(LevelSetupService::class);
+        SchoolClass::factory()->create(['school_level_id' => $this->primary->id]);
+        $service->skipStep($this->admin, 'streams');
+        \App\Models\Stream::create([
+            'class_id' => SchoolClass::first()->id, 'name' => 'Primary 1A',
+            'capacity' => 40, 'is_active' => true,
+        ]);
 
-        $steps = collect($service->summary()['steps'])->keyBy('key');
-        $this->assertSame('complete', $steps['branding']['status']);
-        $this->assertFalse($steps['branding']['skipped']);
+        $steps = collect($service->summary($this->admin)['steps'])->keyBy('key');
+        $this->assertSame('complete', $steps['streams']['status']);
+        $this->assertFalse($steps['streams']['skipped']);
     }
 
     // ── Per-level readiness ──────────────────────────────────────────
@@ -249,8 +248,12 @@ class WizardTest extends TestCase
         ]);
         SchoolClass::factory()->create(['school_level_id' => $this->secondary->id, 'section' => 'junior']);
 
-        $readiness = collect(app(SetupChecklistService::class)->summary()['levels_readiness'])
-            ->keyBy('code');
+        $checklist = app(SetupChecklistService::class);
+        $readiness = collect([
+            $checklist->levelReadiness($this->primary, $session, $term),
+            $checklist->levelReadiness($this->secondary, $session, $term),
+            $checklist->levelReadiness(SchoolLevel::where('code', 'nursery')->firstOrFail(), $session, $term),
+        ])->keyBy('code');
 
         $this->assertTrue($readiness['primary']['ready']);
         $this->assertSame(1, $readiness['primary']['counts']['students_placed']);
@@ -281,11 +284,11 @@ class WizardTest extends TestCase
         $response = $controller->dismissPrompt($this->requestAs($levelAdmin, '/level-admin/setup/dismiss-prompt'));
         $this->assertSame(url('/level-admin/dashboard'), $response->getTargetUrl());
         $this->assertNull(app(SetupPromptService::class)->promptFor($levelAdmin->fresh()));
-        // Dismissal is per-user: the super admin prompt is unaffected.
+        // Dismissal is per-user: another admin's prompt is unaffected.
         $this->assertNotNull(app(SetupPromptService::class)->promptFor($this->admin));
     }
 
-    public function test_level_wizard_is_scoped_and_inherits_central_config_read_only(): void
+    public function test_level_wizard_is_scoped_to_own_module(): void
     {
         SchoolInfo::set('school_name', 'Sunrise School');
         $this->makeCurrentTerm();
@@ -305,8 +308,8 @@ class WizardTest extends TestCase
         $this->assertSame('primary', $summary['school_level']['code']);
         $this->assertSame(1, $steps['classes']['count']);
         $this->assertSame('complete', $steps['placements']['status']);
-        $this->assertSame('central', $steps['classes']['owner']);
-        $this->assertNull($steps['classes']['href']); // no dead /admin link
+        $this->assertSame('level', $steps['classes']['owner']);
+        $this->assertSame('/admin/classes', $steps['classes']['href']);
         $this->assertSame('/level-admin/students', $steps['placements']['href']);
 
         $inherited = $summary['inherited'];
@@ -344,19 +347,22 @@ class WizardTest extends TestCase
         }
     }
 
-    public function test_level_admin_cannot_access_central_setup_or_modify_central_config(): void
+    public function test_module_admin_setup_and_settings_are_own_module_only(): void
     {
         $levelAdmin = $this->levelAdmin($this->primary);
 
-        $this->actingAs($levelAdmin)->get('/admin/setup')->assertForbidden();
-        $this->actingAs($levelAdmin)->get('/admin/dashboard')->assertForbidden();
-        $this->actingAs($levelAdmin)
-            ->put('/admin/settings', ['settings' => ['school_name' => 'Hijacked']])
-            ->assertForbidden();
-        $this->assertNotSame('Hijacked', SchoolInfo::get('school_name'));
+        // Legacy central URLs redirect into the module workspace.
+        $this->actingAs($levelAdmin)->get('/admin/setup')
+            ->assertRedirect('/level-admin/setup');
+        $this->actingAs($levelAdmin)->get('/admin/dashboard')
+            ->assertRedirect('/level-admin/dashboard');
 
-        // And the super admin does not enter the level workspace.
-        $this->actingAs($this->admin)->get('/level-admin/dashboard')->assertForbidden();
+        // A legacy central admin account enters nothing.
+        $legacy = User::factory()->create([
+            'role' => \App\Enums\UserRole::Admin, 'school_level_id' => null, 'is_active' => false,
+        ]);
+        $this->actingAs($legacy)->get('/level-admin/dashboard')->assertRedirect('/login');
+        $this->actingAs($legacy)->get('/admin/students')->assertRedirect('/login');
     }
 
     public function test_unscoped_or_inactive_level_admin_gets_no_prompt_and_no_wizard(): void

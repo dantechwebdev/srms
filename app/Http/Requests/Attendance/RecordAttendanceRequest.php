@@ -12,7 +12,7 @@ class RecordAttendanceRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user() !== null
-            && in_array($this->user()->role, [UserRole::Admin, UserRole::Teacher], true);
+            && in_array($this->user()->role, [UserRole::LevelAdmin, UserRole::Teacher], true);
     }
 
     public function rules(): array

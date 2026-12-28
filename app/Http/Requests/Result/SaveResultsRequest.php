@@ -8,7 +8,7 @@ class SaveResultsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return in_array($this->user()->role->value, ['admin', 'teacher'], true);
+        return in_array($this->user()->role->value, ['level_admin', 'teacher'], true);
     }
 
     public function rules(): array

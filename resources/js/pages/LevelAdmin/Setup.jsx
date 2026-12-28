@@ -36,8 +36,7 @@ export default function LevelAdminSetup({ setup }) {
                             <span className="badge-gray">Read-only</span>
                         </div>
                         <p className="text-sm text-slate-500 mt-1">
-                            Set by the Super Admin for the whole school. Your level works inside this
-                            policy; ask the Super Admin to change anything here.
+                            Shared school identity and module policy for this level.
                         </p>
                         <dl className="mt-4 grid gap-4 sm:grid-cols-2 text-sm">
                             <div>

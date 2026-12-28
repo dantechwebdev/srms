@@ -35,7 +35,7 @@ class OpsReviewController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        abort_unless(in_array($user->role, [UserRole::Admin, UserRole::LevelAdmin], true), 403);
+        abort_unless($user->role === UserRole::LevelAdmin, 403);
         $levelId = $user->role === UserRole::LevelAdmin ? (int) $user->school_level_id : null;
         if ($user->role === UserRole::LevelAdmin) {
             abort_unless($levelId > 0, 403, 'Your school-level workspace is not active.');
@@ -112,8 +112,8 @@ class OpsReviewController extends Controller
                 ];
             });
 
-        $component = $user->role === UserRole::Admin ? 'Admin/Ops' : 'LevelAdmin/Ops/Index';
-        $base = $user->role === UserRole::Admin ? '/admin/ops' : '/level-admin/ops';
+        $component = 'Admin/Ops';
+        $base = '/admin/ops';
 
         return Inertia::render($component, [
             'corrections' => $corrections,

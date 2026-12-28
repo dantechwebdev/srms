@@ -32,7 +32,7 @@ use App\Http\Controllers\Teacher\NurseryObservationController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\AcademicCalendarController;
-use App\Http\Controllers\Admin\SchoolLevelController;
+use App\Http\Controllers\Admin\AdministratorController;
 use App\Http\Controllers\Admin\StudentDashboardController;
 use App\Http\Controllers\Admin\TeacherDashboardController;
 use App\Http\Controllers\Portal\PortalController;
@@ -41,7 +41,9 @@ use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Middleware\EnforceServiceStatus;
+use App\Http\Middleware\EnsureLevelModule;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RequireRole;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +56,14 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('auth.login');
     Route::post('/login', [AuthController::class, 'login'])->name('auth.login.submit');
+
+    // Administrator registration: exactly one school level per account.
+    // Registering initializes that level's module; an already-initialized
+    // module refuses public registration (provision inside the module).
+    Route::get('/register', [RegisterController::class, 'create'])->name('auth.register');
+    Route::post('/register', [RegisterController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('auth.register.submit');
 
     // Password reset (broker tokens; generic anti-enumeration responses)
     Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
@@ -81,10 +91,13 @@ Route::middleware(['auth', ForcePasswordChange::class, EnforceServiceStatus::cla
 
 /*
 |--------------------------------------------------------------------------
-| Admin Routes
+| Module Administrator Routes (one school level)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':admin', EnforceServiceStatus::class])
+// Module operational workspace: the administrator of exactly one
+// school level. Every query inside is level-scoped server-side
+// (EnsureLevelModule + LevelScoped global scopes).
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':level_admin', EnsureLevelModule::class, EnforceServiceStatus::class])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -111,10 +124,9 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
             ->middleware('throttle:5,1')
             ->name('mail-test');
 
-        // School-level activation and Level Admin accounts
-        Route::get('/school-levels', [SchoolLevelController::class, 'index'])->name('school-levels.index');
-        Route::put('/school-levels', [SchoolLevelController::class, 'update'])->name('school-levels.update');
-        Route::post('/level-admins', [SchoolLevelController::class, 'storeAdmin'])->name('level-admins.store');
+        // Administrators of this module only (provisioned in-level).
+        Route::get('/administrators', [AdministratorController::class, 'index'])->name('administrators.index');
+        Route::post('/administrators', [AdministratorController::class, 'store'])->name('administrators.store');
 
         // Academic calendar: shared term dates with optional level overrides
         Route::get('/calendar', [AcademicCalendarController::class, 'index'])->name('calendar.index');
@@ -350,13 +362,14 @@ Route::get('/report-cards/{reportCard}/download', [ReportCardController::class, 
 | Teacher Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':teacher', EnforceServiceStatus::class])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':teacher', EnsureLevelModule::class, EnforceServiceStatus::class])
     ->prefix('teacher')
     ->name('teacher.')
     ->group(function () {
         Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
 
-        // Nursery learning observations: class-teacher-only and Nursery-only.
+        // Nursery developmental observations: Nursery-module class teachers
+        // only (EnsureLevelModule + LevelScoped + controller checks).
         Route::get('/nursery-observations', [NurseryObservationController::class, 'index'])->name('nursery-observations.index');
         Route::post('/nursery-observations', [NurseryObservationController::class, 'store'])->name('nursery-observations.store');
         Route::put('/nursery-observations/{observation}', [NurseryObservationController::class, 'update'])->name('nursery-observations.update');
@@ -388,7 +401,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
 | Level Admin Workspace
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':level_admin', EnforceServiceStatus::class])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':level_admin', EnsureLevelModule::class, EnforceServiceStatus::class])
     ->prefix('level-admin')
     ->name('level-admin.')
     ->group(function () {
@@ -419,7 +432,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
 | Student Portal Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':student', EnforceServiceStatus::class])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':student', EnsureLevelModule::class, EnforceServiceStatus::class])
     ->prefix('portal')
     ->name('student.')
     ->group(function () {

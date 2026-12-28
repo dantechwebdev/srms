@@ -148,7 +148,7 @@ class PasswordResetTest extends TestCase
         $this->post('/login', [
             'identifier' => 'admin@test.com',
             'password'   => 'NewPass123',
-        ])->assertRedirect('/admin/dashboard');
+        ])->assertRedirect('/level-admin/dashboard');
         $this->assertAuthenticatedAs($user);
     }
 

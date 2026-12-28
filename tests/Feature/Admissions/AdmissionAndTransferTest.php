@@ -22,9 +22,9 @@ class AdmissionAndTransferTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin, 'is_active' => true, 'force_password_change' => false]);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
         $this->class = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
     }
 
@@ -70,7 +70,7 @@ class AdmissionAndTransferTest extends TestCase
     {
         $payload = $this->payload();
         $payload['intended_class_id'] = null;
-        $admission = Admission::create($payload + ['reference_number' => 'ADM-APP-'.now()->year.'-9002', 'status' => 'pending']);
+        $admission = Admission::create($payload + ['school_level_id' => $this->primary->id, 'reference_number' => 'ADM-APP-'.now()->year.'-9002', 'status' => 'pending']);
         $this->actingAs($this->admin)->post('/admin/admissions/'.$admission->id.'/decide', ['decision' => 'approve'])
             ->assertSessionHasErrors('general');
         $this->assertSame('pending', $admission->fresh()->status);

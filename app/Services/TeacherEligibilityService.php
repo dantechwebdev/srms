@@ -24,6 +24,23 @@ class TeacherEligibilityService
      */
     public function syncEligibility(Teacher $teacher, array $levels, array $subjectIds = []): void
     {
+        // A teacher belongs to exactly one module. Eligibility may
+        // cover sections of that module (Secondary: JSS, SSS or both)
+        // but never another level.
+        $distinctLevels = collect($levels)->pluck('school_level_id')->map(fn ($id) => (int) $id)->unique();
+        if ($distinctLevels->count() > 1) {
+            throw ValidationException::withMessages([
+                'eligibility' => 'A teacher belongs to exactly one school level. '
+                    .'Secondary teachers may cover Junior, Senior, or both sections of Secondary.',
+            ]);
+        }
+        if ($teacher->school_level_id && $distinctLevels->isNotEmpty()
+            && (int) $distinctLevels->first() !== (int) $teacher->school_level_id) {
+            throw ValidationException::withMessages([
+                'eligibility' => 'This teacher belongs to another school-level module and cannot be made eligible here.',
+            ]);
+        }
+
         DB::transaction(function () use ($teacher, $levels, $subjectIds): void {
             $levelRows = [];
 
@@ -137,6 +154,12 @@ class TeacherEligibilityService
 
         $levelId = (int) $class->school_level_id;
         $section = $class->section ?: 'general';
+
+        if ($teacher->school_level_id && (int) $teacher->school_level_id !== $levelId) {
+            throw ValidationException::withMessages([
+                'teacher_id' => 'This teacher belongs to another school-level module.',
+            ]);
+        }
 
         $eligible = DB::table('teacher_level_eligibilities')
             ->where('teacher_id', $teacher->id)

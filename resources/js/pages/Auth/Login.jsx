@@ -86,8 +86,14 @@ export default function Login() {
                         </form>
                     </div>
 
-                    <p className="text-center text-xs text-slate-400 mt-6">
-                        Contact your administrator if you cannot access your account.
+                    <p className="text-center text-sm text-slate-500 mt-6">
+                        Setting up a school level?{' '}
+                        <Link href="/register" className="text-blue-700 hover:text-blue-800 font-medium">
+                            Register as its administrator
+                        </Link>
+                    </p>
+                    <p className="text-center text-xs text-slate-400 mt-3">
+                        Contact your level administrator if you cannot access your account.
                     </p>
                 </div>
             </div>

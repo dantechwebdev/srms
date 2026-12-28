@@ -76,7 +76,7 @@ class ProfileImageController extends Controller
 
     public function storeLogo(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->role === UserRole::Admin, 403);
+        abort_unless($request->user()->role === UserRole::LevelAdmin, 403);
         $this->images->setLogo($this->validatedImage($request));
 
         return back()->with('success', 'School logo updated.');
@@ -84,7 +84,7 @@ class ProfileImageController extends Controller
 
     public function destroyLogo(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->role === UserRole::Admin, 403);
+        abort_unless($request->user()->role === UserRole::LevelAdmin, 403);
         $this->images->removeLogo();
 
         return back()->with('success', 'School logo removed.');

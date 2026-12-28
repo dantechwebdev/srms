@@ -24,7 +24,7 @@ class StudentServiceTest extends TestCase
         parent::setUp();
         $this->service = app(StudentService::class);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
     }
 
     private function makeDTO(array $overrides = []): CreateStudentDTO

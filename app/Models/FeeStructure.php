@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +19,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class FeeStructure extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'class';
     use HasFactory;
 
     protected $fillable = ['fee_category_id', 'class_id', 'term_id', 'amount', 'is_mandatory'];

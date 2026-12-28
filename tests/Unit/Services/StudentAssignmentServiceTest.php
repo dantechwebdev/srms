@@ -28,7 +28,7 @@ class StudentAssignmentServiceTest extends TestCase
         parent::setUp();
 
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
 
         $this->levelAdmin = User::factory()->create([
             'role' => UserRole::LevelAdmin,
@@ -100,7 +100,7 @@ class StudentAssignmentServiceTest extends TestCase
     public function test_level_admin_cannot_assign_a_student_or_class_from_another_level(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $secondary->update(['is_active' => true]);
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
         $student = Student::factory()->create(['school_level_id' => $secondary->id]);
         $class = SchoolClass::factory()->create(['school_level_id' => $secondary->id, 'section' => 'junior']);
 

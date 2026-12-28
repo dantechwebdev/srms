@@ -26,8 +26,8 @@ class DocumentPolicy
 
     public function view(User $user, Document $document): bool
     {
-        if ($user->role === UserRole::Admin) {
-            return true;
+        if ($user->role === UserRole::LevelAdmin) {
+            return (int) $user->school_level_id === (int) $document->school_level_id;
         }
 
         if ($document->visibility === 'public') {
@@ -35,7 +35,7 @@ class DocumentPolicy
         }
 
         if ($document->visibility === 'staff') {
-            return in_array($user->role, [UserRole::Admin, UserRole::Teacher], true);
+            return in_array($user->role, [UserRole::LevelAdmin, UserRole::Teacher], true);
         }
 
         // owner_only: the document's own student or teacher owner.
@@ -54,11 +54,12 @@ class DocumentPolicy
 
     public function create(User $user): bool
     {
-        return $user->role === UserRole::Admin;
+        return $user->role === UserRole::LevelAdmin;
     }
 
     public function delete(User $user, Document $document): bool
     {
-        return $user->role === UserRole::Admin;
+        return $user->role === UserRole::LevelAdmin
+            && (int) $user->school_level_id === (int) $document->school_level_id;
     }
 }

@@ -121,7 +121,7 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                     <Panel title="Level boundaries">
                         <p className="max-w-3xl text-sm leading-6 text-slate-600">
                             You manage day-to-day operations within {schoolLevel.name}. School-wide records and level
-                            transfers remain under Super Admin control.
+                            transfers are handled inside this module.
                         </p>
                     </Panel>
                 </div>

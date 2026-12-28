@@ -32,12 +32,19 @@ class NurseryObservationTest extends TestCase
         $this->nursery = SchoolLevel::where('code', 'nursery')->firstOrFail();
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
 
+        // Module architecture: the Nursery module is initialized and the
+        // teacher belongs to exactly that module.
+        $this->nursery->update(['is_active' => true, 'initialized_at' => now()]);
         $this->teacherUser = User::factory()->create([
             'role' => UserRole::Teacher,
+            'school_level_id' => $this->nursery->id,
             'is_active' => true,
             'force_password_change' => false,
         ]);
-        $this->teacher = Teacher::factory()->create(['user_id' => $this->teacherUser->id]);
+        $this->teacher = Teacher::factory()->create([
+            'user_id' => $this->teacherUser->id,
+            'school_level_id' => $this->nursery->id,
+        ]);
 
         $this->nurseryClass = SchoolClass::factory()->create([
             'name' => 'Nursery 2',
@@ -93,6 +100,7 @@ class NurseryObservationTest extends TestCase
 
         $studentUser = User::factory()->create([
             'role' => UserRole::Student,
+            'school_level_id' => $this->nursery->id,
             'is_active' => true,
             'force_password_change' => false,
         ]);

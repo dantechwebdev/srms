@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use App\Enums\StudentStatus;
 use App\Enums\Gender;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Student extends Model
 {
+    use LevelScoped;
     use HasFactory, SoftDeletes;
 
     protected $appends = ['full_name', 'age', 'photo_url'];

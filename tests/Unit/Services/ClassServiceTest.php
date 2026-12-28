@@ -24,7 +24,7 @@ class ClassServiceTest extends TestCase
         parent::setUp();
         $this->service = app(ClassService::class);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
     }
 
     public function test_create_class(): void

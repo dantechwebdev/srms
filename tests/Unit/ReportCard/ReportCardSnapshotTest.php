@@ -42,7 +42,7 @@ class ReportCardSnapshotTest extends TestCase
 
     public function test_verify_detects_tampered_snapshot(): void
     {
-        $admin   = User::factory()->create(['role' => UserRole::Admin]);
+        $admin   = User::factory()->create(['role' => UserRole::LevelAdmin]);
         $class   = SchoolClass::factory()->create();
         $session = ExamSession::create([
             'name' => 'Test', 'exam_type' => ExamType::EndTerm,

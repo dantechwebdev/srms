@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react'
+import { Head, Link, useForm, usePage } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import StudentForm from '../../components/students/StudentForm'
 
@@ -11,7 +11,10 @@ const DEFAULTS = {
 }
 
 export default function StudentsCreate({ schoolLevels = [] }) {
-    const { data, setData, post, processing, errors } = useForm(DEFAULTS)
+    const { module: levelModule } = usePage().props
+    const learner = levelModule?.learner_label ?? 'Student'
+    const learnerTerm = levelModule?.learner_term ?? 'student'
+    const { data, setData, post, processing, errors } = useForm({ ...DEFAULTS, school_level_id: levelModule?.id ?? '' })
 
     const submit = (e) => {
         e.preventDefault()
@@ -20,18 +23,18 @@ export default function StudentsCreate({ schoolLevels = [] }) {
 
     return (
         <>
-            <Head title="Enrol Student" />
-            <AdminLayout title="Enrol Student">
+            <Head title={`Enrol ${learner}`} />
+            <AdminLayout title={`Enrol ${learner}`}>
                 <form onSubmit={submit} className="max-w-4xl space-y-5">
                     <div className="page-header">
                         <div>
-                            <h2 className="page-title">Enrol a new student</h2>
-                            <p className="page-subtitle">Fill in the student's details to create their record.</p>
+                            <h2 className="page-title">Enrol a new {learnerTerm}</h2>
+                            <p className="page-subtitle">Fill in the {learnerTerm}'s details to create their record.</p>
                         </div>
                         <div className="flex gap-3">
                             <Link href="/admin/students" className="btn-secondary">Cancel</Link>
                             <button type="submit" disabled={processing} className="btn-primary">
-                                {processing ? 'Saving…' : 'Enrol Student'}
+                                {processing ? 'Saving…' : `Enrol ${learner}`}
                             </button>
                         </div>
                     </div>
@@ -53,7 +56,7 @@ export default function StudentsCreate({ schoolLevels = [] }) {
                     <div className="flex justify-end gap-3 pb-6">
                         <Link href="/admin/students" className="btn-secondary">Cancel</Link>
                         <button type="submit" disabled={processing} className="btn-primary">
-                            {processing ? 'Saving…' : 'Enrol Student'}
+                            {processing ? 'Saving…' : `Enrol ${learner}`}
                         </button>
                     </div>
                 </form>

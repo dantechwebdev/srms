@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react'
+import { Head, Link, router, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { StatusBadge, ConfirmModal } from '../../components/ui'
@@ -16,6 +16,9 @@ function InfoRow({ label, value }) {
 }
 
 export default function StudentsShow({ student }) {
+    const { module: levelModule } = usePage().props
+    const learner = levelModule?.learner_label ?? 'Student'
+    const learners = levelModule?.learner_label_plural ?? 'Students'
     const [showDelete, setShowDelete]   = useState(false)
     const [showArchive, setShowArchive] = useState(false)
 
@@ -34,7 +37,7 @@ export default function StudentsShow({ student }) {
     return (
         <>
             <Head title={student.full_name} />
-            <AdminLayout title="Student Profile">
+            <AdminLayout title={`${learner} Profile`}>
                 <div className="max-w-3xl space-y-5">
                     {/* Header card */}
                     <div className="card p-6 flex items-start gap-4">
@@ -191,7 +194,7 @@ export default function StudentsShow({ student }) {
                 <ConfirmModal
                     open={showDelete}
                     title="Delete student record"
-                    message={`Permanently delete ${student.full_name}? Students with results cannot be deleted.`}
+                    message={`Permanently delete ${student.full_name}? ${learners} with results cannot be deleted.`}
                     confirmLabel="Delete"
                     dangerous
                     onConfirm={handleDelete}

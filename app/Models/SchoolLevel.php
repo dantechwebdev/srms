@@ -19,6 +19,8 @@ class SchoolLevel extends Model
         'name',
         'is_active',
         'sort_order',
+        'initialized_at',
+        'initialized_by',
     ];
 
     protected function casts(): array
@@ -26,6 +28,7 @@ class SchoolLevel extends Model
         return [
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'initialized_at' => 'datetime',
         ];
     }
 
@@ -42,6 +45,23 @@ class SchoolLevel extends Model
     public function subjects(): HasMany
     {
         return $this->hasMany(Subject::class);
+    }
+
+    public function initializedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'initialized_by');
+    }
+
+    /** A module exists once an administrator has registered/initialized it. */
+    public function isInitialized(): bool
+    {
+        return $this->initialized_at !== null;
+    }
+
+    /** Pupil for Nursery/Primary, student for Secondary. */
+    public function learnerTerm(bool $plural = false): string
+    {
+        return \App\Support\LevelModule::learnerTerm($this->code, $plural);
     }
 
     public function scopeActive($query)

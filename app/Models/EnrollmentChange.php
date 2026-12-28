@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EnrollmentChange extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'student';
     protected $fillable = [
         'enrollment_id',
         'student_id',

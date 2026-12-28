@@ -50,6 +50,7 @@ class StudentPortalAccountService
             $temporaryPassword = Str::random(24);
 
             $user = User::create([
+                'school_level_id' => $student->school_level_id,
                 'name' => $student->full_name,
                 'email' => null,
                 'login_id' => $loginId,

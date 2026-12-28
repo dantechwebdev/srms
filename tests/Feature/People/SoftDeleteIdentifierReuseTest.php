@@ -22,7 +22,7 @@ class SoftDeleteIdentifierReuseTest extends TestCase
     public function test_deleted_subject_name_and_code_can_be_reused(): void
     {
         $level = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $level->update(['is_active' => true]);
+        $level->update(['is_active' => true, 'initialized_at' => now()]);
         $deleted = Subject::factory()->create([
             'name' => 'Mathematics',
             'code' => 'MATH',

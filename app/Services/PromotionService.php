@@ -70,7 +70,7 @@ class PromotionService
                 default => 'promoted',
             };
 
-            $previousSession = AcademicSession::where('start_year', $fromYear)->first();
+            $previousSession = $this->sessionForYear($fromYear, $student->school_level_id);
             if ($previousSession) {
                 Enrollment::where('student_id', $student->id)
                     ->where('academic_session_id', $previousSession->id)
@@ -83,6 +83,10 @@ class PromotionService
             $targetClass = $status === PromotionStatus::Graduated ? null : SchoolClass::findOrFail($toClassId);
             if ($targetClass && ! $targetClass->school_level_id) {
                 throw new InvalidArgumentException('The destination class must belong to a school level before promotion.');
+            }
+            if ($targetClass && $student->school_level_id
+                && (int) $targetClass->school_level_id !== (int) $student->school_level_id) {
+                throw new InvalidArgumentException('Promotion stays within one school-level module; use admission or transfer into the destination module.');
             }
 
             $promotion = StudentPromotion::create([
@@ -100,7 +104,7 @@ class PromotionService
             ]);
 
             if ($targetClass && in_array($status, [PromotionStatus::Promoted, PromotionStatus::Repeated], true)) {
-                $targetSession = AcademicSession::where('start_year', $toYear)->first();
+                $targetSession = $this->sessionForYear($toYear, $targetClass->school_level_id);
                 if (! $targetSession) {
                     throw new InvalidArgumentException('Create the destination academic session before approving this promotion.');
                 }
@@ -119,7 +123,7 @@ class PromotionService
                 );
             }
 
-            // Update student record
+            // Update student record (module never changes via promotion)
             $newStatus = match($status) {
                 PromotionStatus::Graduated => StudentStatus::Graduated,
                 PromotionStatus::Withdrawn => StudentStatus::Inactive,
@@ -129,12 +133,22 @@ class PromotionService
             $student->update([
                 'class_id'  => $status === PromotionStatus::Graduated ? null : $toClassId,
                 'stream_id' => $toStreamId,
-                'school_level_id' => $targetClass?->school_level_id ?? $student->school_level_id,
+                'school_level_id' => $student->school_level_id ?? $targetClass?->school_level_id,
                 'status'    => $newStatus,
             ]);
 
             return $promotion;
         });
+    }
+
+    private function sessionForYear(int $startYear, ?int $levelId): ?AcademicSession
+    {
+        $candidates = AcademicSession::withoutGlobalScope('level_module')
+            ->where('start_year', $startYear)
+            ->get();
+
+        return $candidates->first(fn (AcademicSession $session) => $levelId !== null && (int) $session->school_level_id === $levelId)
+            ?? $candidates->first(fn (AcademicSession $session) => $session->school_level_id === null);
     }
 
     /**

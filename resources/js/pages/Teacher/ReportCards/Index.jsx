@@ -33,7 +33,7 @@ function PrepCard({ row }) {
                 Report cards: {row.report_cards_total} generated
                 {Object.keys(row.report_card_states ?? {}).length > 0
                     ? ` (${Object.entries(row.report_card_states).map(([s, c]) => `${s} ${c}`).join(', ')})`
-                    : ' — generation/publication stays with your Level Admin / Super Admin.'}
+                    : ' — generation/publication stays with your module administrator.'}
             </p>
             {row.return_reason && <p className="text-sm text-red-700 mt-2">Returned: {row.return_reason}</p>}
 

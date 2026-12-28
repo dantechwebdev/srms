@@ -210,7 +210,7 @@ class TeacherOpsService
     /** Block teacher edits while their marks are submitted for review. */
     public function assertTeacherCanEditResults(User $user, int $examSessionId, int $subjectId, ?int $streamId): void
     {
-        if ($user->role === UserRole::Admin) {
+        if ($user->role === UserRole::LevelAdmin) {
             return;
         }
 
@@ -460,15 +460,11 @@ class TeacherOpsService
     }
 
     /**
-     * Reviewers: Super Admin anywhere; Level Admin only inside their own
-     * school level. A record with no level scope is Super-Admin-only.
+     * Reviewers: a module administrator only inside their own school
+     * level. A record with no level scope is not reviewable in-app.
      */
     public function assertReviewerScope(User $reviewer, ?int $schoolLevelId): void
     {
-        if ($reviewer->role === UserRole::Admin) {
-            return;
-        }
-
         abort_unless(
             $reviewer->role === UserRole::LevelAdmin
                 && $schoolLevelId !== null

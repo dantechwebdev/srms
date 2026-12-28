@@ -112,9 +112,13 @@ class User extends Authenticatable
         return $query->where('role', $role);
     }
 
+    /**
+     * "Admin" now means administrator of exactly one school-level
+     * module. The legacy central Super Admin role grants nothing.
+     */
     public function getIsAdminAttribute(): bool
     {
-        return $this->role === UserRole::Admin;
+        return $this->role === UserRole::LevelAdmin && $this->school_level_id !== null;
     }
 
     public function getIsLevelAdminAttribute(): bool

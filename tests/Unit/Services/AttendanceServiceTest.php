@@ -29,7 +29,7 @@ class AttendanceServiceTest extends TestCase
         parent::setUp();
         $this->service = app(AttendanceService::class);
         $this->recorder = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::LevelAdmin,
             'is_active' => true,
             'force_password_change' => false,
         ]);

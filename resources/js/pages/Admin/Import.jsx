@@ -4,13 +4,15 @@ import AdminLayout from '../../components/layout/AdminLayout'
 import { Alert, Field, Select } from '../../components/ui'
 
 const ENTITIES = [
-    { key: 'students', label: 'Students', blurb: 'Enrol many students at once, with class placement and guardian contacts. Admission numbers are generated unless you supply your own.' },
+    { key: 'students', label: 'Students', blurb: 'Enrol many learners at once, with class placement and guardian contacts. Admission numbers are generated unless you supply your own.' },
     { key: 'teachers', label: 'Teachers', blurb: 'Add many teachers at once. Each gets a portal login; temporary passwords are shown once after import.' },
-    { key: 'results', label: 'Results', blurb: 'Import scores for one exam session by admission number and subject code. Existing scores for the same student + subject are updated.' },
+    { key: 'results', label: 'Results', blurb: 'Import scores for one exam session by admission number and subject code. Existing scores for the same learner + subject are updated.' },
 ]
 
 export default function Import({ entity: initialEntity, columns, max_rows, exam_sessions, preview, result }) {
-    const { errors: pageErrors } = usePage().props
+    const { errors: pageErrors, module: levelModule } = usePage().props
+    const learners = levelModule?.learner_label_plural ?? 'Students'
+    const learnerTermPlural = levelModule?.learner_term_plural ?? 'students'
     const [entity, setEntity] = useState(preview?.entity ?? result?.entity ?? initialEntity ?? 'students')
     const [examSessionId, setExamSessionId] = useState(preview?.exam_session_id ?? '')
     const [confirming, setConfirming] = useState(false)
@@ -54,7 +56,7 @@ export default function Import({ entity: initialEntity, columns, max_rows, exam_
                             <button key={e.key} role="tab" aria-selected={entity === e.key}
                                 onClick={() => switchEntity(e.key)}
                                 className={entity === e.key ? 'btn-primary text-sm' : 'btn-secondary text-sm'}>
-                                {e.label}
+                                {e.key === 'students' ? learners : e.label}
                             </button>
                         ))}
                     </div>

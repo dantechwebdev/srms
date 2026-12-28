@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AttendanceCorrection extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'attendance.class';
     protected $fillable = [
         'attendance_id', 'requested_by', 'original_status', 'original_remarks',
         'new_status', 'new_remarks', 'reason', 'status',

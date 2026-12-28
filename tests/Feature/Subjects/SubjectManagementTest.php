@@ -28,9 +28,9 @@ class SubjectManagementTest extends TestCase
     {
         parent::setUp();
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
         $this->admin = User::factory()->create([
-            'role'                  => UserRole::Admin,
+            'role'                  => UserRole::LevelAdmin,
             'is_active'             => true,
             'force_password_change' => false,
         ]);

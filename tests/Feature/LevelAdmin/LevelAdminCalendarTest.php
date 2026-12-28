@@ -18,7 +18,7 @@ class LevelAdminCalendarTest extends TestCase
     public function test_level_admin_can_view_their_own_effective_calendar(): void
     {
         $level = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $level->update(['is_active' => true]);
+        $level->update(['is_active' => true, 'initialized_at' => now()]);
         $session = AcademicSession::create([
             'name' => '2093/2094',
             'start_year' => 2093,

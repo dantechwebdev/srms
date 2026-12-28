@@ -66,8 +66,8 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                         <span className="badge-blue">{session?.name ?? 'No active session'}</span>
                     </div>
 
-                    {!session && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">There is no active academic session. Ask the Super Admin to set the current session before making assignments.</div>}
-                    {!classes.length && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">No active classes are configured for this level yet. The Super Admin must set up classes and their offered subjects first.</div>}
+                    {!session && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">There is no active academic session. Set the current session for this module before making assignments.</div>}
+                    {!classes.length && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">No active classes are configured for this level yet. Set up classes and their offered subjects in this module first.</div>}
 
                     <div className="grid gap-5 lg:grid-cols-2">
                         <section className="card space-y-4 p-6">

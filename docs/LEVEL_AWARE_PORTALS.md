@@ -51,11 +51,11 @@ Student experience:
 
 ## Shared foundation and boundaries
 
-- Keep the existing Super Admin, Level Admin, Teacher and Student roles.
+- One administrator registration establishes exactly one school-level module; there is no Super Admin / central administrator (see `docs/ARCHITECTURE-LEVEL-MODULES.md`, which supersedes earlier role assumptions in this guide).
 - No Parent Portal.
 - A Level Admin remains restricted to their assigned school level.
 - Teacher access remains constrained by actual class, subject, stream and class-teacher assignments. UI filtering is never a substitute for server authorization.
-- A teacher assigned to multiple levels keeps one account. The interface must make the level context explicit and must not silently merge unrelated records.
+- A teacher belongs to exactly one school-level module; cross-level assignments never surface another module in their workspace.
 - A student's experience is derived from the student's authoritative school-level enrolment, not a client-supplied level selector.
 - Reuse attendance, authentication, profile, reporting and notification services where the underlying semantics are genuinely shared.
 - Keep level-specific assessment semantics separate when they differ. Do not assume one exam-score model is sufficient for early-years developmental assessment.
@@ -63,8 +63,8 @@ Student experience:
 ## Implementation status in this branch
 
 - Teacher dashboard now receives the school levels represented by the teacher's assigned classes and current-session assignments.
-- Teacher assignments, class lists and pending attendance actions are grouped or labelled by their actual school level, so a cross-level teacher can distinguish Nursery, Primary and Secondary responsibilities.
-- Teacher workspace headings and learner terminology adapt to the assigned level; cross-level teachers use neutral learner terminology.
+- Teacher assignments, class lists and pending attendance actions are labelled by the teacher's own module level.
+- Teacher workspace headings and learner terminology adapt to the teacher's module level (pupil in Nursery/Primary, student in Secondary).
 - Student dashboard receives the student's authoritative school-level context and uses pupil-facing or student-facing portal language.
 - Student portal orientation and published-report headings adapt to Nursery, Primary or Secondary.
 - Nursery teachers can record dated observations with a learning area, narrative, strengths, next steps, private teacher notes and a separate pupil-facing summary.

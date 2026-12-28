@@ -23,7 +23,7 @@ class ServiceStatusAndExportTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->create(['role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false]);
+        return User::factory()->create(['role' => UserRole::LevelAdmin, 'is_active' => true, 'force_password_change' => false]);
     }
 
     private function setStatus(ServiceStatus $status): void
@@ -36,7 +36,7 @@ class ServiceStatusAndExportTest extends TestCase
     {
         $admin = $this->admin();
 
-        $this->actingAs($admin)->get('/admin/dashboard')->assertOk();
+        $this->actingAs($admin)->get('/level-admin/dashboard')->assertOk();
     }
 
     public function test_active_status_allows_normal_use(): void
@@ -44,7 +44,7 @@ class ServiceStatusAndExportTest extends TestCase
         $this->setStatus(ServiceStatus::Active);
         $admin = $this->admin();
 
-        $this->actingAs($admin)->get('/admin/dashboard')->assertOk();
+        $this->actingAs($admin)->get('/level-admin/dashboard')->assertOk();
     }
 
     public function test_grace_period_still_allows_normal_use(): void
@@ -52,7 +52,7 @@ class ServiceStatusAndExportTest extends TestCase
         $this->setStatus(ServiceStatus::GracePeriod);
         $admin = $this->admin();
 
-        $this->actingAs($admin)->get('/admin/dashboard')->assertOk();
+        $this->actingAs($admin)->get('/level-admin/dashboard')->assertOk();
     }
 
     public function test_suspended_allows_read_access(): void
@@ -60,7 +60,7 @@ class ServiceStatusAndExportTest extends TestCase
         $this->setStatus(ServiceStatus::Suspended);
         $admin = $this->admin();
 
-        $this->actingAs($admin)->get('/admin/dashboard')->assertOk();
+        $this->actingAs($admin)->get('/level-admin/dashboard')->assertOk();
     }
 
     public function test_suspended_allows_data_export(): void
@@ -88,7 +88,7 @@ class ServiceStatusAndExportTest extends TestCase
         $this->setStatus(ServiceStatus::Archived);
         $admin = $this->admin();
 
-        $this->actingAs($admin)->get('/admin/dashboard')->assertStatus(503);
+        $this->actingAs($admin)->get('/level-admin/dashboard')->assertStatus(503);
     }
 
     public function test_archived_blocks_data_export_too(): void

@@ -2,11 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DevelopmentalObservation extends Model
 {
+    use LevelScoped;
+
+    // Nursery-module record: inherits its module from the pupil's class,
+    // so cross-module queries and route-model binding cannot see it.
+    public $levelScopeRelation = 'class';
+
     protected $fillable = [
         'student_id',
         'class_id',

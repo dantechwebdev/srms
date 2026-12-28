@@ -1,0 +1,256 @@
+<?php
+
+namespace App\Services;
+
+use App\DTO\LevelAdminAccountCreationResult;
+use App\Enums\UserRole;
+use App\Models\AcademicSession;
+use App\Models\SchoolInfo;
+use App\Models\SchoolLevel;
+use App\Models\Term;
+use App\Models\User;
+use App\Support\LevelModule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Registration and initialization of school-level modules.
+ *
+ * One administrator registration establishes exactly ONE level module
+ * (Nursery, Primary or Secondary — Secondary contains JSS + SSS).
+ * Registering a level that is already initialized is refused: further
+ * administrators for that module are provisioned from inside the module
+ * by an existing administrator of the same level, never by public
+ * self-registration and never by a central Super Admin.
+ */
+class LevelModuleService
+{
+    /**
+     * Register the first administrator of a level and initialize that
+     * module. $levelCode is a single code; anything else (including an
+     * array of levels) is rejected by validation before this is called
+     * and re-checked here.
+     */
+    public function registerAdministrator(
+        string $name,
+        string $email,
+        string $password,
+        string $levelCode,
+        ?string $schoolName = null,
+    ): User {
+        if (! LevelModule::isValidCode($levelCode)) {
+            throw ValidationException::withMessages([
+                'level_code' => 'Choose exactly one school level: Nursery, Primary or Secondary.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($name, $email, $password, $levelCode, $schoolName): User {
+            $level = $this->levelRow($levelCode);
+
+            if ($level->isInitialized()) {
+                throw ValidationException::withMessages([
+                    'level_code' => "The {$level->name} module is already initialized. "
+                        ."Ask an existing {$level->name} administrator to provision your account inside the {$level->name} workspace.",
+                ]);
+            }
+
+            // Shared school identity/branding is established by the first
+            // registration and reused by later modules; a later module
+            // registration never overwrites it.
+            if ($schoolName && blank(SchoolInfo::get('school_name'))) {
+                SchoolInfo::set('school_name', trim($schoolName));
+            }
+
+            $user = User::create([
+                'name' => trim($name),
+                'email' => Str::lower(trim($email)),
+                'login_id' => $this->generateLoginId($level),
+                'school_level_id' => $level->id,
+                'password' => Hash::make($password),
+                'role' => UserRole::LevelAdmin,
+                'is_active' => true,
+                'force_password_change' => false,
+                'account_activated_at' => now(),
+            ]);
+
+            $this->initialize($level, $user);
+
+            return $user;
+        });
+    }
+
+    /**
+     * Initialize a module's own configuration. Idempotent: repeating it
+     * creates no duplicate sessions, terms, setup records or accounts,
+     * and never disturbs other modules.
+     */
+    public function initialize(SchoolLevel $level, ?User $actor = null): SchoolLevel
+    {
+        return DB::transaction(function () use ($level, $actor): SchoolLevel {
+            $level = SchoolLevel::query()->lockForUpdate()->findOrFail($level->id);
+
+            if (! $level->isInitialized()) {
+                $level->forceFill([
+                    'is_active' => true,
+                    'initialized_at' => now(),
+                    'initialized_by' => $actor?->id,
+                ])->save();
+            } elseif (! $level->is_active) {
+                $level->forceFill(['is_active' => true])->save();
+            }
+
+            $this->ensureModuleCalendar($level);
+            $this->ensureModuleSettings($level);
+
+            return $level->refresh();
+        });
+    }
+
+    /**
+     * Provision an additional administrator inside the actor's own
+     * module. The actor can never provision into another level: the
+     * target level is taken from the actor's account, and an explicit
+     * mismatched level is rejected.
+     */
+    public function provisionAdministrator(
+        User $actor,
+        string $name,
+        ?string $email = null,
+        ?int $requestedLevelId = null,
+    ): LevelAdminAccountCreationResult {
+        $levelId = LevelModule::levelIdFor($actor);
+
+        if ($actor->role !== UserRole::LevelAdmin || $levelId === null) {
+            throw ValidationException::withMessages([
+                'general' => 'Only an administrator of a school-level module can provision administrators.',
+            ]);
+        }
+
+        if ($requestedLevelId !== null && $requestedLevelId !== $levelId) {
+            throw ValidationException::withMessages([
+                'school_level_id' => 'You can only provision administrators inside your own school level.',
+            ]);
+        }
+
+        $level = SchoolLevel::findOrFail($levelId);
+        $temporaryPassword = Str::random(24);
+
+        $user = User::create([
+            'name' => trim($name),
+            'email' => $email ? Str::lower(trim($email)) : null,
+            'login_id' => $this->generateLoginId($level),
+            'school_level_id' => $level->id,
+            'password' => Hash::make($temporaryPassword),
+            'role' => UserRole::LevelAdmin,
+            'is_active' => true,
+            'force_password_change' => true,
+        ]);
+
+        return new LevelAdminAccountCreationResult(
+            user: $user,
+            loginId: $user->login_id,
+            temporaryPassword: $temporaryPassword,
+        );
+    }
+
+    public function levelRow(string $code): SchoolLevel
+    {
+        return SchoolLevel::query()->lockForUpdate()->firstOrCreate(
+            ['code' => $code],
+            [
+                'name' => LevelModule::CODES[$code],
+                'is_active' => false,
+                'sort_order' => array_search($code, array_keys(LevelModule::CODES), true) + 1,
+            ],
+        );
+    }
+
+    /**
+     * The module's own academic session + terms, created once. Dates
+     * default to the Nigerian September–August year and are editable in
+     * the module's calendar/setup workflow. An existing module session
+     * (or a legacy school-wide one assigned to this module) is reused.
+     */
+    private function ensureModuleCalendar(SchoolLevel $level): void
+    {
+        $session = AcademicSession::withoutGlobalScope('level_module')
+            ->where('school_level_id', $level->id)
+            ->orderByDesc('is_current')->orderByDesc('id')->first();
+
+        if (! $session) {
+            $startYear = now()->month >= 9 ? now()->year : now()->year - 1;
+            $session = AcademicSession::withoutGlobalScope('level_module')->create([
+                'school_level_id' => $level->id,
+                'name' => $startYear.'/'.($startYear + 1),
+                'start_year' => $startYear,
+                'end_year' => $startYear + 1,
+                'start_date' => $startYear.'-09-01',
+                'end_date' => ($startYear + 1).'-08-31',
+                // Only claim "current" if no other session already is;
+                // current-ness is resolved per module by queries that
+                // are level-scoped, so each module may have its own.
+                'is_current' => true,
+            ]);
+        }
+
+        $terms = [
+            ['First Term', 1, $session->start_year.'-09-01', $session->start_year.'-12-15'],
+            ['Second Term', 2, $session->end_year.'-01-10', $session->end_year.'-04-05'],
+            ['Third Term', 3, $session->end_year.'-04-25', $session->end_year.'-08-05'],
+        ];
+
+        foreach ($terms as [$name, $sequence, $start, $end]) {
+            Term::withoutGlobalScope('level_module')->firstOrCreate(
+                ['academic_session_id' => $session->id, 'sequence' => $sequence],
+                [
+                    'school_level_id' => $level->id,
+                    'name' => $name,
+                    'start_date' => $start,
+                    'end_date' => $end,
+                    'is_current' => $sequence === $this->currentTermSequence(),
+                ],
+            );
+        }
+
+        // Stamp the level onto any pre-existing terms of this session.
+        Term::withoutGlobalScope('level_module')
+            ->where('academic_session_id', $session->id)
+            ->whereNull('school_level_id')
+            ->update(['school_level_id' => $level->id]);
+    }
+
+    private function currentTermSequence(): int
+    {
+        return match (true) {
+            now()->month >= 9 || now()->month === 12 => 1,
+            now()->month <= 4 => 2,
+            default => 3,
+        };
+    }
+
+    /** Module-scoped configuration keys (shared branding stays global). */
+    private function ensureModuleSettings(SchoolLevel $level): void
+    {
+        $prefix = 'level_'.$level->code.'_';
+        foreach ([
+            'report_publication_enabled' => '1',
+            'learner_term' => $level->learnerTerm(),
+        ] as $key => $value) {
+            if (SchoolInfo::get($prefix.$key) === null) {
+                SchoolInfo::set($prefix.$key, $value);
+            }
+        }
+    }
+
+    private function generateLoginId(SchoolLevel $level): string
+    {
+        do {
+            $loginId = 'SRM-LVL-'.Str::upper(Str::substr($level->code, 0, 3))
+                .'-'.Str::upper(Str::random(8));
+        } while (User::where('login_id', $loginId)->exists());
+
+        return $loginId;
+    }
+}

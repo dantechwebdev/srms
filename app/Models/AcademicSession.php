@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,9 +17,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class AcademicSession extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeAllowLegacyNull = true;
     use HasFactory;
 
     protected $fillable = [
+        'school_level_id',
         'name',
         'start_year',
         'end_year',

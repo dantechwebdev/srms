@@ -1,9 +1,12 @@
-import { Head, Link, useForm } from '@inertiajs/react'
+import { Head, Link, useForm, usePage } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import StudentForm from '../../components/students/StudentForm'
 import ImageUpload from '../../components/ImageUpload'
 
 export default function StudentsEdit({ student, schoolLevels = [] }) {
+    const { module: levelModule } = usePage().props
+    const learner = levelModule?.learner_label ?? 'Student'
+    const learners = levelModule?.learner_label_plural ?? 'Students'
     const { data, setData, put, processing, errors } = useForm({
         first_name:               student.first_name,
         last_name:                student.last_name,
@@ -28,7 +31,7 @@ export default function StudentsEdit({ student, schoolLevels = [] }) {
     return (
         <>
             <Head title={`Edit — ${student.full_name}`} />
-            <AdminLayout title="Edit Student">
+            <AdminLayout title={`Edit ${learner}`}>
                 <form onSubmit={submit} className="max-w-4xl space-y-5">
                     <div className="page-header">
                         <div>

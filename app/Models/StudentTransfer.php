@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StudentTransfer extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'student';
     use HasFactory;
 
     protected $fillable = [

@@ -43,19 +43,15 @@ class ProfileImageService
     /** Upload/replace/remove a student's passport. */
     public function canManageStudentPhoto(User $user, Student $student): bool
     {
-        return match ($user->role) {
-            UserRole::Admin => true,
-            UserRole::LevelAdmin => $user->school_level_id !== null
-                && (int) $student->school_level_id === (int) $user->school_level_id,
-            default => false,
-        };
+        return $user->role === UserRole::LevelAdmin
+            && $user->school_level_id !== null
+            && (int) $student->school_level_id === (int) $user->school_level_id;
     }
 
     /** Upload/replace/remove a teacher's passport (teacher: own only). */
     public function canManageTeacherPhoto(User $user, Teacher $teacher): bool
     {
         return match ($user->role) {
-            UserRole::Admin => true,
             UserRole::LevelAdmin => $this->teacherInLevel($teacher, $user->school_level_id),
             UserRole::Teacher => $teacher->user_id !== null
                 && (int) $teacher->user_id === (int) $user->id,
@@ -91,6 +87,10 @@ class ProfileImageService
     {
         if ($levelId === null) {
             return false;
+        }
+
+        if ($teacher->school_level_id !== null) {
+            return (int) $teacher->school_level_id === $levelId;
         }
 
         return $teacher->levelEligibilities()->where('school_level_id', $levelId)->exists()

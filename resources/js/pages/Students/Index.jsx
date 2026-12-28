@@ -1,10 +1,15 @@
-import { Head, Link, router } from '@inertiajs/react'
+import { Head, Link, router, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { StatusBadge, EmptyState, Pagination, ConfirmModal } from '../../components/ui'
 import { Avatar } from '../../components/ImageUpload'
 
 export default function StudentsIndex({ students, filters }) {
+    const { module: levelModule } = usePage().props
+    const learner = levelModule?.learner_label ?? 'Student'
+    const learners = levelModule?.learner_label_plural ?? 'Students'
+    const learnerTerm = levelModule?.learner_term ?? 'student'
+    const learnerTermPlural = levelModule?.learner_term_plural ?? 'students'
     const [search, setSearch]         = useState(filters?.search ?? '')
     const [statusFilter, setStatus]   = useState(filters?.status ?? '')
     const [deleteTarget, setDelete]   = useState(null)
@@ -38,22 +43,22 @@ export default function StudentsIndex({ students, filters }) {
 
     return (
         <>
-            <Head title="Students" />
-            <AdminLayout title="Students">
+            <Head title={learners} />
+            <AdminLayout title={learners}>
                 <div className="space-y-5">
                     {/* Header */}
                     <div className="page-header">
                         <div>
-                            <h2 className="page-title">Students</h2>
+                            <h2 className="page-title">{learners}</h2>
                             <p className="page-subtitle">
-                                {students.total} student{students.total !== 1 ? 's' : ''} enrolled
+                                {students.total} {students.total !== 1 ? learnerTermPlural : learnerTerm} enrolled
                             </p>
                         </div>
                         <Link href="/admin/students/create" className="btn-primary">
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                             </svg>
-                            Enrol Student
+                            Enrol {learner}
                         </Link>
                     </div>
 
@@ -113,7 +118,7 @@ export default function StudentsIndex({ students, filters }) {
                                 action={
                                     <div className="flex flex-wrap gap-2 justify-center">
                                         <Link href="/admin/students/create" className="btn-primary">
-                                            Enrol Student
+                                            Enrol {learner}
                                         </Link>
                                         <Link href="/admin/import?entity=students" className="btn-secondary">
                                             Import from CSV
@@ -210,7 +215,7 @@ export default function StudentsIndex({ students, filters }) {
                 <ConfirmModal
                     open={!!deleteTarget}
                     title="Delete student record"
-                    message={`Permanently delete ${deleteTarget?.full_name}? This cannot be undone. Students with results cannot be deleted — archive them instead.`}
+                    message={`Permanently delete ${deleteTarget?.full_name}? This cannot be undone. ${learners} with results cannot be deleted — archive them instead.`}
                     confirmLabel="Delete"
                     dangerous
                     onConfirm={confirmDelete}

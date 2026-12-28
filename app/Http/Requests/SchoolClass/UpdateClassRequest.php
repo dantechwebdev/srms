@@ -31,9 +31,9 @@ class UpdateClassRequest extends FormRequest
         $classId = $this->route('class')->id;
 
         return [
-            'name'      => ['required', 'string', 'max:100', Rule::unique('school_classes', 'name')->ignore($classId)],
+            'name'      => ['required', 'string', 'max:100', Rule::unique('school_classes', 'name')->where(fn ($q) => $q->where('school_level_id', $this->user()->school_level_id))->ignore($classId)],
             'level'     => ['nullable', 'string', 'max:50'],
-            'school_level_id' => ['required', 'integer', Rule::exists('school_levels', 'id')->where('is_active', true)],
+            'school_level_id' => ['required', 'integer', Rule::in([(int) $this->user()->school_level_id])],
             'section' => ['required', Rule::in(['general', 'junior', 'senior'])],
             'capacity'  => ['required', 'integer', 'min:1', 'max:200'],
             'is_active' => ['boolean'],

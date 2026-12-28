@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,9 +11,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Expense extends Model
 {
+    use LevelScoped;
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'school_level_id',
         'expense_category_id', 'term_id', 'amount', 'description',
         'incurred_on', 'recorded_by', 'status', 'approved_by', 'reference_document',
     ];

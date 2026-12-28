@@ -21,7 +21,7 @@ class SettingsTest extends TestCase
     {
         parent::setUp();
         $this->admin = User::factory()->create([
-            'role'                  => UserRole::Admin,
+            'role'                  => UserRole::LevelAdmin,
             'is_active'             => true,
             'force_password_change' => false,
         ]);
@@ -139,12 +139,12 @@ class SettingsTest extends TestCase
 
     public function test_dashboard_renders_with_stats(): void
     {
-        $response = $this->actingAs($this->admin)->get('/admin/dashboard');
+        $response = $this->actingAs($this->admin)->get('/level-admin/dashboard');
         $response->assertStatus(200);
         $response->assertInertia(fn($page) => $page
-            ->component('Admin/Dashboard')
+            ->component('LevelAdmin/Dashboard')
             ->has('stats')
-            ->has('term_label')
+            ->has('metrics')
         );
     }
 }

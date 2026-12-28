@@ -22,7 +22,7 @@ class CreateStudentRequest extends FormRequest
             'date_of_birth'          => ['required', 'date', 'before:today'],
             'gender'                 => ['required', Rule::enum(Gender::class)],
             'admission_date'         => ['required', 'date'],
-            'school_level_id'        => ['required', 'integer', Rule::exists('school_levels', 'id')->where('is_active', true)],
+            'school_level_id'        => ['required', 'integer', Rule::in([(int) $this->user()->school_level_id])],
             'guardian_name'          => ['required', 'string', 'max:200'],
             'guardian_phone'         => ['required', 'string', 'max:20'],
             'guardian_email'         => ['nullable', 'email', 'max:255'],

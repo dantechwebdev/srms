@@ -2,19 +2,19 @@ import { Link, usePage, router } from '@inertiajs/react'
 import { useState } from 'react'
 import SetupPrompt from '../SetupPrompt'
 
-const ADMIN_NAV = [
+const moduleNav = (learnerLabel) => [
     {
         label: 'Overview',
         items: [
-            { label: 'Dashboard', href: '/admin/dashboard', icon: HomeIcon },
-            { label: 'School Setup', href: '/admin/setup', icon: CheckIcon },
+            { label: 'Dashboard', href: '/level-admin/dashboard', icon: HomeIcon },
+            { label: 'Module Setup', href: '/level-admin/setup', icon: CheckIcon },
             { label: 'Bulk Import', href: '/admin/import', icon: DownloadIcon },
         ],
     },
     {
         label: 'People',
         items: [
-            { label: 'Students',  href: '/admin/students',  icon: UsersIcon },
+            { label: learnerLabel, href: '/admin/students', icon: UsersIcon },
             { label: 'Admissions', href: '/admin/admissions', icon: UsersIcon },
             { label: 'Transfers', href: '/admin/transfers', icon: UsersIcon },
             { label: 'Teachers',  href: '/admin/teachers',  icon: TeacherIcon },
@@ -45,7 +45,8 @@ const ADMIN_NAV = [
             { label: 'Public Website',  href: '/admin/website',           icon: GlobeIcon },
             { label: 'Documents',       href: '/admin/documents',         icon: FolderIcon },
             { label: 'Announcements',   href: '/admin/cms/announcements', icon: BellIcon },
-            { label: 'School Levels',    href: '/admin/school-levels',      icon: ClassIcon },
+            { label: 'Administrators',   href: '/admin/administrators',    icon: UsersIcon },
+            { label: 'Teacher Assignments', href: '/level-admin/teachers/assignments', icon: TeacherIcon },
             { label: 'Settings',        href: '/admin/settings',          icon: GearIcon },
             { label: 'Provider Access', href: '/admin/provider',          icon: KeyIcon },
             { label: 'Data Export',     href: '/admin/data-export',       icon: DownloadIcon },
@@ -69,24 +70,6 @@ const TEACHER_NAV = [
     },
 ]
 
-const LEVEL_ADMIN_NAV = [
-    {
-        label: 'Overview',
-        items: [
-            { label: 'Dashboard', href: '/level-admin/dashboard', icon: HomeIcon },
-            { label: 'Level Setup', href: '/level-admin/setup', icon: CheckIcon },
-        ],
-    },
-    {
-        label: 'My Level',
-        items: [
-            { label: 'Students', href: '/level-admin/students', icon: UsersIcon },
-            { label: 'Teacher Assignments', href: '/level-admin/teachers/assignments', icon: TeacherIcon },
-            { label: 'Calendar', href: '/level-admin/calendar', icon: CalendarIcon },
-        ],
-    },
-]
-
 const STUDENT_NAV = [
     {
         label: 'Overview',
@@ -97,16 +80,19 @@ const STUDENT_NAV = [
 // Each role sees only links it can actually open. The server enforces access
 // independently (role middleware + object-level checks); this list only
 // avoids offering dead links. Guardian accounts have no self-service portal.
+// A module administrator (level_admin) runs their whole level module:
+// dashboard/setup in the level workspace, operations under /admin — all
+// level-scoped server-side. There is no central Super Admin nav.
 const NAV_BY_ROLE = {
-    admin:       ADMIN_NAV,
-    level_admin: LEVEL_ADMIN_NAV,
-    teacher:     TEACHER_NAV,
-    student:     STUDENT_NAV,
+    teacher: TEACHER_NAV,
+    student: STUDENT_NAV,
 }
 
 export default function AdminLayout({ children, title }) {
-    const { auth, flash, school } = usePage().props
-    const NAV = NAV_BY_ROLE[auth?.user?.role] ?? []
+    const { auth, flash, school, module: levelModule } = usePage().props
+    const NAV = auth?.user?.role === 'level_admin'
+        ? moduleNav(levelModule?.learner_label_plural ?? 'Students')
+        : (NAV_BY_ROLE[auth?.user?.role] ?? [])
     const schoolName = school?.name || 'School'
     const [sidebarOpen, setSidebarOpen] = useState(false)
     const currentPath = usePage().url
@@ -115,7 +101,7 @@ export default function AdminLayout({ children, title }) {
         router.post('/logout')
     }
 
-    const roleLabel = { admin: 'Super Admin', level_admin: 'Level Admin', teacher: 'Teacher', student: 'Student' }[auth?.user?.role] ?? auth?.user?.role
+    const roleLabel = { level_admin: levelModule ? `${levelModule.name} Administrator` : 'Module Administrator', teacher: 'Teacher', student: levelModule?.learner_label ?? 'Student' }[auth?.user?.role] ?? auth?.user?.role
     const today = new Date().toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
     return (

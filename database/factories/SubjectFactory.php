@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\SubjectCategory;
+use App\Models\SchoolLevel;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class SubjectFactory extends Factory
@@ -33,6 +34,10 @@ class SubjectFactory extends Factory
         $suffix = self::$index > count(self::$subjects) ? '_' . self::$index : '';
 
         return [
+            'school_level_id' => fn () => SchoolLevel::updateOrCreate(
+                ['code' => 'primary'],
+                ['name' => 'Primary', 'is_active' => true, 'sort_order' => 2, 'initialized_at' => now()],
+            )->id,
             'name'          => $subject['name'] . $suffix,
             'code'          => $subject['code'] . $suffix,
             'category'      => SubjectCategory::from($subject['category']),

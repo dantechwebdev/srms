@@ -2,6 +2,12 @@
 
 namespace App\Enums;
 
+/**
+ * `admin` is the retired central Super Admin role. It is retained only
+ * so legacy rows remain readable; those accounts are deactivated by
+ * migration and have no operational access. The administrator of a
+ * school-level module is `level_admin`, scoped to exactly one level.
+ */
 enum UserRole: string
 {
     case Admin   = 'admin';
@@ -13,8 +19,8 @@ enum UserRole: string
     public function label(): string
     {
         return match($this) {
-            UserRole::Admin   => 'Super Admin',
-            UserRole::LevelAdmin => 'Level Admin',
+            UserRole::Admin   => 'Legacy administrator (disabled)',
+            UserRole::LevelAdmin => 'Module Administrator',
             UserRole::Teacher => 'Teacher',
             UserRole::Student => 'Student',
             UserRole::Parent  => 'Guardian (portal disabled)',
@@ -24,7 +30,7 @@ enum UserRole: string
     public function dashboardRoute(): string
     {
         return match($this) {
-            UserRole::Admin   => 'admin.dashboard',
+            UserRole::Admin   => 'auth.login',
             UserRole::LevelAdmin => 'level-admin.dashboard',
             UserRole::Teacher => 'teacher.dashboard',
             UserRole::Student => 'student.dashboard',
