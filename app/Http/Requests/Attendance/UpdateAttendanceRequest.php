@@ -12,7 +12,7 @@ class UpdateAttendanceRequest extends FormRequest
     {
         return in_array(
             $this->user()->role->value,
-            ['admin', 'teacher'],
+            ['level_admin', 'teacher'],
             true
         );
     }

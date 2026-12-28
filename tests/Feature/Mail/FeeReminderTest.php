@@ -40,7 +40,7 @@ class FeeReminderTest extends TestCase
 
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $this->admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin]);
 
         $session = AcademicSession::create(['name' => '2025/2026', 'start_year' => 2025, 'end_year' => 2026, 'is_current' => true]);
         $this->term = Term::create(['academic_session_id' => $session->id, 'name' => 'First Term', 'sequence' => 1, 'is_current' => true]);
@@ -186,7 +186,7 @@ class FeeReminderTest extends TestCase
         $this->assertNull($other->fresh()->last_reminded_at);
     }
 
-    public function test_level_admin_cross_level_class_filter_is_forbidden(): void
+    public function test_level_admin_cross_level_class_filter_is_not_found(): void
     {
         Mail::fake();
         $levelAdmin = User::factory()->create([
@@ -196,7 +196,7 @@ class FeeReminderTest extends TestCase
 
         $this->actingAs($levelAdmin)
             ->post(route('level-admin.fees.remind-bulk'), ['class_id' => $this->secondaryClass->id])
-            ->assertForbidden();
+            ->assertNotFound();
 
         Mail::assertNothingSent();
     }

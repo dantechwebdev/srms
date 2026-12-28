@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 const STATUS_COLORS = {
     present: 'badge-green',
@@ -19,6 +20,7 @@ function StatCard({ label, value, color }) {
 }
 
 export default function AttendanceStudentReport({ summary, studentId, filters }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [from, setFrom] = useState(filters?.from ?? '')
     const [to, setTo]     = useState(filters?.to ?? '')
 
@@ -36,11 +38,11 @@ export default function AttendanceStudentReport({ summary, studentId, filters })
 
     return (
         <>
-            <Head title="Student Attendance" />
-            <AdminLayout title="Student Attendance Report">
+            <Head title={`${learnerLabel} Attendance`} />
+            <AdminLayout title={`${learnerLabel} Attendance Report`}>
                 <div className="max-w-3xl space-y-5">
                     <div className="page-header">
-                        <h2 className="page-title">Student Attendance History</h2>
+                        <h2 className="page-title">{learnerLabel} Attendance History</h2>
                         <a href="/admin/attendance" className="btn-secondary text-sm">Back to Register</a>
                     </div>
 

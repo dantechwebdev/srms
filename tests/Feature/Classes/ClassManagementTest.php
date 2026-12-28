@@ -21,9 +21,9 @@ class ClassManagementTest extends TestCase
     {
         parent::setUp();
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
         $this->admin = User::factory()->create([
-            'role'                  => UserRole::Admin,
+            'role'                  => UserRole::LevelAdmin,
             'is_active'             => true,
             'force_password_change' => false,
         ]);
@@ -56,9 +56,26 @@ class ClassManagementTest extends TestCase
     public function test_secondary_classes_require_junior_or_senior_section(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $secondary->update(['is_active' => true]);
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
+        $secondaryAdmin = User::factory()->create([
+            'role' => UserRole::LevelAdmin,
+            'school_level_id' => $secondary->id,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
 
-        $response = $this->actingAs($this->admin)->post('/admin/classes', [
+        // A Primary administrator cannot create Secondary classes.
+        $this->actingAs($this->admin)->post('/admin/classes', [
+            'name' => 'JSS1',
+            'level' => 'JSS1',
+            'school_level_id' => $secondary->id,
+            'section' => 'junior',
+            'capacity' => 40,
+            'is_active' => true,
+        ])->assertSessionHasErrors('school_level_id');
+        $this->assertDatabaseMissing('school_classes', ['name' => 'JSS1', 'school_level_id' => $secondary->id]);
+
+        $response = $this->actingAs($secondaryAdmin)->post('/admin/classes', [
             'name' => 'JSS1',
             'level' => 'JSS1',
             'school_level_id' => $secondary->id,
@@ -68,7 +85,7 @@ class ClassManagementTest extends TestCase
 
         $response->assertSessionHasErrors('section');
 
-        $this->actingAs($this->admin)->post('/admin/classes', [
+        $this->actingAs($secondaryAdmin)->post('/admin/classes', [
             'name' => 'JSS1',
             'level' => 'JSS1',
             'school_level_id' => $secondary->id,

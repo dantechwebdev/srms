@@ -24,7 +24,7 @@ class PromotionTest extends TestCase
     {
         parent::setUp();
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
         foreach ([2024, 2025, 2027] as $year) {
             AcademicSession::create([
                 'name' => "{$year}/" . ($year + 1),
@@ -36,7 +36,7 @@ class PromotionTest extends TestCase
             ]);
         }
         $this->admin = User::factory()->create([
-            'role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false,
+            'role' => UserRole::LevelAdmin, 'is_active' => true, 'force_password_change' => false,
         ]);
     }
 
@@ -103,10 +103,10 @@ class PromotionTest extends TestCase
         ]);
     }
 
-    public function test_cross_level_promotion_updates_current_school_level(): void
+    public function test_cross_level_promotion_is_denied_and_record_unchanged(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $secondary->update(['is_active' => true]);
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
 
         $from = SchoolClass::factory()->create(['school_level_id' => $this->primary->id, 'section' => 'general']);
         $to = SchoolClass::factory()->create(['school_level_id' => $secondary->id, 'section' => 'junior']);
@@ -116,21 +116,27 @@ class PromotionTest extends TestCase
             'status' => 'active',
         ]);
 
+        // Promotion is within one module. Moving Primary -> Secondary is
+        // admission/transfer into the Secondary module, not a promotion
+        // a Primary administrator can perform.
         $this->actingAs($this->admin)->post("/admin/promotions/student/{$student->id}", [
             'to_class_id' => $to->id,
             'from_year' => 2026,
             'to_year' => 2027,
             'status' => 'promoted',
-        ])->assertRedirect();
+        ])->assertNotFound();
 
         $this->assertDatabaseHas('students', [
             'id' => $student->id,
-            'class_id' => $to->id,
-            'school_level_id' => $secondary->id,
+            'class_id' => $from->id,
+            'school_level_id' => $this->primary->id,
         ]);
-        $this->assertDatabaseHas('enrollments', [
+        $this->assertDatabaseMissing('student_promotions', [
             'student_id' => $student->id,
-            'academic_session_id' => AcademicSession::where('start_year', 2027)->value('id'),
+            'to_class_id' => $to->id,
+        ]);
+        $this->assertDatabaseMissing('enrollments', [
+            'student_id' => $student->id,
             'class_id' => $to->id,
         ]);
     }

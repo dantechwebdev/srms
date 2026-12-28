@@ -1,6 +1,8 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react'
+import { useLearnerTerms } from '../../../hooks/useLabels'
 
 function StudentRow({ student, classes, streams }) {
+    const { term: learnerTerm } = useLearnerTerms()
     const placement = useForm({
         class_id: student.class_id ? String(student.class_id) : '',
         stream_id: student.stream_id ? String(student.stream_id) : '',
@@ -100,7 +102,7 @@ function StudentRow({ student, classes, streams }) {
                             disabled={!student.class_id || account.processing}
                             onClick={issueAccount}
                         >
-                            {account.processing ? 'Issuing…' : 'Issue student login'}
+                            {account.processing ? 'Issuing…' : `Issue ${learnerTerm} login`}
                         </button>
                         {account.errors.general && <p className="form-error">{account.errors.general}</p>}
                     </div>
@@ -111,17 +113,20 @@ function StudentRow({ student, classes, streams }) {
 }
 
 export default function LevelAdminStudentsIndex({ students, classes = [], streams = [], currentSession, schoolLevel }) {
-    const { flash, errors: pageErrors } = usePage().props
+    const { flash, errors: pageErrors, module: levelModule } = usePage().props
+    const learner = levelModule?.learner_label ?? 'Learner'
+    const learners = levelModule?.learner_label_plural ?? 'Learners'
+    const learnerTermPlural = levelModule?.learner_term_plural ?? 'learners'
 
     return (
         <>
-            <Head title={`${schoolLevel?.name ?? 'Level'} Students`} />
+            <Head title={`${schoolLevel?.name ?? 'Level'} ${learners}`} />
             <div className="min-h-screen bg-slate-50">
                 <header className="border-b border-slate-200 bg-white">
                     <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Level Admin workspace</p>
-                            <h1 className="mt-1 text-xl font-semibold text-slate-900">{schoolLevel?.name} · Students</h1>
+                            <h1 className="mt-1 text-xl font-semibold text-slate-900">{schoolLevel?.name} · {learners}</h1>
                         </div>
                         <Link href="/level-admin/dashboard" className="btn-secondary">Back to dashboard</Link>
                     </div>
@@ -141,9 +146,9 @@ export default function LevelAdminStudentsIndex({ students, classes = [], stream
 
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
-                            <h2 className="text-2xl font-semibold text-slate-900">Student placement and access</h2>
+                            <h2 className="text-2xl font-semibold text-slate-900">{learner} placement and access</h2>
                             <p className="mt-1 text-sm text-slate-500">
-                                Assign students within your level, then issue their portal credentials.
+                                Assign {learnerTermPlural} within your module, then issue their portal credentials.
                             </p>
                         </div>
                         <p className="text-sm text-slate-500">
@@ -153,7 +158,7 @@ export default function LevelAdminStudentsIndex({ students, classes = [], stream
 
                     {!currentSession && (
                         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                            A current academic session must be configured by the Super Admin before class placements can be saved.
+                            Set a current academic session for this module before class placements can be saved.
                         </div>
                     )}
 
@@ -162,14 +167,14 @@ export default function LevelAdminStudentsIndex({ students, classes = [], stream
                             <table className="table min-w-[900px]">
                                 <thead>
                                     <tr>
-                                        <th>Student</th>
+                                        <th>{learner}</th>
                                         <th>Class placement</th>
                                         <th>Portal access</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {students.data.length === 0 ? (
-                                        <tr><td colSpan="3" className="py-10 text-center text-sm text-slate-500">No students are allocated to this level yet.</td></tr>
+                                        <tr><td colSpan="3" className="py-10 text-center text-sm text-slate-500">No {learnerTermPlural} are allocated to this module yet.</td></tr>
                                     ) : students.data.map((student) => (
                                         <StudentRow key={student.id} student={student} classes={classes} streams={streams} />
                                     ))}

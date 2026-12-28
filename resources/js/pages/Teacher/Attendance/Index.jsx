@@ -1,6 +1,8 @@
 import AttendanceRegister from '../../../components/attendance/AttendanceRegister'
+import { useLearnerTerms } from '../../../hooks/useLabels'
 
 export default function TeacherAttendanceIndex({ classes, register, filters, urls, repeated_absences = [], my_corrections = [] }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     return (
             <AttendanceRegister
                 title="My Attendance"
@@ -15,7 +17,7 @@ export default function TeacherAttendanceIndex({ classes, register, filters, url
                 {repeated_absences.length > 0 && (
                     <section className="card p-5 border-red-200">
                         <h3 className="font-semibold text-slate-800 mb-2">Repeated absences — follow up</h3>
-                        <p className="text-xs text-slate-500 mb-3">Students absent 3 or more times in the last 30 days in this class.</p>
+                        <p className="text-xs text-slate-500 mb-3">{learnerLabels} absent 3 or more times in the last 30 days in this class.</p>
                         <ul className="space-y-1.5 text-sm">
                             {repeated_absences.map(r => (
                                 <li key={r.student_id} className="text-red-700">

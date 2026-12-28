@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\SubjectCategory;
+use App\Models\SchoolLevel;
 use App\Models\Subject;
 use Illuminate\Database\Seeder;
 
@@ -56,7 +57,10 @@ class SubjectSeeder extends Seeder
             ['name' => 'Physical & Health Education', 'code' => 'PHE', 'category' => SubjectCategory::Sports,   'is_compulsory' => false, 'pass_mark' => 40],
         ];
 
+        $primaryId = SchoolLevel::where('code', 'primary')->value('id');
+
         foreach ($subjects as $data) {
+            $data['school_level_id'] = $primaryId;
             Subject::firstOrCreate(
                 ['code' => $data['code']],
                 array_merge($data, [

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Fee;
 
+use App\Support\LevelModule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class IssueInvoiceRequest extends FormRequest
@@ -15,5 +16,11 @@ class IssueInvoiceRequest extends FormRequest
             'term_id'    => ['required', 'exists:terms,id'],
             'due_date'   => ['nullable', 'date'],
         ];
+    }
+
+    /** Validation messages use the actor module's term (pupil/student). */
+    public function attributes(): array
+    {
+        return ['student_id' => LevelModule::currentLearnerTerm()];
     }
 }

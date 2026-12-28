@@ -1,7 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../layout/AdminLayout'
-import { useLabels } from '../../hooks/useLabels'
+import { useLabels, useLearnerTerms } from '../../hooks/useLabels'
 
 const STATUS_OPTS = [
     { value: 'present', label: 'Present', cls: 'bg-green-100 text-green-800 border-green-300' },
@@ -34,6 +34,7 @@ function StatusButton({ value, selected, onClick }) {
  * not get the school-wide report screen.
  */
 export default function AttendanceRegister({ title, subtitle, classes, register, filters, urls, emptyClassesMessage, children }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const labels = useLabels()
     const today = new Date().toISOString().split('T')[0]
 
@@ -181,7 +182,7 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
                                 )}
 
                                 {register.students.length === 0 ? (
-                                    <div className="px-5 py-8 text-center text-slate-500 text-sm">No active students in this {labels.class.toLowerCase()}.</div>
+                                    <div className="px-5 py-8 text-center text-slate-500 text-sm">No active {learnerTerms} in this {labels.class.toLowerCase()}.</div>
                                 ) : (
                                     <div className="divide-y divide-slate-100">
                                         {register.students.map((student, idx) => {
@@ -231,7 +232,7 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
                                     <div className="px-5 py-3 border-t border-slate-100 bg-white">
                                         <label className="label" htmlFor="att-correction-reason">Reason for changes to existing entries</label>
                                         <input id="att-correction-reason" type="text" className="input text-sm"
-                                            placeholder="e.g. Student arrived late and was first marked absent"
+                                            placeholder={`e.g. ${learnerLabel} arrived late and was first marked absent`}
                                             value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} />
                                         <p className="mt-1 text-xs text-slate-500">Teacher changes to existing entries are queued as correction requests with the original preserved, for Level Admin approval.</p>
                                     </div>

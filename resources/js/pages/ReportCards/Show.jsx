@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ConfirmModal } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 const STATE_COLORS = {
     draft:     'badge-gray',
@@ -32,6 +33,7 @@ function InfoRow({ label, value }) {
 }
 
 export default function ReportCardsShow({ card, trail, valid }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [showRevoke, setShowRevoke] = useState(false)
     const { data, setData, post, processing } = useForm({ reason: '' })
 
@@ -246,7 +248,7 @@ export default function ReportCardsShow({ card, trail, valid }) {
                             <h3 className="font-semibold text-slate-900 mb-2">Revoke report card</h3>
                             <p className="text-sm text-slate-600 mb-4">
                                 This will permanently revoke the report card for{' '}
-                                <strong>{card.student?.full_name}</strong>. The student will
+                                <strong>{card.student?.full_name}</strong>. The {learnerTerm} will
                                 no longer be able to access it. This cannot be undone.
                             </p>
                             <div className="mb-4">

@@ -35,7 +35,7 @@ class FeeServiceTest extends TestCase
         parent::setUp();
 
         $this->fees = app(FeeService::class);
-        $this->admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin]);
         $this->class = SchoolClass::factory()->create(['name' => 'JSS1']);
 
         $session = AcademicSession::create(['name' => '2025/2026', 'start_year' => 2025, 'end_year' => 2026, 'is_current' => true]);

@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TeacherAssignment extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'schoolClass';
     protected $fillable = [
         'academic_session_id',
         'term_id',

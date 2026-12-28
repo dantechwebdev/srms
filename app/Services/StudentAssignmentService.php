@@ -11,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\Stream;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\LevelModule;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -29,16 +30,16 @@ class StudentAssignmentService
         ?string $reason = null,
     ): Enrollment {
         if ($actor->role !== UserRole::LevelAdmin || ! $actor->school_level_id) {
-            throw new InvalidArgumentException('Only a Level Admin can assign students to classes.');
+            throw new InvalidArgumentException('Only a Level Admin can assign '.LevelModule::learnerTermForLevelId($actor->school_level_id, plural: true).' to classes.');
         }
 
         if ((int) $student->school_level_id !== (int) $actor->school_level_id) {
-            throw new InvalidArgumentException('This student is outside your assigned school level.');
+            throw new InvalidArgumentException('This '.LevelModule::learnerTermForStudent($student).' is outside your assigned school level.');
         }
 
         $class = SchoolClass::active()->whereKey($classId)->firstOrFail();
         if ((int) $class->school_level_id !== (int) $actor->school_level_id) {
-            throw new InvalidArgumentException('You can only assign students to classes in your school level.');
+            throw new InvalidArgumentException('You can only assign '.LevelModule::learnerTermForLevelId($actor->school_level_id, plural: true).' to classes in your school level.');
         }
 
         if ($streamId && ! Stream::active()->whereKey($streamId)->where('class_id', $class->id)->exists()) {
@@ -46,7 +47,7 @@ class StudentAssignmentService
         }
 
         if ($student->status !== StudentStatus::Active) {
-            throw new InvalidArgumentException('Only active students can be assigned to a class.');
+            throw new InvalidArgumentException('Only active '.LevelModule::learnerTermForStudent($student, plural: true).' can be assigned to a class.');
         }
 
         $session = AcademicSession::current()->first();

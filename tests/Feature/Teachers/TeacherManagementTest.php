@@ -21,7 +21,7 @@ class TeacherManagementTest extends TestCase
     {
         parent::setUp();
         $this->admin = User::factory()->create([
-            'role'                  => UserRole::Admin,
+            'role'                  => UserRole::LevelAdmin,
             'is_active'             => true,
             'force_password_change' => false,
         ]);

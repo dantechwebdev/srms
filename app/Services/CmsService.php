@@ -54,13 +54,20 @@ class CmsService
 
     public function getSchoolInfo(): array
     {
-        return SchoolInfo::all()->groupBy('group')->toArray();
+        // Shared identity rows only; module-scoped level_{code}_*
+        // storage keys are never exposed as school information.
+        $shared = app(SharedSettingsService::class);
+
+        return SchoolInfo::all()
+            ->reject(fn (SchoolInfo $row) => $shared->levelCodeForKey($row->key) !== null)
+            ->groupBy('group')->toArray();
     }
 
-    public function updateSchoolInfo(array $settings): void
+    public function updateSchoolInfo(array $settings, \App\Models\User $actor): void
     {
-        // Same allowlist as SettingsService: only application-defined
-        // setting keys may be written, never arbitrary request keys.
-        app(SettingsService::class)->update($settings);
+        // School information is shared installation identity: route
+        // through the shared-settings boundary (owner module only,
+        // module settings preserved, changes audit-logged).
+        app(SharedSettingsService::class)->updateSettings($actor, $settings);
     }
 }

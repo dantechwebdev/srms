@@ -1,8 +1,10 @@
 import { Link, router } from '@inertiajs/react'
 import ResultEntryForm from '../../../components/results/ResultEntryForm'
 import { ProgressBar } from '../../../components/dashboard/MetricSections'
+import { useLearnerTerms } from '../../../hooks/useLabels'
 
 export default function TeacherEntrySheet(props) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const { progress, submission, submit_url, session, subject, streamId } = props
     const status = session?.is_published ? 'published' : (submission?.status ?? 'draft')
 
@@ -11,7 +13,7 @@ export default function TeacherEntrySheet(props) {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 className="font-semibold text-slate-800">
-                                {subject?.name} — single score per student (max {subject?.max_mark}, pass {subject?.pass_mark})
+                                {subject?.name} — single score per {learnerTerm} (max {subject?.max_mark}, pass {subject?.pass_mark})
                             </h3>
                             <p className="text-xs text-slate-500 mt-1">
                                 No separate CA/exam split in this system. Saving keeps a draft you can

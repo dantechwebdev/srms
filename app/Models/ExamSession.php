@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use App\Enums\ExamType;
 use App\Enums\Term as TermEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -23,6 +25,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class ExamSession extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'class';
     use HasFactory, SoftDeletes;
 
     protected $fillable = [

@@ -42,7 +42,7 @@ class TransferController extends Controller
     {
         try {
             $transfer = $this->transfers->recordOutgoing(RecordTransferDTO::fromRequest(array_merge($request->validated(), ['direction' => 'outgoing']), $request->user()->id));
-            return back()->with('success', "Outgoing transfer recorded for {$transfer->student->full_name}. The student is now marked as transferred.");
+            return back()->with('success', "Outgoing transfer recorded for {$transfer->student->full_name}. The ".\App\Support\LevelModule::learnerTermForStudent($transfer->student)." is now marked as transferred.");
         } catch (TransferException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }

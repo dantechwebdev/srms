@@ -16,7 +16,9 @@ class AuthService
     public function __construct(private readonly AuthManager $auth) {}
 
     /**
-     * Administrators authenticate with email. Teacher, student and Level Admin accounts authenticate with their permanent school-issued Login ID.
+     * Module administrators authenticate with their registration email
+     * or their school-issued Login ID; teachers and learners use their
+     * Login ID. The legacy central `admin` role cannot authenticate.
      *
      * @throws AuthenticationException
      */
@@ -34,8 +36,8 @@ class AuthService
         $user = User::query()
             ->where(function ($query) use ($dto) {
                 $query->where(function ($admin) use ($dto) {
-                    $admin->where('role', UserRole::Admin)
-                        ->where('email', $dto->identifier);
+                    $admin->where('role', UserRole::LevelAdmin)
+                        ->where('email', strtolower($dto->identifier));
                 })->orWhere(function ($portal) use ($dto) {
                     $portal->whereIn('role', [UserRole::Teacher, UserRole::Student, UserRole::LevelAdmin])
                         ->where('login_id', strtoupper($dto->identifier));
@@ -69,7 +71,7 @@ class AuthService
     public function redirectRoute(User $user): string
     {
         return match ($user->role) {
-            UserRole::Admin => route('admin.dashboard'),
+            UserRole::Admin => route('auth.login'),
             UserRole::LevelAdmin => route('level-admin.dashboard'),
             UserRole::Teacher => route('teacher.dashboard'),
             UserRole::Student => route('student.dashboard'),

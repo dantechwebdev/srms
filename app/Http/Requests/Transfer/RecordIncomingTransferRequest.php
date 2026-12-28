@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Transfer;
 
+use App\Support\LevelModule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RecordIncomingTransferRequest extends FormRequest
@@ -17,5 +18,11 @@ class RecordIncomingTransferRequest extends FormRequest
             'reason'             => ['nullable', 'string', 'max:1000'],
             'class_id'           => ['nullable', 'exists:school_classes,id'],
         ];
+    }
+
+    /** Validation messages use the actor module's term (pupil/student). */
+    public function attributes(): array
+    {
+        return ['student_id' => LevelModule::currentLearnerTerm()];
     }
 }

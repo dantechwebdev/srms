@@ -33,26 +33,25 @@ class SchoolLevelTest extends TestCase
         ]);
     }
 
-    public function test_super_admin_can_activate_a_level_and_issue_its_admin_account_once(): void
+    public function test_registration_initializes_level_and_admin_provisions_another(): void
     {
-        $superAdmin = User::factory()->create([
-            'role' => UserRole::Admin,
-            'is_active' => true,
-            'force_password_change' => false,
-        ]);
+        // No central activation: the Primary administrator registers
+        // the Primary module themselves.
+        $this->post('/register', [
+            'school_name' => 'Sunrise School',
+            'name' => 'Primary Admin',
+            'email' => 'primary@sunrise.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'level_code' => 'primary',
+        ])->assertRedirect('/level-admin/setup');
+
         $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $this->assertTrue($level->is_active);
+        $this->assertNotNull($level->initialized_at);
 
-        $this->actingAs($superAdmin)->put('/admin/school-levels', [
-            'levels' => ['primary'],
-        ])->assertRedirect();
-
-        $this->assertDatabaseHas('school_levels', [
-            'id' => $level->id,
-            'is_active' => true,
-        ]);
-
-        $response = $this->actingAs($superAdmin)->post('/admin/level-admins', [
-            'school_level_id' => $level->id,
+        // Additional administrators are provisioned inside the module.
+        $response = $this->post('/admin/administrators', [
             'name' => 'Primary Level Admin',
         ]);
 
@@ -67,12 +66,18 @@ class SchoolLevelTest extends TestCase
             'school_level_id' => $level->id,
             'name' => 'Primary Level Admin',
         ]);
+
+        // The old central endpoints are gone.
+        $this->put('/admin/school-levels', ['levels' => ['primary']])->assertNotFound();
+        $this->post('/admin/level-admins', [
+            'school_level_id' => $level->id, 'name' => 'Nope',
+        ])->assertNotFound();
     }
 
     public function test_level_admin_dashboard_only_counts_records_in_its_assigned_level(): void
     {
         $level = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $level->update(['is_active' => true]);
+        $level->update(['is_active' => true, 'initialized_at' => now()]);
 
         $user = User::factory()->create([
             'role' => UserRole::LevelAdmin,
@@ -99,7 +104,7 @@ class SchoolLevelTest extends TestCase
         $level = SchoolLevel::where('code', 'secondary')->firstOrFail();
 
         $user = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::LevelAdmin,
             'school_level_id' => $level->id,
         ]);
         $class = SchoolClass::factory()->create([

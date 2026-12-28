@@ -27,6 +27,7 @@
     @endif
 
     <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin: 16px 0;">
+        <tr><td style="padding: 6px 0; color: #64748b;">{{ $learnerLabel }}</td><td style="padding: 6px 0; text-align: right;">{{ $studentName }}</td></tr>
         <tr><td style="padding: 6px 0; color: #64748b;">Invoice number</td><td style="padding: 6px 0; text-align: right; font-family: monospace;">{{ $invoice->invoice_number }}</td></tr>
         @if ($termLabel !== '')
             <tr><td style="padding: 6px 0; color: #64748b;">Term</td><td style="padding: 6px 0; text-align: right;">{{ $termLabel }}</td></tr>

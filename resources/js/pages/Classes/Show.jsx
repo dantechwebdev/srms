@@ -2,8 +2,10 @@ import { Head, Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { Field, Input, ConfirmModal } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function ClassesShow({ class: cls }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [editStream, setEditStream]   = useState(null)
     const [deleteStream, setDeleteStream] = useState(null)
 
@@ -50,7 +52,7 @@ export default function ClassesShow({ class: cls }) {
                         <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-100">
                             <div>
                                 <p className="text-2xl font-bold text-slate-900">{cls.students_count ?? 0}</p>
-                                <p className="text-xs text-slate-500">Enrolled students</p>
+                                <p className="text-xs text-slate-500">Enrolled {learnerTerms}</p>
                             </div>
                             <div>
                                 <p className="text-2xl font-bold text-slate-900">{cls.streams?.length ?? 0}</p>
@@ -74,7 +76,7 @@ export default function ClassesShow({ class: cls }) {
                                         <div className="flex items-center gap-4">
                                             <span className="font-medium text-slate-800">{stream.name}</span>
                                             <span className="text-xs text-slate-500">
-                                                {stream.students_count ?? 0} / {stream.capacity} students
+                                                {stream.students_count ?? 0} / {stream.capacity} {learnerTerms}
                                             </span>
                                             <span className={`badge text-xs ${stream.is_active ? 'badge-green' : 'badge-gray'}`}>
                                                 {stream.is_active ? 'Active' : 'Inactive'}
@@ -193,7 +195,7 @@ export default function ClassesShow({ class: cls }) {
                 <ConfirmModal
                     open={!!deleteStream}
                     title="Remove stream"
-                    message={`Remove stream "${deleteStream?.name}"? Streams with enrolled students cannot be deleted.`}
+                    message={`Remove stream "${deleteStream?.name}"? Streams with enrolled ${learnerTerms} cannot be deleted.`}
                     confirmLabel="Remove"
                     dangerous
                     onConfirm={() => router.delete(`/admin/classes/streams/${deleteStream.id}`, { onSuccess: () => setDeleteStream(null) })}

@@ -63,8 +63,12 @@ class TeacherService
         }
 
         return DB::transaction(function () use ($dto): TeacherCreationResult {
+            // A teacher belongs to exactly one level module: the
+            // creating administrator's module.
+            $levelId = \App\Support\LevelModule::currentLevelId();
             $temporaryPassword = Str::random(24);
             $user = User::create([
+                'school_level_id'       => $levelId,
                 'name'                  => trim("{$dto->firstName} {$dto->lastName}"),
                 'email'                 => null,
                 'login_id'              => $this->generateLoginId(),
@@ -75,6 +79,7 @@ class TeacherService
             ]);
 
             $teacher = Teacher::create([
+                'school_level_id' => $levelId,
                 'user_id'        => $user->id,
                 'employee_number' => $this->generateEmployeeNumber(),
                 'first_name'     => $dto->firstName,

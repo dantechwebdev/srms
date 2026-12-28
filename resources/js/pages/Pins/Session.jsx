@@ -2,8 +2,10 @@ import { Head, Link, router } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ConfirmModal } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function PinSession({ session, pins }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [revokeAll, setRevokeAll] = useState(false)
     const [revokeTarget, setRevoke] = useState(null)
 
@@ -48,7 +50,7 @@ export default function PinSession({ session, pins }) {
                         <table className="table">
                             <thead>
                                 <tr>
-                                    <th>Student</th>
+                                    <th>{learnerLabel}</th>
                                     <th className="text-center">PIN</th>
                                     <th className="text-center">Status</th>
                                     <th>Used at</th>
@@ -95,7 +97,7 @@ export default function PinSession({ session, pins }) {
                 <ConfirmModal
                     open={revokeAll}
                     title="Revoke all active PINs"
-                    message={`Revoke all ${active} active PINs for "${session.name}"? Students will no longer be able to access their report cards with existing PINs.`}
+                    message={`Revoke all ${active} active PINs for "${session.name}"? ${learnerLabels} will no longer be able to access their report cards with existing PINs.`}
                     confirmLabel="Revoke All"
                     dangerous
                     onConfirm={() => router.post(`/admin/pins/sessions/${session.id}/revoke-all`, {}, { onSuccess: () => setRevokeAll(false) })}

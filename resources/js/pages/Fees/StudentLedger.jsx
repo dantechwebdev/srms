@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { EmptyState } from '../../components/ui'
 import { formatNaira } from '../../hooks/useCurrency'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 const STATUS_CLS = {
     paid: 'badge-green', partially_paid: 'badge-blue', unpaid: 'badge-gray',
@@ -9,13 +10,14 @@ const STATUS_CLS = {
 }
 
 export default function StudentLedger({ student, invoices }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const totalBilled    = invoices.reduce((sum, i) => sum + Number(i.total_amount), 0)
     const totalOutstanding = invoices.reduce((sum, i) => sum + Number(i.balance), 0)
 
     return (
         <>
             <Head title={`Fee Ledger — ${student.full_name}`} />
-            <AdminLayout title="Student Fee Ledger">
+            <AdminLayout title={`${learnerLabel} Fee Ledger`}>
                 <div className="space-y-5 max-w-4xl">
                     <div className="page-header">
                         <div>
@@ -31,7 +33,7 @@ export default function StudentLedger({ student, invoices }) {
 
                     <div className="card overflow-hidden">
                         {invoices.length === 0 ? (
-                            <EmptyState title="No invoices" description="This student has no fee invoices yet." />
+                            <EmptyState title="No invoices" description={`This ${learnerTerm} has no fee invoices yet.`} />
                         ) : (
                             <table className="table">
                                 <thead><tr><th>Invoice #</th><th>Term</th><th className="text-right">Total</th><th className="text-right">Paid</th><th className="text-right">Balance</th><th>Status</th></tr></thead>

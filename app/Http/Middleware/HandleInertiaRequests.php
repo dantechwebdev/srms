@@ -27,6 +27,7 @@ class HandleInertiaRequests extends Middleware
                     'name'  => $request->user()->name,
                     'email' => $request->user()->email,
                     'role'  => $request->user()->role?->value,
+                    'school_level_id' => $request->user()->school_level_id,
                 ] : null,
             ],
             'flash' => [
@@ -36,6 +37,9 @@ class HandleInertiaRequests extends Middleware
             ],
             // Closures are evaluated lazily, only when a page is rendered.
             'school' => fn () => $this->shared()['school'],
+            // The authenticated account's level module (server-derived;
+            // drives navigation and pupil/student terminology).
+            'module' => fn () => \App\Support\LevelModule::sharedPayload($request->user()),
             'labels' => fn () => $this->shared()['labels'],
             // First-login setup choice (admin / level_admin only, until
             // dismissed or setup completes). Rendered by SetupPrompt.jsx

@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 const STATUS_COLORS = {
     promoted:  'badge-green',
@@ -10,6 +11,7 @@ const STATUS_COLORS = {
 }
 
 export default function PromotionHistory({ promotions, classes, filters }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [classId, setClassId] = useState(filters?.class_id ?? '')
     const [year, setYear]       = useState(filters?.year ?? '')
 
@@ -53,7 +55,7 @@ export default function PromotionHistory({ promotions, classes, filters }) {
                                 <table className="table">
                                     <thead>
                                         <tr>
-                                            <th>Student</th>
+                                            <th>{learnerLabel}</th>
                                             <th>From</th>
                                             <th>To</th>
                                             <th>Year</th>

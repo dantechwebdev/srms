@@ -42,10 +42,10 @@ class AdmissionReportCardMailTest extends TestCase
         parent::setUp();
 
         $this->admin = User::factory()->create([
-            'role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false,
+            'role' => UserRole::LevelAdmin, 'is_active' => true, 'force_password_change' => false,
         ]);
         $primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $primary->update(['is_active' => true]);
+        $primary->update(['is_active' => true, 'initialized_at' => now()]);
         $this->admissionClass = SchoolClass::factory()->create([
             'name' => 'Primary 4', 'school_level_id' => $primary->id, 'section' => 'general',
         ]);

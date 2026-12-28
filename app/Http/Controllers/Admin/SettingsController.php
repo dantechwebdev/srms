@@ -3,22 +3,29 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Services\SettingsService;
+use App\Services\SharedSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Module settings page. Shared installation settings (identity,
+ * contact, academic mirrors, report-card branding, terminology) are
+ * editable only by administrators of the owning (first-initialized)
+ * module and read-only for other modules; each module's own
+ * notification toggles stay editable by its own administrators.
+ * Enforcement is in SharedSettingsService, not just this page.
+ */
 class SettingsController extends Controller
 {
-    public function __construct(private readonly SettingsService $settings) {}
+    public function __construct(private readonly SharedSettingsService $shared) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $this->settings->ensureDefaults();
-
         return Inertia::render('Settings/Index', [
-            'settings' => $this->settings->all(),
+            'settings' => $this->shared->settingsForPage($request->user()),
+            'sharedSettings' => $this->shared->payload($request->user()),
         ]);
     }
 
@@ -29,7 +36,7 @@ class SettingsController extends Controller
             'settings.*' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $this->settings->update($request->get('settings', []));
+        $this->shared->updateSettings($request->user(), $request->get('settings', []));
 
         return back()->with('success', 'Settings saved successfully.');
     }

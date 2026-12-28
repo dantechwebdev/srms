@@ -27,8 +27,8 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
-        $this->secondary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
+        $this->secondary->update(['is_active' => true, 'initialized_at' => now()]);
 
         $this->levelAdmin = User::factory()->create([
             'role' => UserRole::LevelAdmin,
@@ -50,7 +50,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
     private function eligibleTeacher(SchoolClass $class, ?Subject $subject = null): Teacher
     {
-        $teacher = Teacher::factory()->create();
+        $teacher = Teacher::factory()->create(['school_level_id' => $class->school_level_id]);
         app(TeacherEligibilityService::class)->syncEligibility($teacher, [
             ['school_level_id' => $class->school_level_id, 'sections' => $class->section === 'general' ? [] : [$class->section]],
         ], $subject ? [$subject->id] : []);

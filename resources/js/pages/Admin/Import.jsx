@@ -4,13 +4,15 @@ import AdminLayout from '../../components/layout/AdminLayout'
 import { Alert, Field, Select } from '../../components/ui'
 
 const ENTITIES = [
-    { key: 'students', label: 'Students', blurb: 'Enrol many students at once, with class placement and guardian contacts. Admission numbers are generated unless you supply your own.' },
+    { key: 'students', label: 'Learners', blurb: 'Enrol many learners at once, with class placement and guardian contacts. Admission numbers are generated unless you supply your own.' },
     { key: 'teachers', label: 'Teachers', blurb: 'Add many teachers at once. Each gets a portal login; temporary passwords are shown once after import.' },
-    { key: 'results', label: 'Results', blurb: 'Import scores for one exam session by admission number and subject code. Existing scores for the same student + subject are updated.' },
+    { key: 'results', label: 'Results', blurb: 'Import scores for one exam session by admission number and subject code. Existing scores for the same learner + subject are updated.' },
 ]
 
 export default function Import({ entity: initialEntity, columns, max_rows, exam_sessions, preview, result }) {
-    const { errors: pageErrors } = usePage().props
+    const { errors: pageErrors, module: levelModule } = usePage().props
+    const learners = levelModule?.learner_label_plural ?? 'Learners'
+    const learnerTermPlural = levelModule?.learner_term_plural ?? 'learners'
     const [entity, setEntity] = useState(preview?.entity ?? result?.entity ?? initialEntity ?? 'students')
     const [examSessionId, setExamSessionId] = useState(preview?.exam_session_id ?? '')
     const [confirming, setConfirming] = useState(false)
@@ -54,7 +56,7 @@ export default function Import({ entity: initialEntity, columns, max_rows, exam_
                             <button key={e.key} role="tab" aria-selected={entity === e.key}
                                 onClick={() => switchEntity(e.key)}
                                 className={entity === e.key ? 'btn-primary text-sm' : 'btn-secondary text-sm'}>
-                                {e.label}
+                                {e.key === 'students' ? learners : e.label}
                             </button>
                         ))}
                     </div>
@@ -91,7 +93,7 @@ export default function Import({ entity: initialEntity, columns, max_rows, exam_
                             {result.errors?.length > 0 && <ErrorTable errors={result.errors} />}
                             <div className="flex gap-2">
                                 <Link href={`/admin/${result.entity === 'results' ? 'results' : result.entity}`} className="btn-primary text-sm">
-                                    View {result.entity}
+                                    View {result.entity === 'students' ? learnerTermPlural : result.entity}
                                 </Link>
                                 <Link href="/admin/setup" className="btn-secondary text-sm">Back to setup checklist</Link>
                             </div>
@@ -111,7 +113,7 @@ export default function Import({ entity: initialEntity, columns, max_rows, exam_
                             <ol className="text-sm text-slate-600 space-y-1 list-decimal list-inside">
                                 <li>
                                     <a href={`/admin/import/template/${entity}`} className="text-blue-700 hover:underline font-medium">
-                                        Download the {entity} CSV template
+                                        Download the {entity === 'students' ? learnerTermPlural : entity} CSV template
                                     </a>{' '}and fill it in (Excel or Google Sheets, saved as CSV).
                                 </li>
                                 <li>Upload it below to preview — errors are listed per row so you can fix the file.</li>

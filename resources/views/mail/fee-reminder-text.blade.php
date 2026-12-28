@@ -9,6 +9,7 @@ This is a reminder that the school fees for {{ $studentName }} are now overdue. 
 This is a friendly reminder about the outstanding school fees for {{ $studentName }}.
 @endif
 
+{{ $learnerLabel }}: {{ $studentName }}
 Invoice number: {{ $invoice->invoice_number }}
 @if ($termLabel !== '')
 Term: {{ $termLabel }}

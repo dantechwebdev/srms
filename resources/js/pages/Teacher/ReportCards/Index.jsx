@@ -2,8 +2,10 @@ import { Head, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../../components/layout/AdminLayout'
 import { ProgressBar } from '../../../components/dashboard/MetricSections'
+import { useLearnerTerms } from '../../../hooks/useLabels'
 
 function PrepCard({ row }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [comment, setComment] = useState(row.class_teacher_comment ?? '')
     const submitted = row.prep_status === 'submitted'
     const payload = {
@@ -22,7 +24,7 @@ function PrepCard({ row }) {
             </div>
             <div className="mt-3">
                 <ProgressBar percent={row.percent_complete}
-                    label={`${row.entered_entries}/${row.expected_entries} marks entered · ${row.missing_entries} missing · ${row.students} student(s) × ${row.subjects} subject(s)`} />
+                    label={`${row.entered_entries}/${row.expected_entries} marks entered · ${row.missing_entries} missing · ${row.students} ${learnerTerm}(s) × ${row.subjects} subject(s)`} />
             </div>
             {row.subject_rows?.length > 0 && (
                 <p className="text-xs text-slate-500 mt-2">
@@ -33,7 +35,7 @@ function PrepCard({ row }) {
                 Report cards: {row.report_cards_total} generated
                 {Object.keys(row.report_card_states ?? {}).length > 0
                     ? ` (${Object.entries(row.report_card_states).map(([s, c]) => `${s} ${c}`).join(', ')})`
-                    : ' — generation/publication stays with your Level Admin / Super Admin.'}
+                    : ' — generation/publication stays with your module administrator.'}
             </p>
             {row.return_reason && <p className="text-sm text-red-700 mt-2">Returned: {row.return_reason}</p>}
 
@@ -43,7 +45,7 @@ function PrepCard({ row }) {
             <textarea id={`comment-${row.exam_session_id}-${row.class_id}`} className="input" rows={3}
                 value={comment} disabled={submitted}
                 onChange={e => setComment(e.target.value)}
-                placeholder="Overall class performance, concerns, students needing follow-up…" />
+                placeholder={`Overall class performance, concerns, ${learnerTerms} needing follow-up…`} />
             {submitted ? (
                 <p className="text-sm text-slate-500 mt-3">
                     Submitted — locked. It cannot be edited until your Level Admin returns it.
@@ -67,6 +69,7 @@ function PrepCard({ row }) {
 }
 
 function RaiseIssue({ classes }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const { data, setData, post, processing, errors, reset } = useForm({
         class_id: classes[0]?.id ?? '',
         category: 'general',
@@ -86,7 +89,7 @@ function RaiseIssue({ classes }) {
     return (
         <section className="card p-5" id="raise-issue">
             <h3 className="font-semibold text-slate-800 mb-1">Raise an issue to your Level Admin</h3>
-            <p className="text-xs text-slate-500 mb-4">For attendance, academics, facilities, student welfare or resources in your class.</p>
+            <p className="text-xs text-slate-500 mb-4">For attendance, academics, facilities, {learnerTerm} welfare or resources in your class.</p>
             <form className="space-y-3" onSubmit={e => {
                 e.preventDefault()
                 post('/teacher/issues', { preserveScroll: true, onSuccess: () => reset('title', 'description') })
@@ -108,7 +111,7 @@ function RaiseIssue({ classes }) {
                             <option value="attendance">Attendance</option>
                             <option value="academics">Academics</option>
                             <option value="facilities">Facilities</option>
-                            <option value="student_welfare">Student welfare</option>
+                            <option value="student_welfare">{learnerLabel} welfare</option>
                             <option value="resources">Resources</option>
                         </select>
                     </div>

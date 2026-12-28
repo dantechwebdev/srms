@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\SchoolLevel;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class DocumentFactory extends Factory
@@ -12,6 +13,10 @@ class DocumentFactory extends Factory
         $sequence++;
 
         return [
+            'school_level_id' => fn () => SchoolLevel::updateOrCreate(
+                ['code' => 'primary'],
+                ['name' => 'Primary', 'is_active' => true, 'sort_order' => 2, 'initialized_at' => now()],
+            )->id,
             'title'             => "Test Document {$sequence}",
             'category'          => 'other',
             'owner_type'        => null,

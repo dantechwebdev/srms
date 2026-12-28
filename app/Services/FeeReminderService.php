@@ -33,11 +33,15 @@ class FeeReminderService
             return 'skipped';
         }
 
-        if (! $this->mailer->enabled('fee_reminders')) {
+        $invoice->loadMissing(['student', 'term.academicSession']);
+
+        // The toggle belongs to the invoice learner's module.
+        $levelId = $invoice->student?->school_level_id
+            ? (int) $invoice->student->school_level_id
+            : null;
+        if (! $this->mailer->enabled('fee_reminders', $levelId)) {
             return 'skipped';
         }
-
-        $invoice->loadMissing(['student', 'term.academicSession']);
         $email = $invoice->student
             ? NotificationMailer::studentContactEmail($invoice->student)
             : null;
@@ -51,7 +55,7 @@ class FeeReminderService
             $this->mailer->branding(),
             $this->settings->get('school_phone') ?: null,
             $this->settings->get('school_email') ?: null,
-        ), 'fee_reminders');
+        ), 'fee_reminders', $levelId);
 
         if ($result === 'sent') {
             $invoice->forceFill(['last_reminded_at' => now()])->save();

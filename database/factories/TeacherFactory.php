@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\Gender;
 use App\Enums\TeacherStatus;
+use App\Models\SchoolLevel;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class TeacherFactory extends Factory
@@ -14,6 +15,10 @@ class TeacherFactory extends Factory
         $sequence++;
 
         return [
+            'school_level_id' => fn () => SchoolLevel::updateOrCreate(
+                ['code' => 'primary'],
+                ['name' => 'Primary', 'is_active' => true, 'sort_order' => 2, 'initialized_at' => now()],
+            )->id,
             'user_id'         => null,
             'employee_number' => sprintf('TCH-%d-%03d', now()->year, $sequence),
             'first_name'      => fake()->firstName(),

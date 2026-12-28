@@ -10,18 +10,18 @@ class AttendancePolicy
 {
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, [UserRole::Admin, UserRole::Teacher], true);
+        return in_array($user->role, [UserRole::LevelAdmin, UserRole::Teacher], true);
     }
 
     public function create(User $user): bool
     {
-        return in_array($user->role, [UserRole::Admin, UserRole::Teacher], true);
+        return in_array($user->role, [UserRole::LevelAdmin, UserRole::Teacher], true);
     }
 
     public function update(User $user, Attendance $attendance): bool
     {
-        if ($user->role === UserRole::Admin) {
-            return true;
+        if ($user->role === UserRole::LevelAdmin) {
+            return (int) $user->school_level_id === (int) $attendance->class?->school_level_id;
         }
         // Teachers can only edit records they recorded
         return $user->role === UserRole::Teacher

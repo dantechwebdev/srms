@@ -24,7 +24,7 @@ class ResultsTest extends TestCase
     {
         parent::setUp();
         $this->admin = User::factory()->create([
-            'role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false,
+            'role' => UserRole::LevelAdmin, 'is_active' => true, 'force_password_change' => false,
         ]);
 
         $this->seed(GradingScaleSeeder::class);

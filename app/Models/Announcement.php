@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,9 +11,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Announcement extends Model
 {
+    use LevelScoped;
+
+    // Legacy school-wide announcements remain readable; new ones are
+    // stamped with the creating module.
+    public $levelScopeAllowLegacyNull = true;
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'school_level_id',
         'title',
         'body',
         'audience',

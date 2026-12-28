@@ -116,7 +116,7 @@ class AttendanceService
         if (! $actor || ! $this->access()->canRecordAttendance($actor, $dto->classId)) {
             throw AttendanceException::unauthorized();
         }
-        $isAdmin = $actor->role === UserRole::Admin;
+        $isAdmin = $actor->role === UserRole::LevelAdmin;
 
         $dateString = $dto->date->toDateString();
         $term = $this->calendar->termForDate($dto->date, $class->schoolLevel);
@@ -247,7 +247,7 @@ class AttendanceService
             return $attendance->fresh(['student', 'recordedBy']);
         }
 
-        if ($actor && $actor->role !== UserRole::Admin) {
+        if ($actor && $actor->role !== UserRole::LevelAdmin) {
             throw AttendanceException::unauthorized();
         }
 

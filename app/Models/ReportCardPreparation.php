@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ReportCardPreparation extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'schoolClass';
     protected $fillable = [
         'exam_session_id', 'class_id', 'teacher_id', 'status',
         'class_teacher_comment', 'submitted_at', 'returned_at',

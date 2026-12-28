@@ -39,9 +39,9 @@ class P0FlowsTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin]);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
         $this->seed(GradingScaleSeeder::class);
     }
 
@@ -69,43 +69,53 @@ class P0FlowsTest extends TestCase
 
     public function test_setup_checklist_reflects_real_data_and_next_step(): void
     {
-        $summary = app(SetupChecklistService::class)->summary();
+        $summary = app(\App\Services\LevelSetupService::class)->summary($this->admin);
 
         $this->assertFalse($summary['complete']);
-        $this->assertSame('school_info', $summary['next_step']['key']);
+        $this->assertSame('classes', $summary['next_step']['key']);
         $steps = collect($summary['steps'])->keyBy('key');
-        $this->assertTrue($steps['levels']['done']); // primary activated in setUp
         $this->assertFalse($steps['classes']['done']);
-        $this->assertTrue($steps['fee_structures']['optional']);
+        $this->assertTrue($steps['streams']['optional']);
 
-        SchoolInfo::set('school_name', 'Sunrise Primary School');
         $this->makeCurrentTerm();
-        SchoolClass::factory()->create(['school_level_id' => $this->primary->id]);
-        Subject::factory()->create(['school_level_id' => $this->primary->id]);
-        Teacher::factory()->create();
-        Student::factory()->create(['school_level_id' => $this->primary->id]);
+        $class = SchoolClass::factory()->create(['school_level_id' => $this->primary->id]);
+        $subject = Subject::factory()->create(['school_level_id' => $this->primary->id]);
+        $class->subjects()->attach($subject->id);
+        $teacher = Teacher::factory()->create(['school_level_id' => $this->primary->id]);
+        Student::factory()->create(['school_level_id' => $this->primary->id, 'class_id' => $class->id]);
+        $session = AcademicSession::current()->first();
+        \App\Models\TeacherAssignment::create([
+            'academic_session_id' => $session->id, 'teacher_id' => $teacher->id,
+            'class_id' => $class->id, 'assignment_type' => 'class_teacher', 'is_active' => true,
+        ]);
+        \App\Models\TeacherAssignment::create([
+            'academic_session_id' => $session->id, 'teacher_id' => $teacher->id,
+            'class_id' => $class->id, 'subject_id' => $subject->id,
+            'assignment_type' => 'subject', 'is_active' => true,
+        ]);
+        $setup = app(\App\Services\LevelSetupService::class);
+        $setup->skipStep($this->admin, 'streams');
+        $setup->skipStep($this->admin, 'local_calendar');
 
-        $summary = app(SetupChecklistService::class)->summary();
+        $summary = $setup->summary($this->admin);
         $this->assertTrue($summary['complete']);
-        $this->assertSame(100, $summary['percent']);
         $this->assertNull($summary['next_step']);
     }
 
     public function test_setup_page_and_dashboard_banner(): void
     {
-        $this->actingAs($this->admin)->get('/admin/setup')
+        $this->actingAs($this->admin)->get('/level-admin/setup')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Admin/Setup')
+                ->component('LevelAdmin/Setup')
                 ->where('setup.complete', false)
-                ->has('setup.steps', 12));
+                ->has('setup.steps', 7));
 
-        $this->actingAs($this->admin)->get('/admin/dashboard')
+        $this->actingAs($this->admin)->get('/level-admin/dashboard')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->where('setup.complete', false)
-                ->where('setup.next_step.key', 'school_info')
-                ->has('lifecycle.phase'));
+                ->where('setupPrompt.show', true)
+                ->where('setupPrompt.next_step.key', 'classes'));
     }
 
     // ── Student import ───────────────────────────────────────────────────

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,9 +19,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Document extends Model
 {
+    use LevelScoped;
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'school_level_id',
         'title', 'category', 'owner_type', 'owner_id',
         'file_path', 'original_filename', 'mime_type', 'size_bytes',
         'visibility', 'uploaded_by',

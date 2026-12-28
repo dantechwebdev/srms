@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Support\LevelModule;
 use Exception;
 
 class ClassException extends Exception
@@ -18,7 +19,7 @@ class ClassException extends Exception
 
     public static function cannotDeleteWithStudents(): self
     {
-        return new self('Cannot delete a class that has students enrolled. Remove or reassign students first.');
+        return new self('Cannot delete a class that has '. LevelModule::currentLearnerTerm(plural: true) .' enrolled. Remove or reassign '. LevelModule::currentLearnerTerm(plural: true) .' first.');
     }
 
     public static function streamNameExists(string $name, string $className): self
@@ -28,6 +29,6 @@ class ClassException extends Exception
 
     public static function cannotDeleteStreamWithStudents(): self
     {
-        return new self('Cannot delete a stream that has students enrolled.');
+        return new self('Cannot delete a stream that has '. LevelModule::currentLearnerTerm(plural: true) .' enrolled.');
     }
 }

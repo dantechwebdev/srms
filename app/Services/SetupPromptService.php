@@ -6,11 +6,11 @@ use App\Enums\UserRole;
 use App\Models\User;
 
 /**
- * First-login setup choice for admin + level_admin.
+ * First-login setup choice for a module administrator.
  *
  * Shown (as an Inertia shared prop, rendered by SetupPrompt.jsx in
  * the layout) only while ALL of these hold:
- *  - the user is an admin or level_admin,
+ *  - the user administers a level module,
  *  - they have never dismissed the prompt
  *    (users.setup_prompt_dismissed_at is null), and
  *  - their setup wizard is not already complete.
@@ -33,10 +33,7 @@ class SetupPromptService
             return null;
         }
 
-        if ($user->role === UserRole::Admin) {
-            $summary = $this->central->summary($user);
-            $dismissHref = '/admin/setup/dismiss-prompt';
-        } elseif ($user->role === UserRole::LevelAdmin) {
+        if ($user->role === UserRole::LevelAdmin) {
             if ($this->level->levelFor($user) === null) {
                 return null; // inactive/unscoped workspace: dashboard 403s anyway
             }

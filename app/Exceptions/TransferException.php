@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Support\LevelModule;
 use Exception;
 
 class TransferException extends Exception
@@ -13,6 +14,6 @@ class TransferException extends Exception
 
     public static function cannotTransferOutAlreadyTransferredStudent(): self
     {
-        return new self('This student has already been marked as transferred out.');
+        return new self('This '. LevelModule::currentLearnerTerm() .' has already been marked as transferred out.');
     }
 }

@@ -29,22 +29,24 @@ class AcademicCalendarTest extends TestCase
         parent::setUp();
 
         $this->admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::LevelAdmin,
             'is_active' => true,
             'force_password_change' => false,
         ]);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
-        $this->secondary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
+        $this->secondary->update(['is_active' => true, 'initialized_at' => now()]);
 
         $this->session = AcademicSession::create([
+            'school_level_id' => $this->primary->id,
             'name' => '2094/2095',
             'start_year' => 2094,
             'end_year' => 2095,
             'is_current' => true,
         ]);
         $this->term = Term::create([
+            'school_level_id' => $this->primary->id,
             'academic_session_id' => $this->session->id,
             'name' => 'First Term',
             'sequence' => 1,
@@ -54,7 +56,7 @@ class AcademicCalendarTest extends TestCase
         ]);
     }
 
-    public function test_calendar_editor_displays_shared_dates_for_all_levels(): void
+    public function test_calendar_editor_displays_only_own_module_calendar(): void
     {
         $this->actingAs($this->admin)->get('/admin/calendar')
             ->assertOk()
@@ -62,9 +64,9 @@ class AcademicCalendarTest extends TestCase
                 ->component('Calendar/Index')
                 ->where('session.name', '2094/2095')
                 ->where('selectedTerm.id', $this->term->id)
-                ->has('calendars', 2)
+                ->has('calendars', 1)
                 ->where('calendars.0.shared_start_date', '2094-09-01')
-                ->where('calendars.1.shared_end_date', '2094-12-18')
+                ->where('calendars.0.shared_end_date', '2094-12-18')
             );
     }
 
@@ -104,22 +106,36 @@ class AcademicCalendarTest extends TestCase
         $this->assertFalse($inherited['end_date_overridden']);
     }
 
-    public function test_admin_can_save_level_calendar_from_editor(): void
+    public function test_admin_can_save_own_module_calendar_only(): void
     {
+        // Another module's calendar cannot be edited.
         $this->actingAs($this->admin)->put('/admin/calendar/'.$this->term->id.'/'.$this->secondary->id, [
             'start_date' => '2094-09-03',
             'end_date' => null,
             'holiday_dates' => ['2094-10-01'],
             'midterm_start_date' => null,
             'midterm_end_date' => null,
-            'notes' => 'Junior and Senior calendar shared at level',
-        ])->assertRedirect();
-
-        $this->assertDatabaseHas('school_level_calendar_overrides', [
+            'notes' => 'Not my module',
+        ])->assertForbidden();
+        $this->assertDatabaseMissing('school_level_calendar_overrides', [
             'school_level_id' => $this->secondary->id,
             'term_id' => $this->term->id,
         ]);
-        $effective = app(AcademicCalendarService::class)->calendarForLevel($this->term->fresh(), $this->secondary);
+
+        $this->actingAs($this->admin)->put('/admin/calendar/'.$this->term->id.'/'.$this->primary->id, [
+            'start_date' => '2094-09-03',
+            'end_date' => null,
+            'holiday_dates' => ['2094-10-01'],
+            'midterm_start_date' => null,
+            'midterm_end_date' => null,
+            'notes' => 'Primary calendar',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('school_level_calendar_overrides', [
+            'school_level_id' => $this->primary->id,
+            'term_id' => $this->term->id,
+        ]);
+        $effective = app(AcademicCalendarService::class)->calendarForLevel($this->term->fresh(), $this->primary);
         $this->assertSame('2094-09-03', $effective['start_date']);
         $this->assertSame('2094-12-18', $effective['end_date']);
     }
@@ -165,7 +181,7 @@ class AcademicCalendarTest extends TestCase
     }
 
 
-    public function test_admin_can_update_shared_term_dates_for_all_inheriting_levels(): void
+    public function test_admin_can_update_own_module_term_dates(): void
     {
         $this->actingAs($this->admin)->put('/admin/calendar/terms/'.$this->term->id, [
             'start_date' => '2094-09-04',

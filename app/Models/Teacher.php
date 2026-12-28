@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use App\Enums\Gender;
 use App\Enums\TeacherStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Teacher extends Model
 {
+    use LevelScoped;
     use HasFactory, SoftDeletes;
 
     protected $appends = ['full_name', 'photo_url'];
@@ -20,6 +23,7 @@ class Teacher extends Model
     protected $hidden = ['active_external_registration_number'];
 
     protected $fillable = [
+        'school_level_id',
         'user_id',
         'employee_number',
         'first_name',
@@ -50,6 +54,11 @@ class Teacher extends Model
     }
 
     // Relationships
+    public function schoolLevel(): BelongsTo
+    {
+        return $this->belongsTo(SchoolLevel::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -109,7 +118,7 @@ class Teacher extends Model
     // Accessors
     public function getFullNameAttribute(): string
     {
-        return trim("{$this->first_name} {$this->middle_name} {$this->last_name}");
+        return trim(preg_replace('/\s+/', ' ', "{$this->first_name} {$this->middle_name} {$this->last_name}"));
     }
 
     /** Authorized serving URL (ProfileImageController), null when no photo. */

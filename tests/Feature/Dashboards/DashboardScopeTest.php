@@ -53,10 +53,10 @@ class DashboardScopeTest extends TestCase
 
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
-        $this->secondary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
+        $this->secondary->update(['is_active' => true, 'initialized_at' => now()]);
 
-        $this->admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin, 'is_active' => true, 'force_password_change' => false]);
         $this->levelAdmin = User::factory()->create([
             'role' => UserRole::LevelAdmin, 'school_level_id' => $this->primary->id,
             'is_active' => true, 'force_password_change' => false,
@@ -175,45 +175,24 @@ class DashboardScopeTest extends TestCase
         ]);
     }
 
-    public function test_super_admin_dashboard_has_whole_school_metrics(): void
+    public function test_module_admin_dashboard_has_only_own_level_metrics(): void
     {
+        // No whole-school dashboard: the legacy URL redirects to the
+        // administrator's own module, whose metrics exclude Secondary.
         $this->actingAs($this->admin)->get('/admin/dashboard')
+            ->assertRedirect('/level-admin/dashboard');
+
+        $this->actingAs($this->admin)->get('/level-admin/dashboard')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Admin/Dashboard')
-                ->where('metrics.totals.students', 5)
-                ->where('metrics.totals.levels_active', 2)
-                ->where('metrics.context.term.name', 'First Term')
-                ->where('metrics.term_stage.stage', 'end')
-                ->where('metrics.attendance_today.classes_total', 2)
-                ->where('metrics.attendance_today.classes_marked', 1)
-                ->where('metrics.attendance_today.classes_unmarked', 1)
-                ->where('metrics.report_progress.expected_entries', 5)
-                ->where('metrics.report_progress.entered_entries', 4)
-                ->where('metrics.report_progress.missing_entries', 1)
-                ->where('metrics.report_progress.report_cards_published', 1)
+                ->component('LevelAdmin/Dashboard')
+                ->where('schoolLevel.code', 'primary')
+                ->where('stats.students', 2)
+                ->where('stats.classes', 1)
+                ->where('metrics.attendance_today.classes_total', 1)
                 ->where('metrics.fees.invoiced', '1000.00')
-                ->where('metrics.fees.collected', '400.00')
-                ->where('metrics.fees.outstanding', '500.00')
-                ->where('metrics.fees.overdue_count', 1)
-                ->where('fees.total_billed', '1000.00')
-                ->where('setup.complete', fn ($v) => is_bool($v))
-                ->where('lifecycle.phase', fn ($v) => is_string($v))
-                ->where('metrics.per_level', function ($levels) {
-                    $primary = collect($levels)->firstWhere('code', 'primary');
-                    $secondary = collect($levels)->firstWhere('code', 'secondary');
-
-                    return $primary['students'] === 2 && $primary['classes_marked'] === 1
-                        && $secondary['students'] === 3 && $secondary['classes_marked'] === 0;
-                })
-                ->where('metrics.pending_actions', function ($items) {
-                    return collect($items)->firstWhere('key', 'admissions')['count'] === 1;
-                })
-                ->where('metrics.deadlines', fn ($items) => collect($items)->contains(
-                    fn ($i) => str_contains($i['label'], 'First Term ends')
-                ))
                 ->where('metrics.quick_actions', fn ($items) => collect($items)->contains(
-                    fn ($i) => $i['href'] === '/admin/setup'
+                    fn ($i) => $i['href'] === '/level-admin/setup'
                 )));
     }
 
@@ -253,6 +232,9 @@ class DashboardScopeTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Teacher/Dashboard')
                 ->where('metrics.my_students.count', 2)
+                ->where('portal_context.level_code', 'primary')
+                ->where('portal_context.learner_term', 'pupil')
+                ->where('portal_context.levels.0.code', 'primary')
                 ->where('metrics.my_classes', fn ($classes) => count($classes) === 1
                     && $classes[0]['name'] === 'Primary 4'
                     && $classes[0]['is_class_teacher'] === true)
@@ -275,13 +257,99 @@ class DashboardScopeTest extends TestCase
                 )));
     }
 
+    public function test_teacher_dashboard_never_leaks_another_module(): void
+    {
+        // Architecture correction: a teacher belongs to exactly one module.
+        // Even a legacy cross-level class assignment must not surface the
+        // other module in the teacher's workspace or terminology.
+        $nursery = SchoolLevel::where('code', 'nursery')->firstOrFail();
+        $nursery->update(['is_active' => true, 'initialized_at' => now()]);
+
+        $nurseryClass = SchoolClass::factory()->create([
+            'name' => 'Nursery 2',
+            'school_level_id' => $nursery->id,
+            'section' => 'general',
+        ]);
+
+        DB::table('teacher_classes')->insert([
+            'teacher_id' => $this->teacher->id,
+            'class_id' => $nurseryClass->id,
+            'is_class_teacher' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->teacherUser)->get('/teacher/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Teacher/Dashboard')
+                ->where('portal_context.level_code', 'primary')
+                ->where('portal_context.learner_term', 'pupil')
+                ->where('portal_context.levels', fn ($levels) => collect($levels)->pluck('code')->all() === ['primary'])
+                ->where('portal_context.can_record_nursery_observations', false));
+    }
+
+    public function test_student_portal_uses_the_students_enrolled_school_level(): void
+    {
+        $student = Student::where('class_id', $this->primaryClass->id)->firstOrFail();
+        $studentUser = User::factory()->create([
+            'role' => UserRole::Student,
+            'school_level_id' => $this->primary->id,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+        $student->update(['user_id' => $studentUser->id]);
+
+        $this->actingAs($studentUser)->get('/portal/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Student/Dashboard')
+                ->where('portal_context.level_code', 'primary')
+                ->where('portal_context.level_name', $this->primary->name)
+                ->where('portal_context.learner_term', 'pupil')
+                ->where('student.school_level.code', 'primary'));
+    }
+
+    public function test_nursery_student_portal_does_not_label_exam_report_cards_as_developmental_progress(): void
+    {
+        $nursery = SchoolLevel::where('code', 'nursery')->firstOrFail();
+        $nursery->update(['is_active' => true, 'initialized_at' => now()]);
+        $nurseryClass = SchoolClass::factory()->create([
+            'name' => 'Nursery 2',
+            'school_level_id' => $nursery->id,
+            'section' => 'general',
+        ]);
+        $student = Student::factory()->create([
+            'class_id' => $nurseryClass->id,
+            'school_level_id' => $nursery->id,
+            'status' => 'active',
+            'admission_date' => today()->subDays(30),
+        ]);
+        $studentUser = User::factory()->create([
+            'role' => UserRole::Student,
+            'school_level_id' => $nursery->id,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+        $student->update(['user_id' => $studentUser->id]);
+
+        $this->actingAs($studentUser)->get('/portal/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Student/Dashboard')
+                ->where('portal_context.level_code', 'nursery')
+                ->where('portal_context.learner_term', 'pupil')
+                ->where('report_cards', []));
+    }
+
     public function test_dashboards_reject_other_roles(): void
     {
         $this->actingAs($this->teacherUser)->get('/admin/dashboard')->assertForbidden();
         $this->actingAs($this->teacherUser)->get('/level-admin/dashboard')->assertForbidden();
-        $this->actingAs($this->levelAdmin)->get('/admin/dashboard')->assertForbidden();
+        // Module admin: legacy URL redirects to their own dashboard.
+        $this->actingAs($this->levelAdmin)->get('/admin/dashboard')
+            ->assertRedirect('/level-admin/dashboard');
         $this->actingAs($this->levelAdmin)->get('/teacher/dashboard')->assertForbidden();
-        $this->actingAs($this->admin)->get('/level-admin/dashboard')->assertForbidden();
         $this->actingAs($this->admin)->get('/teacher/dashboard')->assertForbidden();
     }
 

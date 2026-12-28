@@ -63,8 +63,8 @@ class TeacherAccessService
      */
     public function canViewStudent(User $user, Student $student): bool
     {
-        if ($user->role === UserRole::Admin) {
-            return true;
+        if ($user->role === UserRole::LevelAdmin) {
+            return (int) $user->school_level_id === (int) $student->school_level_id;
         }
 
         $teacher = $this->teacherFor($user);
@@ -100,8 +100,11 @@ class TeacherAccessService
 
     public function canRecordAttendance(User $user, int $classId): bool
     {
-        if ($user->role === UserRole::Admin) {
-            return true;
+        if ($user->role === UserRole::LevelAdmin) {
+            return \App\Models\SchoolClass::withoutGlobalScope('level_module')
+                ->whereKey($classId)
+                ->where('school_level_id', $user->school_level_id)
+                ->exists();
         }
 
         $teacher = $this->teacherFor($user);
@@ -142,8 +145,8 @@ class TeacherAccessService
 
     public function canEnterResults(User $user, ExamSession $session, int $subjectId, ?int $streamId): bool
     {
-        if ($user->role === UserRole::Admin) {
-            return true;
+        if ($user->role === UserRole::LevelAdmin) {
+            return (int) $user->school_level_id === (int) $session->class?->school_level_id;
         }
 
         $teacher = $this->teacherFor($user);

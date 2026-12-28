@@ -16,6 +16,12 @@ class AcademicSessionSeeder extends Seeder
 {
     public function run(): void
     {
+        // Module initialization creates each module's own session/terms;
+        // this legacy seeder only fills a completely empty installation.
+        if (AcademicSession::exists()) {
+            return;
+        }
+
         $startYear = (int) now()->format('Y');
 
         $session = AcademicSession::firstOrCreate(

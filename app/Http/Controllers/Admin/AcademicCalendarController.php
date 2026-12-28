@@ -25,7 +25,7 @@ class AcademicCalendarController extends Controller
             ?? $terms->firstWhere('is_current', true)
             ?? $terms->first();
 
-        $levels = SchoolLevel::active()->orderBy('sort_order')->get();
+        $levels = collect([$request->user()->schoolLevel])->filter(); // own module only
         $calendars = $selectedTerm
             ? $levels->map(fn (SchoolLevel $level) => $calendar->calendarForLevel($selectedTerm, $level))->values()
             : collect();
@@ -54,9 +54,15 @@ class AcademicCalendarController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        abort_unless((int) $schoolLevel->id === (int) $request->user()->school_level_id, 403,
+            'You can only edit your own level module calendar.');
+        abort_unless($term->school_level_id === null
+            || (int) $term->school_level_id === (int) $request->user()->school_level_id, 403,
+            'That term belongs to another school-level module.');
+
         $calendar->saveLevelCalendarOverride($schoolLevel, $term, $data, (int) $request->user()->id);
 
-        return back()->with('success', "{$schoolLevel->name} calendar saved. Shared term dates remain inherited wherever an override is cleared.");
+        return back()->with('success', "{$schoolLevel->name} calendar saved.");
     }
 
     public function updateSharedTerm(Request $request, Term $term): RedirectResponse
@@ -67,12 +73,15 @@ class AcademicCalendarController extends Controller
         ]);
 
         if ($data['start_date'] && $data['end_date'] && $data['start_date'] > $data['end_date']) {
-            return back()->withErrors(['end_date' => 'The shared term end date must be on or after its start date.']);
+            return back()->withErrors(['end_date' => 'The term end date must be on or after its start date.']);
         }
+
+        abort_unless((int) $term->school_level_id === (int) $request->user()->school_level_id, 403,
+            'You can only edit term dates inside your own level module.');
 
         $term->update($data);
 
-        return back()->with('success', 'Shared term dates saved. Levels without explicit overrides inherit the updated dates automatically.');
+        return back()->with('success', 'Term dates saved for your level module.');
     }
 
 }

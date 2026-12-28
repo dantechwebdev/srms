@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ResultSubmission extends Model
 {
+    use LevelScoped;
+
+    public $levelScopeRelation = 'examSession.class';
     protected $fillable = [
         'exam_session_id', 'subject_id', 'stream_id', 'teacher_id', 'status',
         'submitted_at', 'returned_at', 'return_reason', 'reviewed_by',

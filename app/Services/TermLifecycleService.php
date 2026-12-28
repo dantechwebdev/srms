@@ -13,6 +13,7 @@ use App\Models\Result;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Term;
+use App\Support\LevelModule;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -210,10 +211,10 @@ class TermLifecycleService
             'published' => [
                 'label' => 'Manage report cards & PINs',
                 'href'  => '/admin/report-cards',
-                'hint'  => 'Report cards are published for this term. Issue PINs so parents/students can access them.',
+                'hint'  => 'Report cards are published for this term. Issue PINs so parents/'.LevelModule::currentLearnerTerm(plural: true).' can access them.',
             ],
             'rollover_ready' => [
-                'label' => 'Promote students',
+                'label' => 'Promote '.LevelModule::currentLearnerTerm(plural: true),
                 'href'  => '/admin/promotions',
                 'hint'  => 'This term has ended. Run promotions, then set the next term as current in the calendar.',
             ],

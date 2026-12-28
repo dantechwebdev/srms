@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LevelScoped;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ClassIssue extends Model
 {
+    use LevelScoped;
     protected $fillable = [
         'teacher_id', 'class_id', 'school_level_id', 'category', 'title',
         'description', 'status', 'resolved_by', 'resolved_at', 'resolution_note',

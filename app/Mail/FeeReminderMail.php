@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Invoice;
+use App\Support\LevelModule;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -25,6 +26,9 @@ class FeeReminderMail extends Mailable
 
     public string $studentName;
 
+    /** Pupil (Nursery/Primary) / student (Secondary) / learner (unknown). */
+    public string $learnerLabel;
+
     public function __construct(
         public Invoice $invoice,
         public array $branding,
@@ -40,6 +44,7 @@ class FeeReminderMail extends Mailable
         $this->termLabel = trim(($session ? $session.' — ' : '').($term ?? ''));
         // full_name can carry a double space when there's no middle name.
         $this->studentName = trim((string) preg_replace('/\s+/', ' ', $this->invoice->student?->full_name ?? ''));
+        $this->learnerLabel = LevelModule::learnerTermForStudent($this->invoice->student, capitalize: true);
     }
 
     public static function money(float|string $amount): string

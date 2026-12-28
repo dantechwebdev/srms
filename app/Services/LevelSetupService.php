@@ -16,22 +16,17 @@ use App\Services\Concerns\FinalizesSetupSteps;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Level-admin setup wizard: strictly scoped to the admin's own school
- * level, with central (super-admin) configuration shown read-only as
- * inherited context.
+ * Module setup wizard: strictly scoped to the administrator's own
+ * school level. Shared school identity/branding is shown as context;
+ * everything operational belongs to this module.
  *
  * Boundary rules enforced here, not just in the UI:
  *  - the level always comes from the authenticated user; there is no
  *    parameter a level admin can pass to see or skip another level's
  *    steps (skip rows are keyed 'level:{their level id}');
- *  - inherited central config (school identity, session/term, shared
- *    calendar dates, subject catalogue policy, grading, fees) is
- *    display-only data — this service exposes no mutation for it, and
- *    the level-admin routes have no central-settings endpoints.
+ *  - the level always comes from the authenticated account.
  *
- * Steps the level admin cannot perform themselves (creating classes /
- * subjects is central) are marked owner=central with no action link,
- * rather than linking to an /admin page they cannot open.
+ * Every step is performed by this module's own administrator.
  */
 class LevelSetupService
 {
@@ -58,8 +53,10 @@ class LevelSetupService
         $level = $this->levelFor($user);
         abort_unless($level !== null, 403, 'Your school-level workspace is not active.');
 
-        $session = AcademicSession::current()->first();
-        $term = Term::current()->first();
+        $session = AcademicSession::withoutGlobalScope('level_module')->current()
+            ->where(fn ($q) => $q->where('school_level_id', $level->id)->orWhereNull('school_level_id'))->first();
+        $term = Term::withoutGlobalScope('level_module')->current()
+            ->where(fn ($q) => $q->where('school_level_id', $level->id)->orWhereNull('school_level_id'))->first();
         $readiness = $this->central->levelReadiness($level, $session, $term);
         $counts = $readiness['counts'];
 
@@ -77,7 +74,7 @@ class LevelSetupService
             [
                 'key' => 'classes',
                 'label' => 'Classes in your level',
-                'description' => 'Classes (and JSS/SSS sections for secondary) are created centrally by the Super Admin; your placements and assignments hang off them.',
+                'description' => 'Create the classes (and JSS/SSS sections for secondary) for your module; placements and assignments hang off them.',
                 'done' => $counts['classes'] > 0,
                 'count' => $counts['classes'],
                 'detail' => $counts['classes'] > 0
@@ -85,27 +82,27 @@ class LevelSetupService
                     : null,
                 'optional' => false,
                 'blocked_by' => null,
-                'owner' => 'central',
-                'href' => null,
-                'action' => 'Managed by Super Admin',
+                'owner' => 'level',
+                'href' => '/admin/classes',
+                'action' => 'Manage classes',
             ],
             [
                 'key' => 'streams',
                 'label' => 'Streams / arms',
-                'description' => 'Optional: streams split a class into arms for attendance and results. Created centrally with the class.',
+                'description' => 'Optional: streams split a class into arms for attendance and results.',
                 'done' => $counts['streams'] > 0,
                 'count' => $counts['streams'],
                 'detail' => $counts['streams'] > 0 ? $counts['streams'].' stream(s)' : null,
                 'optional' => true,
                 'blocked_by' => 'classes',
-                'owner' => 'central',
-                'href' => null,
-                'action' => 'Managed by Super Admin',
+                'owner' => 'level',
+                'href' => '/admin/classes',
+                'action' => 'Manage streams',
             ],
             [
                 'key' => 'subjects_allocated',
                 'label' => 'Subjects allocated to classes',
-                'description' => 'Every class in your level should carry its subjects from the central catalogue before results entry. Allocation is central; teacher assignment below is yours.',
+                'description' => 'Every class in your level should carry its subjects before results entry.',
                 'done' => $readiness['checks']['subjects_allocated'],
                 'count' => $counts['subjects_allocated'],
                 'detail' => $counts['classes'] > 0
@@ -113,25 +110,25 @@ class LevelSetupService
                     : null,
                 'optional' => false,
                 'blocked_by' => 'classes',
-                'owner' => 'central',
-                'href' => null,
-                'action' => 'Managed by Super Admin',
+                'owner' => 'level',
+                'href' => '/admin/subjects',
+                'action' => 'Manage subjects',
             ],
             [
                 'key' => 'placements',
-                'label' => 'Student placements',
-                'description' => 'Place every active student in your level into a class (and stream where used).',
+                'label' => ucfirst($level->learnerTerm()).' placements',
+                'description' => 'Place every active '.$level->learnerTerm().' in your level into a class (and stream where used).',
                 'done' => $readiness['checks']['students_placed'],
                 'count' => $counts['students_placed'],
                 'detail' => $counts['students'] > 0
                     ? $counts['students_placed'].'/'.$counts['students'].' placed'
                         .($counts['students_unplaced'] > 0 ? ' · '.$counts['students_unplaced'].' unplaced' : '')
-                    : 'No active students in this level yet',
+                    : 'No active '.$level->learnerTerm(true).' in this level yet',
                 'optional' => false,
                 'blocked_by' => 'classes',
                 'owner' => 'level',
                 'href' => '/level-admin/students',
-                'action' => 'Place students',
+                'action' => 'Place '.$level->learnerTerm(true),
             ],
             [
                 'key' => 'class_teachers',
@@ -151,7 +148,7 @@ class LevelSetupService
             [
                 'key' => 'subject_teachers',
                 'label' => 'Teacher–class/subject assignments',
-                'description' => 'Assign subject teachers to classes (and streams) in your level for the current session, within central eligibility.',
+                'description' => 'Assign subject teachers to classes (and streams) in your level for the current session, within your module eligibility.',
                 'done' => $counts['subject_assignments'] > 0,
                 'count' => $counts['subject_assignments'],
                 'detail' => $counts['subject_assignments'] > 0
@@ -166,7 +163,7 @@ class LevelSetupService
             [
                 'key' => 'local_calendar',
                 'label' => 'Local calendar & holidays',
-                'description' => 'Optional: your level inherits the shared term dates. A local holiday/midterm plan or date override is set centrally for your level — review what currently applies.',
+                'description' => 'Optional: set your module holiday/midterm plan or date overrides on your own term dates.',
                 'done' => $localCalendarDone,
                 'count' => $override ? count($override->holiday_dates ?? []) : 0,
                 'detail' => $localCalendarDone
@@ -175,7 +172,7 @@ class LevelSetupService
                     : 'Inheriting shared term dates',
                 'optional' => true,
                 'blocked_by' => null,
-                'owner' => 'central',
+                'owner' => 'level',
                 'href' => '/level-admin/calendar',
                 'action' => 'Review calendar',
             ],
@@ -213,8 +210,7 @@ class LevelSetupService
     }
 
     /**
-     * Central configuration this level inherits, read-only. Nothing
-     * here is editable from the level workspace.
+     * Shared school identity plus this module's own configuration.
      */
     public function inherited(SchoolLevel $level, ?AcademicSession $session = null, ?Term $term = null): array
     {
@@ -258,7 +254,7 @@ class LevelSetupService
             ],
             'fees' => [
                 'structures_defined' => FeeStructure::count(),
-                'policy' => 'Fee structures are set centrally by the Super Admin.',
+                'policy' => 'Fee structures are set by this module\'s administrator.',
             ],
         ];
     }

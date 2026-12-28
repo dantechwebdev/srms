@@ -13,7 +13,7 @@ import { useRef, useState } from 'react'
  * Props: currentUrl (string|null), uploadUrl, removeUrl, label,
  *        initials (placeholder text when no image), shape ('circle'|'rounded')
  */
-export default function ImageUpload({ currentUrl, uploadUrl, removeUrl, label = 'Photo', initials = '?', shape = 'circle' }) {
+export default function ImageUpload({ currentUrl, uploadUrl, removeUrl, label = 'Photo', initials = '?', shape = 'circle', disabled = false }) {
     const inputRef = useRef(null)
     const [preview, setPreview] = useState(null)
     const [processing, setProcessing] = useState(false)
@@ -69,11 +69,11 @@ export default function ImageUpload({ currentUrl, uploadUrl, removeUrl, label = 
             <div className="space-y-2">
                 <p className="text-sm font-medium text-slate-700">{label}</p>
                 <div className="flex gap-2">
-                    <button type="button" disabled={processing} onClick={() => inputRef.current?.click()} className="btn-secondary text-sm">
+                    <button type="button" disabled={processing || disabled} onClick={() => inputRef.current?.click()} className="btn-secondary text-sm">
                         {processing ? 'Uploading…' : currentUrl ? 'Replace' : 'Upload'}
                     </button>
                     {currentUrl && (
-                        <button type="button" disabled={processing} onClick={remove} className="btn-ghost text-sm text-red-600">
+                        <button type="button" disabled={processing || disabled} onClick={remove} className="btn-ghost text-sm text-red-600">
                             Remove
                         </button>
                     )}

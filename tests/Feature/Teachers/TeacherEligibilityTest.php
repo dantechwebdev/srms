@@ -27,15 +27,15 @@ class TeacherEligibilityTest extends TestCase
         parent::setUp();
 
         $this->admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::LevelAdmin,
             'is_active' => true,
             'force_password_change' => false,
         ]);
 
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
-        $this->secondary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
+        $this->secondary->update(['is_active' => true, 'initialized_at' => now()]);
     }
 
     public function test_admin_can_open_teacher_eligibility_editor(): void
@@ -200,7 +200,7 @@ class TeacherEligibilityTest extends TestCase
         ]);
 
         $service = app(TeacherEligibilityService::class);
-        $juniorOnly = Teacher::factory()->create();
+        $juniorOnly = Teacher::factory()->create(['school_level_id' => $this->secondary->id]);
         $service->syncEligibility($juniorOnly, [
             ['school_level_id' => $this->secondary->id, 'sections' => ['junior']],
         ]);
@@ -213,7 +213,7 @@ class TeacherEligibilityTest extends TestCase
             $this->assertArrayHasKey('teacher_id', $exception->errors());
         }
 
-        $crossSectionTeacher = Teacher::factory()->create();
+        $crossSectionTeacher = Teacher::factory()->create(['school_level_id' => $this->secondary->id]);
         $service->syncEligibility($crossSectionTeacher, [
             ['school_level_id' => $this->secondary->id, 'sections' => ['junior', 'senior']],
         ]);

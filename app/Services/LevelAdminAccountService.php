@@ -14,20 +14,22 @@ use InvalidArgumentException;
 class LevelAdminAccountService
 {
     /**
-     * Create the single Level Admin account assigned to an active school level.
-     * Plaintext credentials are returned once and never stored.
+     * Create an administrator account for an initialized module. A
+     * module may have multiple administrators, each belonging to
+     * exactly that one level; the first arrives via registration
+     * (LevelModuleService), additional ones are provisioned inside
+     * the module. Plaintext credentials are returned once, never stored.
      */
-    public function create(SchoolLevel $level, string $name): LevelAdminAccountCreationResult
+    public function create(SchoolLevel $level, string $name, ?string $email = null): LevelAdminAccountCreationResult
     {
-        return DB::transaction(function () use ($level, $name): LevelAdminAccountCreationResult {
+        return DB::transaction(function () use ($level, $name, $email): LevelAdminAccountCreationResult {
             $level = SchoolLevel::query()->lockForUpdate()->findOrFail($level->id);
 
-            if (! $level->is_active) {
-                throw new InvalidArgumentException('Activate this school level before assigning a Level Admin.');
-            }
-
-            if (User::where('school_level_id', $level->id)->exists()) {
-                throw new InvalidArgumentException('This school level already has an assigned administrator.');
+            if (! $level->is_active || ! $level->isInitialized()) {
+                throw new InvalidArgumentException(
+                    "The {$level->name} module is not initialized yet. Its first administrator "
+                    .'registers the module; additional administrators are provisioned inside it.'
+                );
             }
 
             $loginId = $this->generateLoginId($level);
@@ -35,7 +37,7 @@ class LevelAdminAccountService
 
             $user = User::create([
                 'name' => trim($name),
-                'email' => null,
+                'email' => $email ? Str::lower(trim($email)) : null,
                 'login_id' => $loginId,
                 'school_level_id' => $level->id,
                 'password' => Hash::make($temporaryPassword),

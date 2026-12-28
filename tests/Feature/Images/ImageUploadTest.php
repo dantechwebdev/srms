@@ -37,7 +37,7 @@ class ImageUploadTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
 
-        $this->admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin]);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
     }
@@ -154,9 +154,10 @@ class ImageUploadTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertNotNull($own->refresh()->photo_path);
 
+        // Other module's learner is invisible (404), not just forbidden.
         $this->actingAs($levelAdmin)
             ->post("/students/{$other->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')])
-            ->assertForbidden();
+            ->assertNotFound();
         $this->assertNull($other->refresh()->photo_path);
 
         $this->actingAs($levelAdmin)->get("/students/{$own->id}/photo")->assertOk();
@@ -196,7 +197,7 @@ class ImageUploadTest extends TestCase
             'school_level_id' => $this->primary->id,
             'section' => 'general',
         ]);
-        $outLevel = Teacher::factory()->create();
+        $outLevel = Teacher::factory()->create(['school_level_id' => $this->secondary->id]);
         $levelAdmin = $this->levelAdmin($this->primary);
 
         $this->actingAs($levelAdmin)
@@ -205,16 +206,19 @@ class ImageUploadTest extends TestCase
 
         $this->actingAs($levelAdmin)
             ->post("/teachers/{$outLevel->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')])
-            ->assertForbidden();
+            ->assertNotFound();
     }
 
     // --- School logo -----------------------------------------------------
 
-    public function test_logo_is_admin_only_and_publicly_served(): void
+    public function test_logo_is_module_admin_managed_and_publicly_served(): void
     {
         $levelAdmin = $this->levelAdmin($this->primary);
 
-        $this->actingAs($levelAdmin)
+        // Shared school branding: a module administrator may manage
+        // the logo; teachers/learners may not.
+        $teacherUser = User::factory()->create(['role' => UserRole::Teacher]);
+        $this->actingAs($teacherUser)
             ->post('/admin/settings/logo', ['photo' => UploadedFile::fake()->image('logo.png')])
             ->assertForbidden();
 

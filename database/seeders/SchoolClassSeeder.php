@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Stream;
 use Illuminate\Database\Seeder;
 
@@ -37,10 +38,23 @@ class SchoolClassSeeder extends Seeder
             ['name' => 'SS3',       'level' => 'Senior Secondary', 'arms' => ['Science', 'Arts', 'Commercial']],
         ];
 
+        $levelIds = SchoolLevel::pluck('id', 'code');
+
         foreach ($structure as $entry) {
+            $code = match ($entry['level']) {
+                'Nursery' => 'nursery',
+                'Primary' => 'primary',
+                default => 'secondary',
+            };
+            $section = match ($entry['level']) {
+                'Junior Secondary' => 'junior',
+                'Senior Secondary' => 'senior',
+                default => null,
+            };
             $class = SchoolClass::firstOrCreate(
                 ['name' => $entry['name']],
-                ['level' => $entry['level'], 'capacity' => 40, 'is_active' => true],
+                ['level' => $entry['level'], 'capacity' => 40, 'is_active' => true,
+                 'school_level_id' => $levelIds[$code] ?? null, 'section' => $section],
             );
 
             foreach ($entry['arms'] as $arm) {

@@ -29,7 +29,7 @@ class SubjectServiceTest extends TestCase
         parent::setUp();
         $this->service = app(SubjectService::class);
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
     }
 
     private function qualifyForSubject(Teacher $teacher, SchoolClass $class, Subject $subject): void
@@ -96,7 +96,7 @@ class SubjectServiceTest extends TestCase
     public function test_same_subject_name_can_exist_in_different_level_pools(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $secondary->update(['is_active' => true]);
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
 
         $this->service->create($this->makeDTO());
 
@@ -121,7 +121,7 @@ class SubjectServiceTest extends TestCase
     public function test_secondary_subject_names_are_separate_between_junior_and_senior_pools(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $secondary->update(['is_active' => true]);
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
 
         foreach (['junior' => 'JSMATH', 'senior' => 'SSMATH'] as $section => $code) {
             $this->service->create(new CreateSubjectDTO(
@@ -145,7 +145,7 @@ class SubjectServiceTest extends TestCase
     public function test_subject_cannot_be_assigned_to_a_class_in_another_level_or_section(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $secondary->update(['is_active' => true]);
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
         $subject = Subject::factory()->create([
             'school_level_id' => $this->primary->id,
             'section' => 'general',

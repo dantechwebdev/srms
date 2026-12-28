@@ -8,6 +8,7 @@ use App\Models\SchoolInfo;
 use App\Models\Student;
 use App\Services\AttendanceService;
 use App\Services\GradingService;
+use App\Support\LevelModule;
 
 class ReportCardSnapshotService
 {
@@ -107,6 +108,12 @@ class ReportCardSnapshotService
             ],
             'student' => [
                 'id'               => $student->id,
+                // Terminology is frozen into the snapshot with the rest
+                // of the card: pupil for Nursery/Primary, student for
+                // Secondary, learner when the level is unknown. The
+                // renderer reads it from here, never from live data.
+                'school_level_id'  => $student->school_level_id ?? $student->class?->school_level_id,
+                'learner_term'     => LevelModule::learnerTermForStudent($student),
                 'full_name'        => $student->full_name,
                 'admission_number' => $student->admission_number,
                 'gender'           => $student->gender?->value,

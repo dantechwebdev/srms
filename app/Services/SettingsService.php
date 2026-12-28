@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class SettingsService
 {
-    private const CACHE_KEY = 'system_settings';
+    public const CACHE_KEY = 'system_settings';
     private const CACHE_TTL = 3600; // 1 hour
 
     /** Cache key for the identity/labels payload shared with every page. */

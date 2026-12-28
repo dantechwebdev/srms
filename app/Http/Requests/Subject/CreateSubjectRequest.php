@@ -32,7 +32,7 @@ class CreateSubjectRequest extends FormRequest
         return [
             'name'          => ['required', 'string', 'max:150', Rule::unique('subjects', 'name')->where(fn ($query) => $query->where('school_level_id', $this->input('school_level_id'))->where('section', $this->input('section')))->whereNull('deleted_at')],
             'code'          => ['required', 'string', 'max:20', Rule::unique('subjects', 'code')->where(fn ($query) => $query->where('school_level_id', $this->input('school_level_id'))->where('section', $this->input('section')))->whereNull('deleted_at')],
-            'school_level_id' => ['required', 'integer', Rule::exists('school_levels', 'id')->where('is_active', true)],
+            'school_level_id' => ['required', 'integer', Rule::in([(int) $this->user()->school_level_id])],
             'section' => ['required', Rule::in(['general', 'junior', 'senior'])],
             'category'      => ['required', Rule::enum(SubjectCategory::class)],
             'description'   => ['nullable', 'string', 'max:500'],

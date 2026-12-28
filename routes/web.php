@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\MailTestController;
+use App\Http\Controllers\Admin\NurseryFrameworkController;
+use App\Http\Controllers\Admin\TimetableController;
 use App\Http\Controllers\Admin\SetupController;
 use App\Http\Controllers\Admin\ReportCardController;
 use App\Http\Controllers\Admin\ResultController;
@@ -28,10 +30,15 @@ use App\Http\Controllers\LevelAdmin\SetupController as LevelAdminSetupController
 use App\Http\Controllers\OpsReviewController;
 use App\Http\Controllers\Teacher\OpsController as TeacherOpsController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
+use App\Http\Controllers\Teacher\NurseryObservationController;
+use App\Http\Controllers\Teacher\TimetableController as TeacherTimetableController;
+use App\Http\Controllers\Portal\StudentTimetableController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\AcademicCalendarController;
-use App\Http\Controllers\Admin\SchoolLevelController;
+use App\Http\Controllers\Admin\AdministratorController;
+use App\Http\Controllers\Admin\AdministratorInvitationController;
+use App\Http\Controllers\Auth\AcceptAdministratorInvitationController;
 use App\Http\Controllers\Admin\StudentDashboardController;
 use App\Http\Controllers\Admin\TeacherDashboardController;
 use App\Http\Controllers\Portal\PortalController;
@@ -40,7 +47,9 @@ use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Middleware\EnforceServiceStatus;
+use App\Http\Middleware\EnsureLevelModule;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RequireRole;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +63,14 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('auth.login');
     Route::post('/login', [AuthController::class, 'login'])->name('auth.login.submit');
 
+    // Administrator registration: exactly one school level per account.
+    // Registering initializes that level's module; an already-initialized
+    // module refuses public registration (provision inside the module).
+    Route::get('/register', [RegisterController::class, 'create'])->name('auth.register');
+    Route::post('/register', [RegisterController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('auth.register.submit');
+
     // Password reset (broker tokens; generic anti-enumeration responses)
     Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetController::class, 'store'])
@@ -63,6 +80,14 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [PasswordResetController::class, 'update'])
         ->middleware('throttle:10,1')
         ->name('password.update');
+
+    // Accept an email invitation to administer one level module. The
+    // token is the credential; module/email come from the invitation.
+    Route::get('/administrator-invitations/{token}', [AcceptAdministratorInvitationController::class, 'create'])
+        ->name('administrator-invitations.accept');
+    Route::post('/administrator-invitations/{token}', [AcceptAdministratorInvitationController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('administrator-invitations.accept.submit');
 });
 
 Route::middleware('auth')->group(function () {
@@ -80,10 +105,13 @@ Route::middleware(['auth', ForcePasswordChange::class, EnforceServiceStatus::cla
 
 /*
 |--------------------------------------------------------------------------
-| Admin Routes
+| Module Administrator Routes (one school level)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':admin', EnforceServiceStatus::class])
+// Module operational workspace: the administrator of exactly one
+// school level. Every query inside is level-scoped server-side
+// (EnsureLevelModule + LevelScoped global scopes).
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':level_admin', EnsureLevelModule::class, EnforceServiceStatus::class])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -110,10 +138,45 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
             ->middleware('throttle:5,1')
             ->name('mail-test');
 
-        // School-level activation and Level Admin accounts
-        Route::get('/school-levels', [SchoolLevelController::class, 'index'])->name('school-levels.index');
-        Route::put('/school-levels', [SchoolLevelController::class, 'update'])->name('school-levels.update');
-        Route::post('/level-admins', [SchoolLevelController::class, 'storeAdmin'])->name('level-admins.store');
+        // Administrators of this module only (provisioned in-level).
+        Route::get('/administrators', [AdministratorController::class, 'index'])->name('administrators.index');
+        Route::post('/administrators', [AdministratorController::class, 'store'])->name('administrators.store');
+
+        // Email invitations for additional administrators of this
+        // module (in addition to direct provisioning above).
+        Route::post('/administrators/invitations', [AdministratorInvitationController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('administrators.invitations.store');
+        Route::post('/administrators/invitations/{invitation}/resend', [AdministratorInvitationController::class, 'resend'])
+            ->middleware('throttle:10,1')
+            ->name('administrators.invitations.resend');
+        Route::delete('/administrators/invitations/{invitation}', [AdministratorInvitationController::class, 'revoke'])
+            ->name('administrators.invitations.revoke');
+
+        // Nursery milestone framework: learning areas, milestones and
+        // term-summary review. Nursery module only (controller 404s for
+        // other modules; LevelScoped binding hides cross-module records).
+        Route::prefix('nursery-framework')->name('nursery-framework.')->group(function () {
+            Route::get('/', [NurseryFrameworkController::class, 'index'])->name('index');
+            Route::post('/areas', [NurseryFrameworkController::class, 'storeArea'])->name('areas.store');
+            Route::put('/areas/{area}', [NurseryFrameworkController::class, 'updateArea'])->name('areas.update');
+            Route::post('/milestones', [NurseryFrameworkController::class, 'storeMilestone'])->name('milestones.store');
+            Route::put('/milestones/{milestone}', [NurseryFrameworkController::class, 'updateMilestone'])->name('milestones.update');
+            Route::delete('/milestones/{milestone}', [NurseryFrameworkController::class, 'destroyMilestone'])->name('milestones.destroy');
+            Route::post('/term-summaries/{summary}/review', [NurseryFrameworkController::class, 'reviewSummary'])->name('term-summaries.review');
+            Route::post('/term-summaries/{summary}/publish', [NurseryFrameworkController::class, 'publishSummary'])->name('term-summaries.publish');
+            Route::post('/term-summaries/{summary}/return', [NurseryFrameworkController::class, 'returnSummary'])->name('term-summaries.return');
+        });
+
+        // Secondary timetable: weekly grid per class/teacher + entry
+        // CRUD. Secondary module only (controller 404s for Nursery/
+        // Primary administrators; LevelScoped binding hides entries).
+        Route::prefix('timetable')->name('timetable.')->group(function () {
+            Route::get('/', [TimetableController::class, 'index'])->name('index');
+            Route::post('/', [TimetableController::class, 'store'])->name('store');
+            Route::put('/{entry}', [TimetableController::class, 'update'])->name('update');
+            Route::delete('/{entry}', [TimetableController::class, 'destroy'])->name('destroy');
+        });
 
         // Academic calendar: shared term dates with optional level overrides
         Route::get('/calendar', [AcademicCalendarController::class, 'index'])->name('calendar.index');
@@ -349,11 +412,25 @@ Route::get('/report-cards/{reportCard}/download', [ReportCardController::class, 
 | Teacher Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':teacher', EnforceServiceStatus::class])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':teacher', EnsureLevelModule::class, EnforceServiceStatus::class])
     ->prefix('teacher')
     ->name('teacher.')
     ->group(function () {
         Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
+
+        // Own weekly timetable (Secondary teachers only; 404 otherwise).
+        Route::get('/timetable', [TeacherTimetableController::class, 'index'])->name('timetable.index');
+
+        // Nursery developmental observations: Nursery-module class teachers
+        // only (EnsureLevelModule + LevelScoped + controller checks).
+        Route::get('/nursery-observations', [NurseryObservationController::class, 'index'])->name('nursery-observations.index');
+        Route::post('/nursery-observations', [NurseryObservationController::class, 'store'])->name('nursery-observations.store');
+        Route::put('/nursery-observations/{observation}', [NurseryObservationController::class, 'update'])->name('nursery-observations.update');
+        Route::post('/nursery-observations/{observation}/publish', [NurseryObservationController::class, 'publish'])->name('nursery-observations.publish');
+        // Milestone progress marking + term-summary compilation (same
+        // Nursery class-teacher scope as observations).
+        Route::post('/nursery-milestone-progress', [NurseryObservationController::class, 'storeProgress'])->name('nursery-milestone-progress.store');
+        Route::post('/nursery-term-summaries', [NurseryObservationController::class, 'compileSummary'])->name('nursery-term-summaries.store');
 
         // Attendance — class teachers only, per class (TeacherAccessService).
         Route::prefix('attendance')->name('attendance.')->group(function () {
@@ -381,7 +458,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
 | Level Admin Workspace
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':level_admin', EnforceServiceStatus::class])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':level_admin', EnsureLevelModule::class, EnforceServiceStatus::class])
     ->prefix('level-admin')
     ->name('level-admin.')
     ->group(function () {
@@ -412,11 +489,13 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
 | Student Portal Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':student', EnforceServiceStatus::class])
+Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':student', EnsureLevelModule::class, EnforceServiceStatus::class])
     ->prefix('portal')
     ->name('student.')
     ->group(function () {
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
+        // Own class timetable (Secondary students only; 404 otherwise).
+        Route::get('/timetable', [StudentTimetableController::class, 'index'])->name('timetable.index');
     });
 
 // No parent portal routes: guardians remain student contact records only.

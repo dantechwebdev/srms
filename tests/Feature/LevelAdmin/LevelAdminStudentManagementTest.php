@@ -23,7 +23,7 @@ class LevelAdminStudentManagementTest extends TestCase
         parent::setUp();
 
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
 
         $this->levelAdmin = User::factory()->create([
             'role' => UserRole::LevelAdmin,
@@ -36,7 +36,7 @@ class LevelAdminStudentManagementTest extends TestCase
     public function test_level_admin_student_list_is_scoped_to_the_assigned_level(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $secondary->update(['is_active' => true]);
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
 
         Student::factory()->create(['school_level_id' => $this->primary->id]);
         Student::factory()->create(['school_level_id' => $secondary->id]);
@@ -108,7 +108,7 @@ class LevelAdminStudentManagementTest extends TestCase
     public function test_level_admin_cannot_view_student_from_another_level(): void
     {
         $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $secondary->update(['is_active' => true]);
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
         $student = Student::factory()->create(['school_level_id' => $secondary->id]);
 
         $this->actingAs($this->levelAdmin)->post("/level-admin/students/{$student->id}/portal-account")

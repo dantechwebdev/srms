@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\TestMail;
+use App\Services\SharedSettingsService;
 use App\Support\MailErrorSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,15 +15,23 @@ use Throwable;
 /**
  * Admin-only SMTP connectivity/delivery probe.
  *
- * Lets a Super Admin verify outgoing mail (Gmail SMTP) from the live app,
+ * Lets an administrator of the module that owns shared installation
+ * settings verify outgoing mail (Gmail SMTP) from the live app,
  * where no shell access is available for `php artisan mail:test`.
  * Credentials are never exposed: transport errors are sanitized before
  * they reach the flash message or the log.
  */
 class MailTestController extends Controller
 {
+    public function __construct(private readonly SharedSettingsService $shared) {}
+
     public function store(Request $request): RedirectResponse
     {
+        // Mail configuration is installation-level (one SMTP account
+        // for the whole school), so probing it is restricted to the
+        // owning module's administrators, like other shared settings.
+        $this->shared->authorizeManage($request->user());
+
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:255'],
         ]);
@@ -45,6 +54,8 @@ class MailTestController extends Controller
                 ->withInput()
                 ->with('error', 'Mail test failed: '.$message);
         }
+
+        $this->shared->audit('mail_test.sent', $request->user(), ['to' => $email]);
 
         return back()->with(
             'success',

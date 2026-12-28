@@ -14,10 +14,10 @@ class LevelAdminAccountServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_super_admin_can_issue_one_level_admin_account_with_one_time_credentials(): void
+    public function test_module_admin_account_issued_with_one_time_credentials(): void
     {
         $level = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $level->update(['is_active' => true]);
+        $level->update(['is_active' => true, 'initialized_at' => now()]);
 
         $result = app(LevelAdminAccountService::class)->create($level, 'Secondary Administrator');
 
@@ -30,18 +30,19 @@ class LevelAdminAccountServiceTest extends TestCase
         $this->assertNotSame($result->temporaryPassword, $result->user->password);
     }
 
-    public function test_only_one_level_admin_can_be_assigned_to_a_level(): void
+    public function test_multiple_admins_can_be_provisioned_for_one_level(): void
     {
         $level = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $level->update(['is_active' => true]);
+        $level->update(['is_active' => true, 'initialized_at' => now()]);
         $service = app(LevelAdminAccountService::class);
         $service->create($level, 'Primary Administrator');
+        $second = $service->create($level, 'Second Primary Administrator');
 
-        $this->expectException(InvalidArgumentException::class);
-        $service->create($level, 'Second Primary Administrator');
+        $this->assertSame($level->id, $second->user->school_level_id);
+        $this->assertSame(2, \App\Models\User::where('school_level_id', $level->id)->count());
     }
 
-    public function test_inactive_level_cannot_receive_a_level_admin(): void
+    public function test_uninitialized_level_cannot_receive_a_provisioned_admin(): void
     {
         $level = SchoolLevel::where('code', 'nursery')->firstOrFail();
 

@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             SubjectSeeder::class,
             GradingScaleSeeder::class,
             SchoolInfoSeeder::class,
+            NurseryLearningAreaSeeder::class,
         ]);
     }
 }

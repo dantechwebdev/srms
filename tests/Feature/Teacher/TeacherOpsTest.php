@@ -71,10 +71,10 @@ class TeacherOpsTest extends TestCase
 
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
-        $this->primary->update(['is_active' => true]);
-        $this->secondary->update(['is_active' => true]);
+        $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
+        $this->secondary->update(['is_active' => true, 'initialized_at' => now()]);
 
-        $this->admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin, 'is_active' => true, 'force_password_change' => false]);
         $this->levelAdmin = User::factory()->create([
             'role' => UserRole::LevelAdmin, 'school_level_id' => $this->primary->id,
             'is_active' => true, 'force_password_change' => false,
@@ -267,10 +267,11 @@ class TeacherOpsTest extends TestCase
         $this->assertSame('absent', $correction->new_status);
         $this->assertSame('Marked present in error', $correction->reason);
 
-        // A Level Admin of another level cannot decide it.
+        // An administrator of another level cannot decide it (the
+        // record is invisible outside its module: 404).
         $this->actingAs($this->otherLevelAdmin)
             ->post("/level-admin/ops/corrections/{$correction->id}/decide", ['approve' => true])
-            ->assertForbidden();
+            ->assertNotFound();
         $this->assertSame('present', $record->fresh()->status->value);
 
         // Own Level Admin approves: applied + audit trail kept.
@@ -407,7 +408,7 @@ class TeacherOpsTest extends TestCase
         // Level Admin returns them; editing works again.
         $this->actingAs($this->otherLevelAdmin)
             ->post("/level-admin/ops/submissions/{$submission->id}/return", ['reason' => 'Check scores'])
-            ->assertForbidden();
+            ->assertNotFound();
         $this->actingAs($this->levelAdmin)
             ->post("/level-admin/ops/submissions/{$submission->id}/return", ['reason' => 'Check scores'])
             ->assertSessionHasNoErrors();
@@ -498,7 +499,7 @@ class TeacherOpsTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('issues', fn ($issues) => count($issues) === 0));
         $this->actingAs($this->otherLevelAdmin)
             ->post("/level-admin/ops/issues/{$issue->id}/decide", ['status' => 'resolved'])
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->actingAs($this->levelAdmin)
             ->post("/level-admin/ops/issues/{$issue->id}/decide", [
@@ -518,7 +519,8 @@ class TeacherOpsTest extends TestCase
         ]);
         $otherSubject = Subject::factory()->create(['name' => 'English', 'code' => 'ENG']);
 
-        // Not class teacher of class B: no issue, no correction, no prep.
+        // Class B is another module: invisible to this teacher (404
+        // where binding is scoped, 403 where authorization decides).
         $this->actingAs($this->teacherUser)->post('/teacher/issues', [
             'class_id' => $this->classB->id, 'category' => 'general',
             'title' => 'Nope', 'description' => 'Not my class.',
@@ -526,7 +528,7 @@ class TeacherOpsTest extends TestCase
         $this->actingAs($this->teacherUser)
             ->post("/teacher/attendance/{$foreignRecord->id}/correction", [
                 'status' => 'absent', 'reason' => 'Trying it on',
-            ])->assertForbidden();
+            ])->assertNotFound();
         $this->actingAs($this->teacherUser)->post('/teacher/report-cards/draft', [
             'exam_session_id' => $exam->id, 'class_id' => $this->classB->id,
             'class_teacher_comment' => 'Nope',

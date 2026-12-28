@@ -52,7 +52,7 @@ class TeacherAuthorizationTest extends TestCase
         $this->seedMinimalGradingScale();
 
         $this->admin = User::factory()->create([
-            'role' => UserRole::Admin, 'is_active' => true, 'force_password_change' => false,
+            'role' => UserRole::LevelAdmin, 'is_active' => true, 'force_password_change' => false,
         ]);
         $this->teacherUser = User::factory()->create([
             'role' => UserRole::Teacher, 'is_active' => true, 'force_password_change' => false,
@@ -396,7 +396,7 @@ class TeacherAuthorizationTest extends TestCase
     public function test_teacher_dashboard_shows_only_their_current_session_assignments(): void
     {
         $level = SchoolLevel::where('code', 'primary')->firstOrFail();
-        $level->update(['is_active' => true]);
+        $level->update(['is_active' => true, 'initialized_at' => now()]);
         $this->classA->update(['school_level_id' => $level->id, 'section' => 'general']);
         $this->maths->update(['school_level_id' => $level->id, 'section' => 'general', 'is_active' => true]);
         $this->classA->subjects()->attach($this->maths->id);

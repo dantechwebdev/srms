@@ -29,7 +29,7 @@ class SecurityHardeningTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
-        $this->admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin]);
     }
 
     public function test_upload_extension_comes_from_mime_not_client_filename(): void
@@ -95,7 +95,7 @@ class SecurityHardeningTest extends TestCase
 
     public function test_announcement_created_by_cannot_be_mass_assigned(): void
     {
-        $other = User::factory()->create(['role' => UserRole::Admin]);
+        $other = User::factory()->create(['role' => UserRole::LevelAdmin]);
 
         $this->actingAs($this->admin)->post('/admin/cms/announcements', [
             'title' => 'T', 'body' => 'B', 'audience' => 'all',
@@ -120,7 +120,7 @@ class SecurityHardeningTest extends TestCase
     public function test_forced_password_change_cannot_be_bypassed_by_direct_url(): void
     {
         $user = User::factory()->create([
-            'role' => UserRole::Admin, 'force_password_change' => true,
+            'role' => UserRole::LevelAdmin, 'force_password_change' => true,
         ]);
 
         $this->actingAs($user)->get('/admin/dashboard')

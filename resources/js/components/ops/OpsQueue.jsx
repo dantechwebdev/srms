@@ -17,7 +17,7 @@ function ReturnForm({ url, label }) {
 }
 
 /**
- * Shared review queue for Super Admin (/admin/ops) and Level Admin
+ * Review queue for the module administrator
  * (/level-admin/ops). `base_url` comes from the server; the server
  * re-checks level scope on every decision.
  */

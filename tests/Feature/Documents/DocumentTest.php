@@ -24,7 +24,7 @@ class DocumentTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
-        $this->admin = User::factory()->create(['role' => UserRole::Admin]);
+        $this->admin = User::factory()->create(['role' => UserRole::LevelAdmin]);
     }
 
     private function createDocumentWithFile(array $attributes = []): Document

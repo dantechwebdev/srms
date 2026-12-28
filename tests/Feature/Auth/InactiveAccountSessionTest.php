@@ -14,7 +14,7 @@ class InactiveAccountSessionTest extends TestCase
     public function test_deactivated_user_is_logged_out_on_the_next_web_request(): void
     {
         $user = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::LevelAdmin,
             'is_active' => false,
             'force_password_change' => false,
         ]);

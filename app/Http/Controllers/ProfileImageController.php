@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Services\ProfileImageService;
+use App\Services\SharedSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -20,7 +21,10 @@ use Illuminate\Http\Response;
  */
 class ProfileImageController extends Controller
 {
-    public function __construct(private readonly ProfileImageService $images) {}
+    public function __construct(
+        private readonly ProfileImageService $images,
+        private readonly SharedSettingsService $shared,
+    ) {}
 
     // --- Students -------------------------------------------------------
 
@@ -29,7 +33,7 @@ class ProfileImageController extends Controller
         abort_unless($this->images->canManageStudentPhoto($request->user(), $student), 403);
         $this->images->setStudentPhoto($student, $this->validatedImage($request));
 
-        return back()->with('success', 'Student photo updated.');
+        return back()->with('success', \App\Support\LevelModule::learnerTermForStudent($student, capitalize: true).' photo updated.');
     }
 
     public function destroyStudentPhoto(Request $request, Student $student): RedirectResponse
@@ -37,7 +41,7 @@ class ProfileImageController extends Controller
         abort_unless($this->images->canManageStudentPhoto($request->user(), $student), 403);
         $this->images->removeStudentPhoto($student);
 
-        return back()->with('success', 'Student photo removed.');
+        return back()->with('success', \App\Support\LevelModule::learnerTermForStudent($student, capitalize: true).' photo removed.');
     }
 
     public function showStudentPhoto(Request $request, Student $student): Response
@@ -72,20 +76,25 @@ class ProfileImageController extends Controller
         return $this->serve($teacher->photo_path, private: true);
     }
 
-    // --- School logo (admin manages; public branding, publicly served) --
+    // --- School logo (shared branding: owning module manages;
+    // --- publicly served) -------------------------------------------
 
     public function storeLogo(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->role === UserRole::Admin, 403);
+        abort_unless($request->user()->role === UserRole::LevelAdmin, 403);
+        $this->shared->authorizeManage($request->user());
         $this->images->setLogo($this->validatedImage($request));
+        $this->shared->audit('school_logo.updated', $request->user());
 
         return back()->with('success', 'School logo updated.');
     }
 
     public function destroyLogo(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->role === UserRole::Admin, 403);
+        abort_unless($request->user()->role === UserRole::LevelAdmin, 403);
+        $this->shared->authorizeManage($request->user());
         $this->images->removeLogo();
+        $this->shared->audit('school_logo.removed', $request->user());
 
         return back()->with('success', 'School logo removed.');
     }

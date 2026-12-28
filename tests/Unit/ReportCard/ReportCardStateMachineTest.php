@@ -30,7 +30,7 @@ class ReportCardStateMachineTest extends TestCase
 
     private function makeCard(ReportCardState $state): ReportCard
     {
-        $admin   = User::factory()->create(['role' => UserRole::Admin]);
+        $admin   = User::factory()->create(['role' => UserRole::LevelAdmin]);
         $class   = SchoolClass::factory()->create();
         $session = ExamSession::create([
             'name'         => 'Test', 'exam_type' => ExamType::EndTerm,

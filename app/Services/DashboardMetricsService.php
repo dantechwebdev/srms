@@ -28,8 +28,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Scoped dashboard metrics for the three staff roles.
  *
- *  - superAdmin(): whole school, with a per-level breakdown.
- *  - levelAdmin(): strictly one school level — every query is filtered by
+ *  - levelAdmin(): strictly one school level (the caller's module) — every query is filtered by
  *    that level (classes/students/subjects carry school_level_id; teachers
  *    are those assigned into the level; attendance/results/report cards
  *    join through their class).
@@ -52,75 +51,7 @@ class DashboardMetricsService
         private readonly TeacherOpsService $ops,
     ) {}
 
-    // ── Super Admin ─────────────────────────────────────────────────────
-
-    public function superAdmin(): array
-    {
-        $session = $this->calendar->currentSession();
-        $term = $this->calendar->currentTerm();
-        $levels = SchoolLevel::query()->orderBy('sort_order')->orderBy('name')->get();
-
-        $perLevel = $levels->map(fn (SchoolLevel $level) => $this->levelSummary($level, $term))->all();
-        $attendance = $this->attendanceToday();
-        $report = $this->reportProgress(null, $term);
-        $fees = $this->feesSummary($term);
-        $pending = $this->pendingActions();
-
-        $alerts = [];
-        if ($attendance['classes_unmarked'] > 0) {
-            $alerts[] = ['level' => 'warning', 'text' => "{$attendance['classes_unmarked']} class(es) have not marked attendance today.", 'href' => '/admin/attendance'];
-        }
-        if ($report['missing_entries'] > 0) {
-            $alerts[] = ['level' => 'warning', 'text' => "{$report['missing_entries']} mark(s) still missing for current-term exam sessions.", 'href' => '/admin/results'];
-        }
-        if (($fees['overdue_count'] ?? 0) > 0) {
-            $alerts[] = ['level' => 'warning', 'text' => "{$fees['overdue_count']} invoice(s) overdue this term.", 'href' => '/admin/fees/invoices?status=overdue'];
-        }
-        foreach ($pending as $item) {
-            if ($item['count'] > 0) {
-                $alerts[] = ['level' => 'info', 'text' => "{$item['count']} {$item['label']}.", 'href' => $item['href']];
-            }
-        }
-        if (! $term) {
-            $alerts[] = ['level' => 'critical', 'text' => 'No current term is set — attendance, fees and report cards need one.', 'href' => '/admin/calendar'];
-        }
-
-        return [
-            'context' => $this->context($session, $term),
-            'term_stage' => $this->termStage($term),
-            'totals' => [
-                'students' => Student::active()->count(),
-                'teachers' => Teacher::active()->count(),
-                'classes' => SchoolClass::active()->count(),
-                'streams' => Stream::where('is_active', true)->count(),
-                'subjects' => Subject::where('is_active', true)->count(),
-                'levels_active' => $levels->where('is_active', true)->count(),
-                'levels_total' => $levels->count(),
-            ],
-            'active_levels' => $levels->where('is_active', true)
-                ->map(fn ($l) => ['id' => $l->id, 'code' => $l->code, 'name' => $l->name])->values()->all(),
-            'per_level' => $perLevel,
-            'attendance_today' => $attendance,
-            'report_progress' => $report,
-            'fees' => $fees,
-            'pending_actions' => $pending,
-            'deadlines' => $this->deadlines(null, $term),
-            'alerts' => $alerts,
-            'announcements' => $this->announcements('teachers'),
-            'quick_actions' => [
-                ['label' => 'Setup wizard', 'href' => '/admin/setup'],
-                ['label' => 'Take attendance', 'href' => '/admin/attendance'],
-                ['label' => 'Enrol student', 'href' => '/admin/students/create'],
-                ['label' => 'New exam session', 'href' => '/admin/results/sessions/create'],
-                ['label' => 'Report cards', 'href' => '/admin/report-cards'],
-                ['label' => 'Admissions', 'href' => '/admin/admissions'],
-                ['label' => 'Fees summary', 'href' => '/admin/fees/summary'],
-                ['label' => 'School levels', 'href' => '/admin/school-levels'],
-            ],
-        ];
-    }
-
-    // ── Level Admin ─────────────────────────────────────────────────────
+    // Module administrator dashboard
 
     public function levelAdmin(SchoolLevel $level): array
     {
@@ -153,7 +84,7 @@ class DashboardMetricsService
 
         $readinessSteps = [
             ['key' => 'classes', 'label' => 'Classes created', 'done' => $activeClassIds->isNotEmpty(), 'detail' => $activeClassIds->count() . ' active', 'href' => '/level-admin/setup'],
-            ['key' => 'students', 'label' => 'Students enrolled', 'done' => Student::active()->where('school_level_id', $level->id)->exists(), 'detail' => Student::active()->where('school_level_id', $level->id)->count() . ' active', 'href' => '/level-admin/students'],
+            ['key' => 'students', 'label' => ucfirst($level->learnerTerm(true)).' enrolled', 'done' => Student::active()->where('school_level_id', $level->id)->exists(), 'detail' => Student::active()->where('school_level_id', $level->id)->count() . ' active', 'href' => '/level-admin/students'],
             ['key' => 'class_teachers', 'label' => 'Every class has a class teacher', 'done' => $activeClassIds->isNotEmpty() && $classesWithoutClassTeacher === [], 'detail' => $classesWithoutClassTeacher === [] ? 'All covered' : 'Missing: ' . implode(', ', array_slice($classesWithoutClassTeacher, 0, 4)), 'href' => '/level-admin/teachers/assignments'],
             ['key' => 'subjects', 'label' => 'Subjects defined for this level', 'done' => Subject::where('school_level_id', $level->id)->where('is_active', true)->exists(), 'detail' => Subject::where('school_level_id', $level->id)->where('is_active', true)->count() . ' active', 'href' => '/level-admin/setup'],
             ['key' => 'class_subjects', 'label' => 'Subjects allocated to classes', 'done' => $activeClassIds->isNotEmpty() && $classesWithoutSubjects === [], 'detail' => $classesWithoutSubjects === [] ? 'All classes covered' : 'Missing: ' . implode(', ', array_slice($classesWithoutSubjects, 0, 4)), 'href' => '/level-admin/setup'],
@@ -212,13 +143,14 @@ class DashboardMetricsService
             'attendance_today' => $attendance,
             'performance' => $performance,
             'report_progress' => $report,
+            'fees' => $this->feesSummary($term, $level->id),
             'pending_actions' => $pending,
             'action_center' => $actions,
             'deadlines' => $this->deadlines($level->id, $term, $level),
             'announcements' => $this->announcements('teachers'),
             'quick_actions' => [
                 ['label' => 'Level setup wizard', 'href' => '/level-admin/setup'],
-                ['label' => 'Students', 'href' => '/level-admin/students'],
+                ['label' => ucfirst($level->learnerTerm(true)), 'href' => '/level-admin/students'],
                 ['label' => 'Teacher assignments', 'href' => '/level-admin/teachers/assignments'],
                 ['label' => 'Academic calendar', 'href' => '/level-admin/calendar'],
                 ['label' => 'Review queue (corrections, issues, submissions)', 'href' => '/level-admin/ops'],
@@ -244,7 +176,7 @@ class DashboardMetricsService
                 'my_students' => ['count' => 0, 'rosters' => []],
                 'announcements' => $this->announcements('teachers'),
                 'deadlines' => $this->deadlines(null, $term),
-                'action_center' => [['text' => 'No active teacher record is linked to your account. Ask your Level Admin to check your assignment.', 'href' => '/teacher/dashboard']],
+                'action_center' => [['text' => 'No active teacher record is linked to your account. Ask your module administrator to check your assignment.', 'href' => '/teacher/dashboard']],
                 'quick_actions' => $this->teacherQuickActions(),
                 'open_issues' => [],
             ];
@@ -648,7 +580,7 @@ class DashboardMetricsService
 
     /**
      * Pending-action queues. With a level id, only level-scoped queues are
-     * returned (admissions/expenses are school-wide Super Admin queues).
+     * returned (admissions/expenses are module queues).
      */
     public function pendingActions(?int $levelId = null): array
     {
@@ -753,33 +685,11 @@ class DashboardMetricsService
             ])->all();
     }
 
-    private function levelSummary(SchoolLevel $level, ?Term $term): array
-    {
-        $session = $this->calendar->currentSession();
-        $attendance = $this->attendanceToday($level->id);
-        $report = $this->reportProgress($level->id, $term);
-
-        return [
-            'id' => $level->id,
-            'code' => $level->code,
-            'name' => $level->name,
-            'is_active' => (bool) $level->is_active,
-            'students' => Student::active()->where('school_level_id', $level->id)->count(),
-            'teachers' => Teacher::active()->whereIn('id', $this->teacherIdsForLevel($level->id, $session))->count(),
-            'classes' => SchoolClass::active()->where('school_level_id', $level->id)->count(),
-            'attendance_today_pct' => $attendance['attendance_pct'],
-            'classes_marked' => $attendance['classes_marked'],
-            'classes_total' => $attendance['classes_total'],
-            'report_percent_entered' => $report['percent_entered'],
-            'report_cards_published' => $report['report_cards_published'],
-            'report_cards_total' => $report['report_cards_total'],
-        ];
-    }
-
-    /** Teachers assigned into a level (session assignments + legacy pivots). */
+    /** Teachers belonging to a level module (plus legacy assignment links). */
     private function teacherIdsForLevel(int $levelId, ?AcademicSession $session)
     {
-        $ids = collect();
+        $ids = Teacher::withoutGlobalScope('level_module')
+            ->where('school_level_id', $levelId)->pluck('id');
         if ($session) {
             $ids = $ids->merge(TeacherAssignment::query()
                 ->where('academic_session_id', $session->id)
