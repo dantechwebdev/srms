@@ -23,6 +23,7 @@ use App\Http\Controllers\LevelAdmin\DashboardController as LevelAdminDashboardCo
 use App\Http\Controllers\LevelAdmin\StudentController as LevelAdminStudentController;
 use App\Http\Controllers\LevelAdmin\TeacherAssignmentController as LevelAdminTeacherAssignmentController;
 use App\Http\Controllers\LevelAdmin\CalendarController as LevelAdminCalendarController;
+use App\Http\Controllers\LevelAdmin\FeeReminderController as LevelAdminFeeReminderController;
 use App\Http\Controllers\LevelAdmin\SetupController as LevelAdminSetupController;
 use App\Http\Controllers\OpsReviewController;
 use App\Http\Controllers\Teacher\OpsController as TeacherOpsController;
@@ -38,6 +39,7 @@ use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Middleware\EnforceServiceStatus;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RequireRole;
@@ -51,6 +53,16 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('auth.login');
     Route::post('/login', [AuthController::class, 'login'])->name('auth.login.submit');
+
+    // Password reset (broker tokens; generic anti-enumeration responses)
+    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])
+        ->middleware('throttle:10,1')
+        ->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
@@ -128,6 +140,8 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':ad
             Route::post('/invoices',                    [FeeController::class, 'issueInvoice'])->name('invoices.store');
             Route::post('/invoices/issue-for-class',    [FeeController::class, 'issueClassInvoices'])->name('invoices.issue-for-class');
             Route::post('/invoices/{invoice}/waiver',   [FeeController::class, 'applyWaiver'])->name('invoices.waiver');
+            Route::post('/invoices/remind-bulk',        [FeeController::class, 'remindBulk'])->middleware('throttle:5,1')->name('invoices.remind-bulk');
+            Route::post('/invoices/{invoice}/remind',   [FeeController::class, 'remindInvoice'])->middleware('throttle:30,1')->name('invoices.remind');
 
             Route::post('/payments',                  [FeeController::class, 'recordPayment'])->name('payments.store');
             Route::post('/payments/{payment}/void',   [FeeController::class, 'voidPayment'])->name('payments.void');
@@ -389,6 +403,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::post('/teachers/class-teacher', [LevelAdminTeacherAssignmentController::class, 'assignClassTeacher'])->name('teachers.class-teacher');
         Route::post('/teachers/subject', [LevelAdminTeacherAssignmentController::class, 'assignSubjectTeacher'])->name('teachers.subject');
         Route::delete('/teachers/assignments/{assignmentId}', [LevelAdminTeacherAssignmentController::class, 'endAssignment'])->whereNumber('assignmentId')->name('teachers.assignments.end');
+        Route::post('/fees/remind-bulk', [LevelAdminFeeReminderController::class, 'remindBulk'])->middleware('throttle:5,1')->name('fees.remind-bulk');
 
     });
 

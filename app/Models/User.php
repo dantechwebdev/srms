@@ -3,12 +3,16 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Mail\PasswordResetMail;
+use App\Services\NotificationMailer;
+use App\Support\MailErrorSanitizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
 
 class User extends Authenticatable
 {
@@ -51,6 +55,31 @@ class User extends Authenticatable
             'force_password_change' => 'boolean',
             'role'              => UserRole::class,
         ];
+    }
+
+    /**
+     * Send the password-reset link as a branded mailable instead of the
+     * default notification. Failure-isolated via NotificationMailer (no
+     * toggle type — transactional account mail), so a mail outage never
+     * leaks through the forgot-password response. The token/reset URL
+     * is never logged.
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        try {
+            $mailer = app(NotificationMailer::class);
+
+            $mailer->send($this->email, new PasswordResetMail(
+                recipientName: $this->name,
+                resetUrl: route('password.reset', ['token' => $token, 'email' => $this->email]),
+                expireMinutes: (int) config('auth.passwords.users.expire', 60),
+                branding: $mailer->branding(),
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Password reset email failed', [
+                'error' => MailErrorSanitizer::sanitize($e->getMessage()),
+            ]);
+        }
     }
 
     public function schoolLevel(): BelongsTo

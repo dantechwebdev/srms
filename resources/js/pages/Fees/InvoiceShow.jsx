@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react'
+import { Head, Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { formatNaira } from '../../hooks/useCurrency'
@@ -11,6 +11,17 @@ const STATUS_CLS = {
 export default function InvoiceShow({ invoice }) {
     const [voiding, setVoiding] = useState(null)
     const [showWaiver, setShowWaiver] = useState(false)
+    const [reminding, setReminding] = useState(false)
+    const canRemind = Number(invoice.balance) > 0 && !['paid', 'cancelled'].includes(invoice.status)
+
+    const sendReminder = () => {
+        if (!window.confirm(`Email a fee reminder for invoice ${invoice.invoice_number} (balance ${formatNaira(invoice.balance)}) to the guardian contact email?`)) return
+        router.post(`/admin/fees/invoices/${invoice.id}/remind`, {}, {
+            preserveScroll: true,
+            onStart: () => setReminding(true),
+            onFinish: () => setReminding(false),
+        })
+    }
 
     const paymentForm = useForm({ invoice_id: invoice.id, amount: '', channel: 'cash', gateway_reference: '', paid_on: new Date().toISOString().split('T')[0], notes: '' })
     const waiverForm  = useForm({ amount: '', reason_type: 'discount', reason: '' })
@@ -35,7 +46,19 @@ export default function InvoiceShow({ invoice }) {
                                 {invoice.student?.full_name} · {invoice.term?.academic_session?.name} — {invoice.term?.name}
                             </p>
                         </div>
-                        <span className={`${STATUS_CLS[invoice.status] ?? 'badge-gray'} capitalize`}>{invoice.status.replace('_', ' ')}</span>
+                        <div className="flex flex-col items-end gap-2">
+                            <span className={`${STATUS_CLS[invoice.status] ?? 'badge-gray'} capitalize`}>{invoice.status.replace('_', ' ')}</span>
+                            {canRemind && (
+                                <button type="button" onClick={sendReminder} disabled={reminding} className="btn-secondary">
+                                    {reminding ? 'Sending…' : 'Send fee reminder'}
+                                </button>
+                            )}
+                            {invoice.last_reminded_at && (
+                                <p className="text-xs text-slate-400">
+                                    Last reminded {new Date(invoice.last_reminded_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}
+                                </p>
+                            )}
+                        </div>
                     </div>
 
                     <div className="card p-5 grid grid-cols-3 gap-4 text-sm">

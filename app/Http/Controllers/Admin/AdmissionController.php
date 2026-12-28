@@ -9,8 +9,10 @@ use App\Http\Requests\Admission\DecideAdmissionRequest;
 use App\Http\Requests\Admission\SubmitAdmissionRequest;
 use App\Models\AcademicSession;
 use App\Models\Admission;
+use App\Mail\AdmissionDecisionMail;
 use App\Models\SchoolClass;
 use App\Services\AdmissionService;
+use App\Services\NotificationMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,7 +20,10 @@ use Inertia\Response;
 
 class AdmissionController extends Controller
 {
-    public function __construct(private readonly AdmissionService $admissions) {}
+    public function __construct(
+        private readonly AdmissionService $admissions,
+        private readonly NotificationMailer $mailer,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -72,17 +77,45 @@ class AdmissionController extends Controller
         try {
             if ($request->validated('decision') === 'approve') {
                 $student = $this->admissions->approve($admission, $request->user()->id, $request->validated('notes'));
+                $note    = $this->notifyDecision($admission, 'admitted', $student->admission_number);
 
                 return redirect()->route('admin.students.show', $student)
-                    ->with('success', "{$student->full_name} admitted as {$student->admission_number}.");
+                    ->with('success', "{$student->full_name} admitted as {$student->admission_number}. {$note}");
             }
 
             $this->admissions->reject($admission, $request->user()->id, $request->validated('notes'));
+            $note = $this->notifyDecision($admission, 'rejected');
 
-            return back()->with('success', 'Application rejected.');
+            return back()->with('success', "Application rejected. {$note}");
         } catch (AdmissionException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Email the decision to the guardian after it has been recorded.
+     * Failure-isolated: a mail problem never undoes or blocks the
+     * decision; the flash note reports sent / skipped / failed.
+     */
+    private function notifyDecision(Admission $admission, string $decision, ?string $admissionNumber = null): string
+    {
+        try {
+            $admission->refresh();
+
+            $result = $this->mailer->send(
+                $admission->guardian_email,
+                new AdmissionDecisionMail($admission, $decision, $this->mailer->branding(), $admissionNumber),
+                'admissions',
+            );
+        } catch (\Throwable) {
+            $result = 'failed';
+        }
+
+        return match ($result) {
+            'sent'    => 'Decision email sent to the guardian.',
+            'failed'  => 'Decision email could not be sent; please contact the guardian another way.',
+            default   => 'No decision email sent (no guardian email on file, or admission notifications are off).',
+        };
     }
 
     public function withdraw(Admission $admission): RedirectResponse

@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
+import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { EmptyState, Pagination, StatusBadge } from '../../components/ui'
 import { useLabels } from '../../hooks/useLabels'
@@ -9,9 +10,18 @@ const STATUS_CLS = {
     overdue: 'badge-red', cancelled: 'badge-gray',
 }
 
-export default function FeeInvoices({ invoices, terms, classes, filters }) {
+export default function FeeInvoices({ invoices, terms, classes, filters, outstandingCount = 0 }) {
     const labels = useLabels()
     const { data, setData, post, processing } = useForm({ class_id: '', term_id: '' })
+    const [reminding, setReminding] = useState(false)
+
+    const remindOutstanding = () => {
+        const capped = outstandingCount > 200 ? ' (capped at 200 per run)' : ''
+        if (!window.confirm(`Email fee reminders for ${outstandingCount} outstanding invoice${outstandingCount !== 1 ? 's' : ''}${filters?.term_id ? ` in the selected ${labels.term.toLowerCase()}` : ''}${capped}? Invoices with no contact email will be skipped.`)) return
+        router.post('/admin/fees/invoices/remind-bulk',
+            { term_id: filters?.term_id || null },
+            { preserveScroll: true, onStart: () => setReminding(true), onFinish: () => setReminding(false) })
+    }
 
     const applyFilters = (overrides = {}) => {
         router.get('/admin/fees/invoices', { ...filters, ...overrides }, { preserveState: true, replace: true })
@@ -63,6 +73,9 @@ export default function FeeInvoices({ invoices, terms, classes, filters }) {
                             <option value="">All statuses</option>
                             {['unpaid', 'partially_paid', 'paid', 'overdue', 'cancelled'].map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
                         </select>
+                        <button type="button" onClick={remindOutstanding} disabled={reminding || outstandingCount === 0} className="btn-secondary ml-auto">
+                            {reminding ? 'Sending reminders…' : `Remind outstanding (${outstandingCount})`}
+                        </button>
                     </div>
 
                     <div className="card overflow-hidden">

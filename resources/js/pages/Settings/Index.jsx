@@ -7,9 +7,14 @@ const GROUP_META = {
     contact:      { label: 'Contact Information',  icon: '📞' },
     academic:     { label: 'Academic Settings',    icon: '📅' },
     report_cards: { label: 'Report Card Settings', icon: '📄' },
+    notifications:{ label: 'Email Notifications',  icon: '✉️' },
 }
 
+const ON_OFF = [{ value: '1', label: 'On' }, { value: '0', label: 'Off' }]
 const SELECT_FIELDS = {
+    notify_admissions: ON_OFF,
+    notify_fee_reminders: ON_OFF,
+    notify_report_cards: ON_OFF,
     current_term: [
         { value: 'term_1', label: 'Term 1' },
         { value: 'term_2', label: 'Term 2' },

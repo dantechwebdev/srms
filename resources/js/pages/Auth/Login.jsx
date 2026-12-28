@@ -1,6 +1,7 @@
-import { useForm, Head } from '@inertiajs/react'
+import { useForm, Head, Link, usePage } from '@inertiajs/react'
 
 export default function Login() {
+    const { flash } = usePage().props
     const { data, setData, post, processing, errors } = useForm({
         identifier: '',
         password: '',
@@ -26,6 +27,11 @@ export default function Login() {
                     </div>
 
                     <div className="card p-6 shadow-md">
+                        {flash?.success && (
+                            <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
+                                {flash.success}
+                            </p>
+                        )}
                         <form onSubmit={submit} className="space-y-4">
                             <div>
                                 <label className="label" htmlFor="identifier">Email address or Login ID</label>
@@ -56,17 +62,22 @@ export default function Login() {
                                 {errors.password && <p className="form-error">{errors.password}</p>}
                             </div>
 
-                            <div className="flex items-center gap-2">
-                                <input
-                                    id="remember"
-                                    type="checkbox"
-                                    checked={data.remember}
-                                    onChange={(e) => setData('remember', e.target.checked)}
-                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                />
-                                <label htmlFor="remember" className="text-sm text-slate-600">
-                                    Keep me signed in
-                                </label>
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        id="remember"
+                                        type="checkbox"
+                                        checked={data.remember}
+                                        onChange={(e) => setData('remember', e.target.checked)}
+                                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                    />
+                                    <label htmlFor="remember" className="text-sm text-slate-600">
+                                        Keep me signed in
+                                    </label>
+                                </div>
+                                <Link href="/forgot-password" className="text-sm text-blue-700 hover:text-blue-800 font-medium">
+                                    Forgot password?
+                                </Link>
                             </div>
 
                             <button type="submit" disabled={processing} className="btn-primary w-full justify-center py-2.5 mt-2">

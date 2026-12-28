@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\ReportCardException;
 use App\Http\Controllers\Controller;
+use App\Mail\ReportCardReleasedMail;
 use App\Models\ExamSession;
 use App\Models\ReportCard;
+use App\Services\NotificationMailer;
 use App\Services\ReportCard\ReportCardAuditService;
 use App\Services\ReportCard\ReportCardService;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +21,7 @@ class ReportCardController extends Controller
     public function __construct(
         private readonly ReportCardService      $service,
         private readonly ReportCardAuditService $audit,
+        private readonly NotificationMailer     $mailer,
     ) {}
 
     /**
@@ -128,7 +131,10 @@ class ReportCardController extends Controller
     {
         try {
             $this->service->publish($reportCard, $request->user()->id);
-            return back()->with('success', 'Report card published. PDF generated.');
+            $counts = $this->notifyReleased([$reportCard]);
+
+            return back()->with('success',
+                'Report card published. PDF generated. '.$this->emailSummary($counts));
         } catch (ReportCardException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
@@ -184,17 +190,67 @@ class ReportCardController extends Controller
             ->where('state', 'locked')
             ->get();
 
-        $published = 0;
+        $publishedCards = [];
         foreach ($cards as $card) {
             try {
                 $this->service->publish($card, $request->user()->id);
-                $published++;
+                $publishedCards[] = $card;
             } catch (ReportCardException) {
                 continue;
             }
         }
 
-        return back()->with('success', "{$published} report card(s) published.");
+        $counts = $this->notifyReleased($publishedCards);
+
+        return back()->with('success',
+            count($publishedCards).' report card(s) published. '.$this->emailSummary($counts));
+    }
+
+    /**
+     * Email a release notice per published card (no PIN, no grades).
+     * Failure-isolated and deduped per student+email so a bulk publish
+     * never sends the same family duplicates. Returns sent/skipped/failed
+     * counts; deduped cards are not counted again.
+     *
+     * @param  iterable<ReportCard>  $cards
+     * @return array{sent: int, skipped: int, failed: int}
+     */
+    private function notifyReleased(iterable $cards): array
+    {
+        $counts = ['sent' => 0, 'skipped' => 0, 'failed' => 0];
+        $seen   = [];
+
+        foreach ($cards as $card) {
+            try {
+                $card->loadMissing(['student.guardians', 'student.user', 'student.class', 'examSession']);
+                $student = $card->student;
+                $email   = $student ? NotificationMailer::studentContactEmail($student) : null;
+
+                $key = ($student?->id ?? $card->id).'|'.strtolower((string) $email);
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+
+                $result = $this->mailer->send(
+                    $email,
+                    new ReportCardReleasedMail($card, $this->mailer->branding()),
+                    'report_cards',
+                );
+            } catch (\Throwable) {
+                $result = 'failed';
+            }
+
+            $counts[$result]++;
+        }
+
+        return $counts;
+    }
+
+    /** @param array{sent: int, skipped: int, failed: int} $counts */
+    private function emailSummary(array $counts): string
+    {
+        return "Release emails: {$counts['sent']} sent, {$counts['skipped']} skipped, {$counts['failed']} failed.";
     }
 
     /**

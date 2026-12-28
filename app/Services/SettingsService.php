@@ -218,6 +218,10 @@ class SettingsService
             ['key' => 'website_about',        'value' => '',   'label' => 'About the School',         'group' => 'website'],
             ['key' => 'website_admissions',   'value' => '',   'label' => 'Admissions Information',   'group' => 'website'],
             ['key' => 'website_hero_image',   'value' => '',   'label' => 'Hero Image',               'group' => 'website'],
+            // Email notifications (Gmail SMTP) — per-type toggles, default on
+            ['key' => 'notify_admissions',    'value' => '1',  'label' => 'Email Admission Decisions',   'group' => 'notifications'],
+            ['key' => 'notify_fee_reminders', 'value' => '1',  'label' => 'Email Fee Reminders',         'group' => 'notifications'],
+            ['key' => 'notify_report_cards',  'value' => '1',  'label' => 'Email Report Card Releases',  'group' => 'notifications'],
         ];
 
         foreach ($defaults as $row) {

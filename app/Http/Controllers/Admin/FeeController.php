@@ -23,6 +23,7 @@ use App\Models\Payment;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Term;
+use App\Services\FeeReminderService;
 use App\Services\FeeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -83,6 +84,10 @@ class FeeController extends Controller
             'terms'    => Term::with('academicSession')->orderByDesc('id')->get(),
             'classes'  => SchoolClass::orderBy('name')->get(['id', 'name']),
             'filters'  => $request->only(['term_id', 'status']),
+            // For the bulk-reminder confirm dialog (same term filter).
+            'outstandingCount' => Invoice::outstanding()
+                ->when($request->filled('term_id'), fn ($q) => $q->where('term_id', $request->integer('term_id')))
+                ->count(),
         ]);
     }
 
@@ -113,6 +118,45 @@ class FeeController extends Controller
         );
 
         return back()->with('success', "{$invoices->count()} invoice(s) issued or already existed for this class/term.");
+    }
+
+    /** Email a fee reminder for one invoice to the guardian contact. */
+    public function remindInvoice(Invoice $invoice, FeeReminderService $reminders): RedirectResponse
+    {
+        return match ($reminders->sendForInvoice($invoice)) {
+            'sent'    => back()->with('success', "Fee reminder sent for invoice {$invoice->invoice_number}."),
+            'failed'  => back()->with('error', "Fee reminder for invoice {$invoice->invoice_number} failed to send — check the mail settings."),
+            default   => back()->with('warning', "No reminder sent for invoice {$invoice->invoice_number} — it is settled, fee reminders are off, or there is no contact email."),
+        };
+    }
+
+    /**
+     * Email reminders for all outstanding invoices, optionally filtered
+     * by term and/or class. Capped per run (FeeReminderService::MAX_BULK).
+     */
+    public function remindBulk(Request $request, FeeReminderService $reminders): RedirectResponse
+    {
+        $data = $request->validate([
+            'term_id'  => ['nullable', 'integer', 'exists:terms,id'],
+            'class_id' => ['nullable', 'integer', 'exists:school_classes,id'],
+        ]);
+
+        $invoices = Invoice::outstanding()
+            ->with(['student.guardians', 'student.user', 'term.academicSession'])
+            ->when($data['term_id'] ?? null, fn ($q, $termId) => $q->where('term_id', $termId))
+            ->when($data['class_id'] ?? null, fn ($q, $classId) => $q->whereHas(
+                'student', fn ($s) => $s->where('class_id', $classId)
+            ))
+            ->orderBy('id')
+            ->limit(FeeReminderService::MAX_BULK + 1)
+            ->get();
+
+        $counts = $reminders->sendBulk($invoices);
+
+        return back()->with(
+            FeeReminderService::summaryFlashKey($counts),
+            FeeReminderService::summaryMessage($counts),
+        );
     }
 
     public function recordPayment(RecordPaymentRequest $request): RedirectResponse

@@ -16,6 +16,7 @@ class Invoice extends Model
     protected $fillable = [
         'invoice_number', 'student_id', 'term_id', 'total_amount',
         'amount_paid', 'amount_waived', 'status', 'due_date', 'generated_by',
+        'last_reminded_at',
     ];
 
     protected function casts(): array
@@ -25,6 +26,7 @@ class Invoice extends Model
             'amount_paid'   => 'decimal:2',
             'amount_waived' => 'decimal:2',
             'due_date'      => 'date',
+            'last_reminded_at' => 'datetime',
         ];
     }
 
