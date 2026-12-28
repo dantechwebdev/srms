@@ -1,7 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
+import { useState } from 'react'
 import AdminLayout from '../../../components/layout/AdminLayout'
 
 export default function NurseryObservations({ classes = [], students = [], observations = [], selected_class_id, observed_on_default, urls }) {
+    const [editingId, setEditingId] = useState(null)
     const form = useForm({
         class_id: selected_class_id ?? '',
         student_id: '',
@@ -16,6 +18,7 @@ export default function NurseryObservations({ classes = [], students = [], obser
 
     const changeClass = (value) => router.get(urls.index, { class_id: value }, { preserveState: true, preserveScroll: true })
     const startEditing = (item) => {
+        setEditingId(item.id)
         form.setData({
             class_id: item.class_id,
             student_id: item.student_id,
@@ -31,7 +34,9 @@ export default function NurseryObservations({ classes = [], students = [], obser
     }
     const save = (event) => {
         event.preventDefault()
-        form.post(urls.store, { preserveScroll: true, onSuccess: () => form.reset('student_id', 'learning_area', 'observation', 'strengths', 'next_steps', 'private_notes', 'public_summary') })
+        const options = { preserveScroll: true, onSuccess: () => { setEditingId(null); form.reset('student_id', 'learning_area', 'observation', 'strengths', 'next_steps', 'private_notes', 'public_summary') } }
+        if (editingId) form.put(`/teacher/nursery-observations/${editingId}`, options)
+        else form.post(urls.store, options)
     }
 
     return (
@@ -59,7 +64,7 @@ export default function NurseryObservations({ classes = [], students = [], obser
                     {classes.length > 0 && (
                         <form onSubmit={save} className="panel space-y-4 px-4 py-4 sm:px-5">
                             <div>
-                                <h2 className="panel-title">New observation</h2>
+                                <h2 className="panel-title">{editingId ? 'Revise observation' : 'New observation'}</h2>
                                 <p className="mt-1 text-xs text-slate-500">Save privately first. Publishing is a separate action.</p>
                             </div>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -98,8 +103,8 @@ export default function NurseryObservations({ classes = [], students = [], obser
                                 <textarea value={form.data.public_summary} onChange={e => form.setData('public_summary', e.target.value)} rows={2} className="form-input mt-1 w-full" placeholder="Write a clear, encouraging summary suitable for the pupil portal." />
                             </label>
                             <div className="flex flex-wrap items-center gap-3">
-                                <button type="submit" disabled={form.processing} className="btn-primary">{form.processing ? 'Saving…' : 'Save private draft'}</button>
-                                <button type="button" onClick={() => form.reset()} className="btn-secondary">Clear form</button>
+                                <button type="submit" disabled={form.processing} className="btn-primary">{form.processing ? 'Saving…' : editingId ? 'Save revision as private draft' : 'Save private draft'}</button>
+                                <button type="button" onClick={() => { setEditingId(null); form.reset() }} className="btn-secondary">{editingId ? 'Cancel revision' : 'Clear form'}</button>
                             </div>
                         </form>
                     )}
