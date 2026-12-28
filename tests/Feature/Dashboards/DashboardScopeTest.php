@@ -307,6 +307,27 @@ class DashboardScopeTest extends TestCase
                 ->where('portal_context.levels', fn ($levels) => collect($levels)->pluck('code')->sort()->values()->all() === ['nursery', 'primary']));
     }
 
+
+    public function test_student_portal_uses_the_students_enrolled_school_level(): void
+    {
+        $student = Student::where('class_id', $this->primaryClass->id)->firstOrFail();
+        $studentUser = User::factory()->create([
+            'role' => UserRole::Student,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+        $student->update(['user_id' => $studentUser->id]);
+
+        $this->actingAs($studentUser)->get('/portal/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Student/Dashboard')
+                ->where('portal_context.level_code', 'primary')
+                ->where('portal_context.level_name', $this->primary->name)
+                ->where('portal_context.learner_term', 'pupil')
+                ->where('student.school_level.code', 'primary'));
+    }
+
     public function test_dashboards_reject_other_roles(): void
     {
         $this->actingAs($this->teacherUser)->get('/admin/dashboard')->assertForbidden();
