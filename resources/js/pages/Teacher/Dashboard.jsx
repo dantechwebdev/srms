@@ -48,6 +48,11 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                 Mark attendance ({pending_attendance.length} class{pending_attendance.length === 1 ? '' : 'es'}) →
                             </Link>
                         )}
+                        {portal_context.can_record_nursery_observations && (
+                            <Link href="/teacher/nursery-observations" className="btn-secondary btn-sm">
+                                Record Nursery observations →
+                            </Link>
+                        )}
                     </div>
 
                     <section className="panel px-5 py-5">
