@@ -2,7 +2,10 @@ import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ActionCenter, Announcements, Deadlines, ProgressBar, QuickActions } from '../../components/dashboard/MetricSections'
 
-export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics }) {
+export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics, portal_context = {} }) {
+    const learnerTerm = portal_context.learner_term ?? 'student'
+    const learnerPlural = learnerTerm === 'pupil' ? 'pupils' : 'students'
+    const levelNames = portal_context.levels?.map(level => level.name).filter(Boolean) ?? []
     return (
         <>
             <Head title="Teacher Dashboard" />
@@ -15,13 +18,18 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                 {teacher?.first_name?.[0]}{teacher?.last_name?.[0]}
                             </div>
                             <div>
-                                <p className="eyebrow">Teacher workspace</p>
+                                <p className="eyebrow">{portal_context.workspace_label ?? 'Teacher workspace'}</p>
                                 <h2 className="mt-0.5 text-[22px] font-semibold leading-tight text-slate-900">{teacher?.full_name ?? 'Teacher'}</h2>
                                 <p className="text-[13px] text-slate-500">
                                     {[teacher?.specialization, teacher?.employee_number].filter(Boolean).join(' · ')}
                                 </p>
                             </div>
                         </div>
+                        {levelNames.length > 0 && (
+                            <div className="flex flex-wrap gap-2" aria-label="Assigned school levels">
+                                {levelNames.map(name => <span key={name} className="badge-blue text-xs">{name}</span>)}
+                            </div>
+                        )}
                         {pending_attendance?.length > 0 && (
                             <Link href="/teacher/attendance" className="btn-primary btn-sm">
                                 Mark attendance ({pending_attendance.length} class{pending_attendance.length === 1 ? '' : 'es'}) →
@@ -32,7 +40,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                     <section className="panel px-5 py-5">
                         <div className="mb-4 flex items-center justify-between gap-3">
                             <div>
-                                <h3 className="panel-title">My Current Teaching Assignments</h3>
+                                <h3 className="panel-title">My Teaching Assignments</h3>
                                 <p className="mt-1 text-xs text-slate-500">{current_session?.name ?? 'No current academic session'}</p>
                             </div>
                         </div>
@@ -116,7 +124,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                     {recent_sessions?.length > 0 && (
                         <div className="panel px-5 py-5">
                             <div className="flex items-center justify-between mb-4">
-                                <h3 className="panel-title">Recent Exam Sessions</h3>
+                                <h3 className="panel-title">Recent Assessment Sessions</h3>
                                 <Link href="/teacher/results" className="panel-link">
                                     All sessions →
                                 </Link>
@@ -146,9 +154,9 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                                 <ActionCenter items={metrics.action_center} />
                                 <section className="panel px-5 py-5">
-                                    <h3 className="panel-title mb-3">My students &amp; rosters</h3>
+                                    <h3 className="panel-title mb-3">My {learnerPlural} &amp; class lists</h3>
                                     <p className="text-sm text-slate-600 mb-3">
-                                        {metrics.my_students.count} active student(s) across your classes
+                                        {metrics.my_students.count} active {learnerPlural} across your classes
                                         {metrics.context?.term?.name ? ` · ${metrics.context.term.name}` : ''}
                                         {metrics.term_stage?.label ? ` · ${metrics.term_stage.label}` : ''}
                                     </p>
@@ -157,7 +165,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                             <Link key={r.class_id} href={r.href}
                                                 className="flex items-center justify-between px-3 py-2 rounded-[10px] hover:bg-slate-50 text-sm">
                                                 <span className="font-medium text-slate-800">{r.class_name}</span>
-                                                <span className="text-slate-500">{r.students} student(s) · roster →</span>
+                                                <span className="text-slate-500">{r.students} {learnerTerm}{r.students === 1 ? "" : "s"} · class list →</span>
                                             </Link>
                                         ))}
                                     </div>
@@ -186,7 +194,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
 
                             <section className="panel px-5 py-5">
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                    <h3 className="panel-title">Assessment progress — current term</h3>
+                                    <h3 className="panel-title">{portal_context.level_code === "secondary" ? "Subject assessment progress — current term" : "Learning assessment progress — current term"}</h3>
                                     <Link href="/teacher/results" className="panel-link">Enter / resume marks →</Link>
                                 </div>
                                 <p className="text-xs text-slate-500 mb-3">
@@ -249,7 +257,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                         {metrics.class_teacher_extras.map(row => (
                                             <div key={row.class_id} className="border-b border-slate-100 pb-4 last:border-0 last:pb-0">
                                                 <p className="font-medium text-slate-800 text-sm">
-                                                    {row.class_name} · {row.students} student(s) · register marked on {row.attendance_days_marked} day(s) this term
+                                                    {row.class_name} · {row.students} {learnerTerm}{row.students === 1 ? "" : "s"} · register marked on {row.attendance_days_marked} day(s) this term
                                                 </p>
                                                 <p className="text-sm text-slate-600 mt-1">
                                                     Academic completeness: {row.academic_entered}/{row.academic_expected} marks
