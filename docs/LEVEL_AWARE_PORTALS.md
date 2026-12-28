@@ -1,0 +1,86 @@
+# Level-aware portals
+
+## Product rule
+
+Nursery, Primary and Secondary share one SRMS platform, identity system, permission model and data foundation. They must not be forced into one generic teaching and learning workflow. The assigned school level determines the portal's terminology, navigation priorities, available workflow modules and academic presentation.
+
+This is an incremental product architecture. Do not create three copies of the application or duplicate core records and services.
+
+## Level experiences
+
+### Nursery
+
+Teacher experience:
+- Class-centred early-years workspace.
+- Pupil register and attendance.
+- Daily learning activities and observations.
+- Developmental milestones and age-appropriate progress records.
+- Class-level overview and progress reporting.
+
+Pupil experience:
+- Simple, age-appropriate pupil identity and class information.
+- Published progress information only where the backend supports it.
+- Avoid exposing secondary-school concepts such as subject periods, CA and examination entry as the primary experience.
+
+Important gap: SRMS must not label ordinary exam marks as developmental observations. Nursery observation and milestone records require their own explicit data model and workflow before those features can be presented as implemented.
+
+### Primary
+
+Teacher experience:
+- Class-centred teaching workspace.
+- A teacher may handle multiple subjects within an assigned class.
+- Attendance, classwork, homework and continuous assessment where supported.
+- Subject-level pupil progress and class-teacher overview.
+
+Pupil experience:
+- Pupil profile, class and class teacher.
+- Attendance and published academic reports.
+- Subject and assessment progress as supported by the school's configured academic model.
+
+### Secondary
+
+Teacher experience:
+- Subject-centred assignments across multiple classes.
+- Class/subject context, timetables and attendance responsibilities.
+- Subject assessment and examination workflows.
+- Subject performance, report preparation and class-teacher responsibilities.
+
+Student experience:
+- Student profile, class/stream and subject context.
+- Timetable, attendance, subject assessments and published report cards where available.
+
+## Shared foundation and boundaries
+
+- Keep the existing Super Admin, Level Admin, Teacher and Student roles.
+- No Parent Portal.
+- A Level Admin remains restricted to their assigned school level.
+- Teacher access remains constrained by actual class, subject, stream and class-teacher assignments. UI filtering is never a substitute for server authorization.
+- A teacher assigned to multiple levels keeps one account. The interface must make the level context explicit and must not silently merge unrelated records.
+- A student's experience is derived from the student's authoritative school-level enrolment, not a client-supplied level selector.
+- Reuse attendance, authentication, profile, reporting and notification services where the underlying semantics are genuinely shared.
+- Keep level-specific assessment semantics separate when they differ. Do not assume one exam-score model is sufficient for early-years developmental assessment.
+
+## Implementation status in this branch
+
+- Teacher dashboard now receives the school levels represented by the teacher's class assignments and shows level-aware workspace terminology.
+- Student dashboard now receives the student's authoritative school-level context and distinguishes pupil-facing from secondary student-facing portal language.
+- Class and assignment queries load the relevant SchoolLevel relation for these experiences.
+- Cross-level teachers use neutral learner terminology rather than incorrectly calling every learner a pupil or student.
+
+## Next implementation phases
+
+1. Map every existing teacher/student route and page to Nursery, Primary and Secondary; identify generic workflows that are unsafe or confusing at each level.
+2. Define and implement Nursery learning observations, developmental milestones and progress reporting as explicit domain workflows, including permissions and tests.
+3. Refine Primary class-teacher and subject-assessment workflows without assuming all primary teachers have identical assignments.
+4. Refine Secondary subject-teacher, class-teacher, timetable and assessment workflows.
+5. Add level-isolation and cross-level-teacher tests, plus student enrolment-level authorization tests.
+6. Validate each experience at Android portrait widths and desktop widths.
+
+## Acceptance criteria
+
+- A Nursery pupil cannot be shown a Secondary academic structure merely because both have a Student login role.
+- A Primary teacher sees class-centred responsibilities and appropriate pupil terminology.
+- A Secondary subject teacher sees only their assigned class/subject/stream work.
+- A cross-level teacher can distinguish each level's assignments and cannot use the dashboard to bypass server-side access rules.
+- No workflow is advertised as available until its backend, authorization and tests exist.
+- Existing student records, report cards, attendance and role boundaries remain intact.
