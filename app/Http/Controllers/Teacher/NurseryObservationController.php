@@ -10,7 +10,6 @@ use App\Models\Student;
 use App\Services\TeacherAccessService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
