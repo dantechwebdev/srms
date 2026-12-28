@@ -7,6 +7,11 @@ export default function StudentDashboard({ student, report_cards, attendance, po
     const learnerLabel = learnerTerm === 'pupil' ? 'Pupil Portal' : 'Student Portal'
     const levelCode = portal_context.level_code
     const learnerProfileLabel = learnerTerm === 'pupil' ? 'Pupil profile' : 'Student profile'
+    const portalSummary = levelCode === 'nursery'
+        ? 'Your class, attendance and published progress reports.'
+        : levelCode === 'primary'
+            ? 'Your class, attendance and school reports.'
+            : 'Your class, attendance and academic results.'
     const reportHeading = levelCode === 'nursery'
         ? 'Published progress reports'
         : levelCode === 'primary'
@@ -23,7 +28,10 @@ export default function StudentDashboard({ student, report_cards, attendance, po
             <Head title={learnerLabel} />
             <AdminLayout title={learnerLabel}>
                 <div className="max-w-3xl space-y-5">
-                    <p className="eyebrow">{portal_context.level_name ?? (levelCode === 'nursery' ? 'Nursery' : levelCode === 'primary' ? 'Primary' : levelCode === 'secondary' ? 'Secondary' : 'School')} · {learnerProfileLabel}</p>
+                    <div>
+                        <p className="eyebrow">{portal_context.level_name ?? (levelCode === 'nursery' ? 'Nursery' : levelCode === 'primary' ? 'Primary' : levelCode === 'secondary' ? 'Secondary' : 'School')} · {learnerProfileLabel}</p>
+                        <p className="mt-1 text-sm text-slate-500">{portalSummary}</p>
+                    </div>
                     {/* Profile card */}
                     {student ? (
                         <div className="panel flex items-center gap-4 px-5 py-5">
