@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\DevelopmentalObservation;
 use App\Models\ExamSession;
 use App\Models\ReportCard;
 use Inertia\Inertia;
@@ -21,6 +22,7 @@ class StudentDashboardController extends Controller
                 'student'      => null,
                 'portal_context' => ['level_code' => null, 'level_name' => null, 'learner_term' => 'student'],
                 'report_cards' => [],
+                'developmental_reports' => [],
                 'attendance'   => null,
                 'sessions'     => [],
             ]);
@@ -43,6 +45,17 @@ class StudentDashboardController extends Controller
             ->orderByDesc('published_at')
             ->get(['id', 'exam_session_id', 'state', 'published_at',
                    'snapshot->results->mean_grade as mean_grade']);
+
+        // Only published pupil-facing summaries are selected. Private
+        // teacher observations, strengths, next steps and staff notes never
+        // enter the student portal response.
+        $developmentalReports = $isNursery
+            ? DevelopmentalObservation::query()
+                ->published()
+                ->where('student_id', $student->id)
+                ->orderByDesc('published_at')
+                ->get(['id', 'student_id', 'observed_on', 'learning_area', 'public_summary', 'published_at'])
+            : collect();
 
         // Attendance summary (current term - last 90 days)
         $from = now()->subDays(90)->toDateString();
@@ -70,6 +83,7 @@ class StudentDashboardController extends Controller
                 'learner_term' => in_array(strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? '')), ['nursery', 'primary'], true) ? 'pupil' : 'student',
             ],
             'report_cards' => $reportCards,
+            'developmental_reports' => $developmentalReports,
             'attendance'   => $attendance,
         ]);
     }
