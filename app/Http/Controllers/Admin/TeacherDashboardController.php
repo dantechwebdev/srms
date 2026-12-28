@@ -64,6 +64,10 @@ class TeacherDashboardController extends Controller
             'learner_term' => in_array($singleLevelCode, ['nursery', 'primary'], true)
                 ? 'pupil'
                 : ($singleLevelCode === null && $schoolLevels->count() > 1 ? 'learner' : 'student'),
+            'can_record_nursery_observations' => $classes->contains(
+                fn ($class) => strtolower((string) $class->schoolLevel?->code) === 'nursery'
+                    && (bool) $class->pivot?->is_class_teacher
+            ),
         ];
 
         // Only class teachers may take attendance. Do not advertise
