@@ -36,9 +36,8 @@ class StudentDashboardController extends Controller
         $levelCode = strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? ''));
         $isNursery = $levelCode === 'nursery';
 
-        // Nursery progress reporting will be connected when its dedicated
-        // observation/reporting workflow exists. Other levels use the
-        // existing published academic report-card model.
+        // Nursery uses its dedicated published observation summaries below.
+        // Other levels continue to use the existing academic report-card model.
         $reportCards = $isNursery ? collect() : ReportCard::with('examSession')
             ->forStudent($student->id)
             ->published()
