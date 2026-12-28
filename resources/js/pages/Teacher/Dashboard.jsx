@@ -3,8 +3,8 @@ import AdminLayout from '../../components/layout/AdminLayout'
 import { ActionCenter, Announcements, Deadlines, ProgressBar, QuickActions } from '../../components/dashboard/MetricSections'
 
 export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics, portal_context = {} }) {
-    const learnerTerm = portal_context.learner_term ?? 'student'
-    const learnerPlural = learnerTerm === 'pupil' ? 'pupils' : learnerTerm === 'learner' ? 'learners' : 'students'
+    const learnerTerm = portal_context.learner_term ?? 'learner'
+    const learnerPlural = `${learnerTerm}s`
     const levelNames = portal_context.levels?.map(level => level.name).filter(Boolean) ?? []
     const groupByLevel = (items, getClass = item => item.school_class ?? item) => {
         const groups = new Map()
@@ -119,7 +119,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                                 <span className="block text-sm font-medium text-amber-800">{cls.name}</span>
                                                 {cls.school_level?.name && <span className="block text-[11px] text-amber-700">{cls.school_level.name}</span>}
                                             </span>
-                                            <span className="text-xs text-amber-600">Mark {['nursery', 'primary'].includes(cls.school_level?.code) ? 'pupil' : 'student'} attendance →</span>
+                                            <span className="text-xs text-amber-600">Mark {['nursery', 'primary'].includes(cls.school_level?.code) ? 'pupil' : cls.school_level?.code === 'secondary' ? 'student' : 'learner'} attendance →</span>
                                         </Link>
                                     ))}
                                 </div>

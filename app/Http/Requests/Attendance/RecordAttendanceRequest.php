@@ -4,6 +4,7 @@ namespace App\Http\Requests\Attendance;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\UserRole;
+use App\Support\LevelModule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -34,8 +35,8 @@ class RecordAttendanceRequest extends FormRequest
     {
         return [
             'date.before_or_equal'    => 'Attendance cannot be recorded for a future date.',
-            'entries.required'        => 'At least one student entry is required.',
-            'entries.*.status.required' => 'Each student must have a status.',
+            'entries.required'        => 'At least one '.LevelModule::currentLearnerTerm().' entry is required.',
+            'entries.*.status.required' => 'Each '.LevelModule::currentLearnerTerm().' must have a status.',
         ];
     }
 }

@@ -17,8 +17,8 @@ function InfoRow({ label, value }) {
 
 export default function StudentsShow({ student }) {
     const { module: levelModule } = usePage().props
-    const learner = levelModule?.learner_label ?? 'Student'
-    const learners = levelModule?.learner_label_plural ?? 'Students'
+    const learner = levelModule?.learner_label ?? 'Learner'
+    const learners = levelModule?.learner_label_plural ?? 'Learners'
     const [showDelete, setShowDelete]   = useState(false)
     const [showArchive, setShowArchive] = useState(false)
 
@@ -173,7 +173,7 @@ export default function StudentsShow({ student }) {
                                 } />
                             </dl>
                         ) : (
-                            <p className="text-sm text-slate-500">No portal account yet. The Level Admin issues student portal access after the student is allocated to this level.</p>
+                            <p className="text-sm text-slate-500">No portal account yet. The Level Admin issues {learner.toLowerCase()} portal access after the {learner.toLowerCase()} is allocated to this level.</p>
                         )}
                     </div>
 
@@ -182,7 +182,7 @@ export default function StudentsShow({ student }) {
                         <h3 className="font-semibold text-red-700 mb-3">Danger Zone</h3>
                         <div className="flex flex-wrap gap-3">
                             <button onClick={() => setShowArchive(true)} className="btn-secondary text-amber-700">
-                                Archive student
+                                Archive {learner.toLowerCase()}
                             </button>
                             <button onClick={() => setShowDelete(true)} className="btn-danger">
                                 Delete record
@@ -193,7 +193,7 @@ export default function StudentsShow({ student }) {
 
                 <ConfirmModal
                     open={showDelete}
-                    title="Delete student record"
+                    title={`Delete ${learner.toLowerCase()} record`}
                     message={`Permanently delete ${student.full_name}? ${learners} with results cannot be deleted.`}
                     confirmLabel="Delete"
                     dangerous
@@ -202,7 +202,7 @@ export default function StudentsShow({ student }) {
                 />
                 <ConfirmModal
                     open={showArchive}
-                    title="Archive student"
+                    title={`Archive ${learner.toLowerCase()}`}
                     message={`Archive ${student.full_name}? Their record is preserved but they will be removed from active lists.`}
                     confirmLabel="Archive"
                     onConfirm={handleArchive}

@@ -84,7 +84,7 @@ class DashboardMetricsService
 
         $readinessSteps = [
             ['key' => 'classes', 'label' => 'Classes created', 'done' => $activeClassIds->isNotEmpty(), 'detail' => $activeClassIds->count() . ' active', 'href' => '/level-admin/setup'],
-            ['key' => 'students', 'label' => 'Students enrolled', 'done' => Student::active()->where('school_level_id', $level->id)->exists(), 'detail' => Student::active()->where('school_level_id', $level->id)->count() . ' active', 'href' => '/level-admin/students'],
+            ['key' => 'students', 'label' => ucfirst($level->learnerTerm(true)).' enrolled', 'done' => Student::active()->where('school_level_id', $level->id)->exists(), 'detail' => Student::active()->where('school_level_id', $level->id)->count() . ' active', 'href' => '/level-admin/students'],
             ['key' => 'class_teachers', 'label' => 'Every class has a class teacher', 'done' => $activeClassIds->isNotEmpty() && $classesWithoutClassTeacher === [], 'detail' => $classesWithoutClassTeacher === [] ? 'All covered' : 'Missing: ' . implode(', ', array_slice($classesWithoutClassTeacher, 0, 4)), 'href' => '/level-admin/teachers/assignments'],
             ['key' => 'subjects', 'label' => 'Subjects defined for this level', 'done' => Subject::where('school_level_id', $level->id)->where('is_active', true)->exists(), 'detail' => Subject::where('school_level_id', $level->id)->where('is_active', true)->count() . ' active', 'href' => '/level-admin/setup'],
             ['key' => 'class_subjects', 'label' => 'Subjects allocated to classes', 'done' => $activeClassIds->isNotEmpty() && $classesWithoutSubjects === [], 'detail' => $classesWithoutSubjects === [] ? 'All classes covered' : 'Missing: ' . implode(', ', array_slice($classesWithoutSubjects, 0, 4)), 'href' => '/level-admin/setup'],
@@ -150,7 +150,7 @@ class DashboardMetricsService
             'announcements' => $this->announcements('teachers'),
             'quick_actions' => [
                 ['label' => 'Level setup wizard', 'href' => '/level-admin/setup'],
-                ['label' => 'Students', 'href' => '/level-admin/students'],
+                ['label' => ucfirst($level->learnerTerm(true)), 'href' => '/level-admin/students'],
                 ['label' => 'Teacher assignments', 'href' => '/level-admin/teachers/assignments'],
                 ['label' => 'Academic calendar', 'href' => '/level-admin/calendar'],
                 ['label' => 'Review queue (corrections, issues, submissions)', 'href' => '/level-admin/ops'],

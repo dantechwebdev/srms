@@ -1,8 +1,10 @@
 import { Head, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { Field, Select, Input } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function PromotionsIndex({ classes }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const currentYear = new Date().getFullYear()
 
     const { data, setData, post, processing, errors } = useForm({
@@ -22,7 +24,7 @@ export default function PromotionsIndex({ classes }) {
                 <div className="max-w-xl space-y-5">
                     <div className="page-header">
                         <div>
-                            <h2 className="page-title">Student Promotions</h2>
+                            <h2 className="page-title">{learnerLabel} Promotions</h2>
                             <p className="page-subtitle">Promote an entire class to the next level at end of year.</p>
                         </div>
                         <a href="/admin/promotions/history?class_id=1" className="btn-secondary text-sm">
@@ -100,15 +102,15 @@ export default function PromotionsIndex({ classes }) {
 
                         <div className="pt-2 border-t border-slate-100">
                             <div className="px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800 mb-4">
-                                This will promote <strong>all active students</strong> in the selected class.
-                                Student class assignments will be updated immediately.
+                                This will promote <strong>all active {learnerTerms}</strong> in the selected class.
+                                {learnerLabel} class assignments will be updated immediately.
                             </div>
                             <button
                                 type="submit"
                                 disabled={processing || !data.from_class_id || !data.to_class_id}
                                 className="btn-primary"
                             >
-                                {processing ? 'Promoting…' : 'Promote All Students'}
+                                {processing ? 'Promoting…' : `Promote All ${learnerLabels}`}
                             </button>
                         </div>
                     </form>

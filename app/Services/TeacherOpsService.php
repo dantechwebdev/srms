@@ -239,7 +239,7 @@ class TeacherOpsService
         $progress = $this->assessmentProgress($session, $subjectId, $streamId);
         if ($progress['missing'] > 0) {
             throw ValidationException::withMessages([
-                'general' => "Cannot submit: {$progress['missing']} student(s) still have no mark (enter a score or mark them absent). Draft marks are saved and can be resumed.",
+                'general' => "Cannot submit: {$progress['missing']} ".\App\Support\LevelModule::currentLearnerTerm()."(s) still have no mark (enter a score or mark them absent). Draft marks are saved and can be resumed.",
             ]);
         }
 

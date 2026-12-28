@@ -118,7 +118,7 @@ class Teacher extends Model
     // Accessors
     public function getFullNameAttribute(): string
     {
-        return trim("{$this->first_name} {$this->middle_name} {$this->last_name}");
+        return trim(preg_replace('/\s+/', ' ', "{$this->first_name} {$this->middle_name} {$this->last_name}"));
     }
 
     /** Authorized serving URL (ProfileImageController), null when no photo. */

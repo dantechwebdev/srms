@@ -1,4 +1,5 @@
 import { Field, Input, Select } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export const CATEGORIES = [
     { value: 'core',       label: 'Core / Compulsory' },
@@ -12,6 +13,7 @@ export const CATEGORIES = [
 ]
 
 export default function SubjectForm({ data, setData, errors, schoolLevels = [] }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const selectedLevel = schoolLevels.find((level) => String(level.id) === String(data.school_level_id))
     return (
         <div className="space-y-6">
@@ -156,7 +158,7 @@ export default function SubjectForm({ data, setData, errors, schoolLevels = [] }
                     </Field>
                 </div>
                 <p className="text-xs text-slate-400 mt-2">
-                    Students scoring below the pass mark will be flagged in reports.
+                    {learnerLabels} scoring below the pass mark will be flagged in reports.
                 </p>
             </section>
         </div>

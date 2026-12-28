@@ -7,6 +7,7 @@ use App\Http\Requests\Public\IssuePublicApiKeyRequest;
 use App\Http\Requests\Settings\UpdateWebsiteContentRequest;
 use App\Models\PublicApiKey;
 use App\Services\SettingsService;
+use App\Services\SharedSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,11 +20,15 @@ use Inertia\Response;
  */
 class WebsiteSettingsController extends Controller
 {
-    public function __construct(private readonly SettingsService $settings) {}
+    public function __construct(
+        private readonly SettingsService $settings,
+        private readonly SharedSettingsService $shared,
+    ) {}
 
-    public function index(): Response
+    public function index(\Illuminate\Http\Request $request): Response
     {
         return Inertia::render('Admin/WebsiteSettings', [
+            'sharedSettings' => $this->shared->payload($request->user()),
             'content' => $this->settings->websiteContent(),
             'apiKeys' => PublicApiKey::orderByDesc('created_at')->get()->map(fn (PublicApiKey $k) => [
                 'id'           => $k->id,
@@ -40,21 +45,34 @@ class WebsiteSettingsController extends Controller
 
     public function update(UpdateWebsiteContentRequest $request): RedirectResponse
     {
+        // Public website content is shared installation identity:
+        // only the owning module's administrators may change it.
+        $this->shared->authorizeManage($request->user());
         $this->settings->update($request->validated());
+        $this->shared->audit('website_content.updated', $request->user(), [
+            'keys' => array_keys($request->validated()),
+        ]);
 
         return back()->with('success', 'Website content updated.');
     }
 
     public function storeApiKey(IssuePublicApiKeyRequest $request): RedirectResponse
     {
+        $this->shared->authorizeManage($request->user());
         $result = PublicApiKey::issue($request->validated('label'), $request->user()->id);
+        $this->shared->audit('website_api_key.issued', $request->user(), [
+            'label' => $request->validated('label'),
+        ]);
 
         return back()->with('success', 'API key issued.')->with('plaintext_public_key', $result['token']);
     }
 
-    public function revokeApiKey(PublicApiKey $key): RedirectResponse
+    public function revokeApiKey(\Illuminate\Http\Request $request, PublicApiKey $key): RedirectResponse
     {
+        $this->shared->authorizeManage($request->user());
+        $label = $key->label;
         $key->revoke();
+        $this->shared->audit('website_api_key.revoked', $request->user(), ['label' => $label]);
 
         return back()->with('success', 'API key revoked.');
     }

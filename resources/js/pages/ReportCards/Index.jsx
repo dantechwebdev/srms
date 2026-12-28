@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 const STATE_COLORS = {
     draft:     'badge-gray',
@@ -10,6 +11,7 @@ const STATE_COLORS = {
 }
 
 export default function ReportCardsIndex({ session, cards, stats }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const bulkAction = (action) => {
         router.post(`/admin/report-cards/${action}`, { session_id: session.id })
     }
@@ -22,7 +24,7 @@ export default function ReportCardsIndex({ session, cards, stats }) {
                     <div className="page-header">
                         <div>
                             <h2 className="page-title">{session.name}</h2>
-                            <p className="page-subtitle">{session.class?.name} · {cards.length} students</p>
+                            <p className="page-subtitle">{session.class?.name} · {cards.length} {learnerTerms}</p>
                         </div>
                         <div className="flex flex-wrap gap-2">
                             <button onClick={() => router.post('/admin/report-cards/generate-bulk', { session_id: session.id })}
@@ -65,7 +67,7 @@ export default function ReportCardsIndex({ session, cards, stats }) {
                             <table className="table">
                                 <thead>
                                     <tr>
-                                        <th>Student</th>
+                                        <th>{learnerLabel}</th>
                                         <th>Mean Grade</th>
                                         <th>State</th>
                                         <th>Version</th>

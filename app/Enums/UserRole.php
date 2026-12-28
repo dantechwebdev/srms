@@ -22,7 +22,9 @@ enum UserRole: string
             UserRole::Admin   => 'Legacy administrator (disabled)',
             UserRole::LevelAdmin => 'Module Administrator',
             UserRole::Teacher => 'Teacher',
-            UserRole::Student => 'Student',
+            // The role itself carries no level; module UI labels it
+            // pupil/student from the account's module instead.
+            UserRole::Student => 'Learner',
             UserRole::Parent  => 'Guardian (portal disabled)',
         };
     }

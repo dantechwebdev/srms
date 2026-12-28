@@ -69,7 +69,7 @@ class StudentController extends Controller
                 $data['reason'] ?? null,
             );
 
-            return back()->with('success', 'Student class placement saved.');
+            return back()->with('success', \App\Support\LevelModule::learnerTermForStudent($student, capitalize: true).' class placement saved.');
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
@@ -87,7 +87,7 @@ class StudentController extends Controller
             $creation = $accounts->issue($student);
 
             return back()->with('success',
-                "Student portal account created for {$student->full_name}.\n\nLogin ID: {$creation->loginId}\nTemporary password: {$creation->temporaryPassword}\n\nCopy these credentials now. The temporary password will not be shown again and must be changed on first login."
+                \App\Support\LevelModule::learnerTermForStudent($student, capitalize: true)." portal account created for {$student->full_name}.\n\nLogin ID: {$creation->loginId}\nTemporary password: {$creation->temporaryPassword}\n\nCopy these credentials now. The temporary password will not be shown again and must be changed on first login."
             );
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);

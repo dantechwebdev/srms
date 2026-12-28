@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Support\LevelModule;
 use Exception;
 
 class AttendanceException extends Exception
@@ -18,7 +19,7 @@ class AttendanceException extends Exception
 
     public static function classHasNoStudents(string $className): self
     {
-        return new self("{$className} has no active students to record attendance for.");
+        return new self("{$className} has no active " . LevelModule::currentLearnerTerm(plural: true) . " to record attendance for.");
     }
 
     public static function holidayNotAllowed(string $date): self
@@ -31,7 +32,7 @@ class AttendanceException extends Exception
         $list = implode(', ', array_slice($studentIds, 0, 5));
         $more = count($studentIds) > 5 ? ' and ' . (count($studentIds) - 5) . ' more' : '';
 
-        return new self("Attendance for {$date} was submitted for students who had not yet enrolled on that date (IDs: {$list}{$more}).");
+        return new self("Attendance for {$date} was submitted for " . LevelModule::currentLearnerTerm(plural: true) . " who had not yet enrolled on that date (IDs: {$list}{$more}).");
     }
 
     public static function unauthorized(): self
@@ -44,6 +45,6 @@ class AttendanceException extends Exception
         $list = implode(', ', array_slice($studentIds, 0, 5));
         $more = count($studentIds) > 5 ? ' and ' . (count($studentIds) - 5) . ' more' : '';
 
-        return new self("Attendance was submitted for students who are not in this class/stream (IDs: {$list}{$more}).");
+        return new self("Attendance was submitted for " . LevelModule::currentLearnerTerm(plural: true) . " who are not in this class/stream (IDs: {$list}{$more}).");
     }
 }

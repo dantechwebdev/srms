@@ -5,8 +5,8 @@ import ImageUpload from '../../components/ImageUpload'
 
 export default function StudentsEdit({ student, schoolLevels = [] }) {
     const { module: levelModule } = usePage().props
-    const learner = levelModule?.learner_label ?? 'Student'
-    const learners = levelModule?.learner_label_plural ?? 'Students'
+    const learner = levelModule?.learner_label ?? 'Learner'
+    const learners = levelModule?.learner_label_plural ?? 'Learners'
     const { data, setData, put, processing, errors } = useForm({
         first_name:               student.first_name,
         last_name:                student.last_name,

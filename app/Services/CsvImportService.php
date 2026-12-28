@@ -273,7 +273,7 @@ class CsvImportService
                 if (isset($seenAdmission[$row['admission_number']])) {
                     $rowErrors[] = ['row' => $rowNo, 'field' => 'admission_number', 'message' => "Admission number '{$row['admission_number']}' appears more than once in this file."];
                 } elseif (Student::withoutGlobalScope('level_module')->withTrashed()->where('admission_number', $row['admission_number'])->exists()) {
-                    $rowErrors[] = ['row' => $rowNo, 'field' => 'admission_number', 'message' => "Admission number '{$row['admission_number']}' already belongs to an existing student."];
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'admission_number', 'message' => "Admission number '{$row['admission_number']}' already belongs to an existing ".LevelModule::currentLearnerTerm()."."];
                 }
                 $seenAdmission[$row['admission_number']] = true;
             }
@@ -281,7 +281,7 @@ class CsvImportService
                 if (isset($seenExternal[$row['external_registration_number']])) {
                     $rowErrors[] = ['row' => $rowNo, 'field' => 'external_registration_number', 'message' => "External registration number '{$row['external_registration_number']}' appears more than once in this file."];
                 } elseif (Student::withoutGlobalScope('level_module')->where('external_registration_number', $row['external_registration_number'])->exists()) {
-                    $rowErrors[] = ['row' => $rowNo, 'field' => 'external_registration_number', 'message' => "External registration number '{$row['external_registration_number']}' already belongs to an existing student."];
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'external_registration_number', 'message' => "External registration number '{$row['external_registration_number']}' already belongs to an existing ".LevelModule::currentLearnerTerm()."."];
                 }
                 $seenExternal[$row['external_registration_number']] = true;
             }
@@ -474,8 +474,8 @@ class CsvImportService
             } elseif ($student === null) {
                 $elsewhere = $allStudents->get(strtolower($row['admission_number']));
                 $rowErrors[] = ['row' => $rowNo, 'field' => 'admission_number', 'message' => $elsewhere
-                    ? "Student '{$row['admission_number']}' is not in {$session->class?->name}, the class for this exam session."
-                    : "No active student with admission number '{$row['admission_number']}'."];
+                    ? LevelModule::learnerTermForStudent($elsewhere, capitalize: true)." '{$row['admission_number']}' is not in {$session->class?->name}, the class for this exam session."
+                    : "No active ".LevelModule::currentLearnerTerm()." with admission number '{$row['admission_number']}'."];
             }
 
             $subject = null;
@@ -512,7 +512,7 @@ class CsvImportService
             if ($student && $subject) {
                 $key = "{$student->id}:{$subject->id}";
                 if (isset($seen[$key])) {
-                    $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_code', 'message' => 'This student already has a row for this subject in the file; the later row was skipped.'];
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_code', 'message' => 'This '.LevelModule::learnerTermForStudent($student).' already has a row for this subject in the file; the later row was skipped.'];
                 }
                 $seen[$key] = true;
             }

@@ -2,7 +2,7 @@ import { Link, usePage, router } from '@inertiajs/react'
 import { useState } from 'react'
 import SetupPrompt from '../SetupPrompt'
 
-const moduleNav = (learnerLabel) => [
+const moduleNav = (learnerLabel, moduleCode) => [
     {
         label: 'Overview',
         items: [
@@ -28,6 +28,12 @@ const moduleNav = (learnerLabel) => [
             { label: 'Subjects',   href: '/admin/subjects',   icon: BookIcon },
             { label: 'Attendance', href: '/admin/attendance', icon: CheckIcon },
             { label: 'Results',    href: '/admin/results',    icon: ChartIcon },
+            ...(moduleCode === 'nursery'
+                ? [{ label: 'Nursery Framework', href: '/admin/nursery-framework', icon: CheckIcon }]
+                : []),
+            ...(moduleCode === 'secondary'
+                ? [{ label: 'Timetable', href: '/admin/timetable', icon: CalendarIcon }]
+                : []),
         ],
     },
     {
@@ -55,7 +61,7 @@ const moduleNav = (learnerLabel) => [
 ]
 
 
-const TEACHER_NAV = [
+const teacherNav = (moduleCode) => [
     {
         label: 'Overview',
         items: [{ label: 'Dashboard', href: '/teacher/dashboard', icon: HomeIcon }],
@@ -66,14 +72,25 @@ const TEACHER_NAV = [
             { label: 'Attendance',    href: '/teacher/attendance',   icon: CheckIcon },
             { label: 'Results Entry', href: '/teacher/results',      icon: ChartIcon },
             { label: 'Report Cards',  href: '/teacher/report-cards', icon: DocumentIcon },
+            ...(moduleCode === 'nursery'
+                ? [{ label: 'Nursery Observations', href: '/teacher/nursery-observations', icon: CheckIcon }]
+                : []),
+            ...(moduleCode === 'secondary'
+                ? [{ label: 'My Timetable', href: '/teacher/timetable', icon: CalendarIcon }]
+                : []),
         ],
     },
 ]
 
-const STUDENT_NAV = [
+const studentNav = (moduleCode) => [
     {
         label: 'Overview',
-        items: [{ label: 'Dashboard', href: '/portal/dashboard', icon: HomeIcon }],
+        items: [
+            { label: 'Dashboard', href: '/portal/dashboard', icon: HomeIcon },
+            ...(moduleCode === 'secondary'
+                ? [{ label: 'My Class Timetable', href: '/portal/timetable', icon: CalendarIcon }]
+                : []),
+        ],
     },
 ]
 
@@ -83,16 +100,15 @@ const STUDENT_NAV = [
 // A module administrator (level_admin) runs their whole level module:
 // dashboard/setup in the level workspace, operations under /admin — all
 // level-scoped server-side. There is no central Super Admin nav.
-const NAV_BY_ROLE = {
-    teacher: TEACHER_NAV,
-    student: STUDENT_NAV,
-}
-
 export default function AdminLayout({ children, title }) {
     const { auth, flash, school, module: levelModule } = usePage().props
     const NAV = auth?.user?.role === 'level_admin'
-        ? moduleNav(levelModule?.learner_label_plural ?? 'Students')
-        : (NAV_BY_ROLE[auth?.user?.role] ?? [])
+        ? moduleNav(levelModule?.learner_label_plural ?? 'Learners', levelModule?.code)
+        : auth?.user?.role === 'teacher'
+            ? teacherNav(levelModule?.code)
+            : auth?.user?.role === 'student'
+                ? studentNav(levelModule?.code)
+                : []
     const schoolName = school?.name || 'School'
     const [sidebarOpen, setSidebarOpen] = useState(false)
     const currentPath = usePage().url
@@ -101,7 +117,7 @@ export default function AdminLayout({ children, title }) {
         router.post('/logout')
     }
 
-    const roleLabel = { level_admin: levelModule ? `${levelModule.name} Administrator` : 'Module Administrator', teacher: 'Teacher', student: levelModule?.learner_label ?? 'Student' }[auth?.user?.role] ?? auth?.user?.role
+    const roleLabel = { level_admin: levelModule ? `${levelModule.name} Administrator` : 'Module Administrator', teacher: 'Teacher', student: levelModule?.learner_label ?? 'Learner' }[auth?.user?.role] ?? auth?.user?.role
     const today = new Date().toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
     return (

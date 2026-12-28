@@ -25,6 +25,11 @@ class Result extends Model
         'class_id',
         'stream_id',
         'score',
+        // Optional CA/exam components; when present, score is their
+        // server-derived sum (see ResultService). Null for legacy
+        // single-score entry.
+        'ca_score',
+        'exam_score',
         'grade',
         'remarks',
         'entered_by',
@@ -35,6 +40,8 @@ class Result extends Model
     {
         return [
             'score'     => 'decimal:2',
+            'ca_score'  => 'decimal:2',
+            'exam_score' => 'decimal:2',
             'is_absent' => 'boolean',
         ];
     }

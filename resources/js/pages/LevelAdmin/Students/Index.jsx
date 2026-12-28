@@ -1,6 +1,8 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react'
+import { useLearnerTerms } from '../../../hooks/useLabels'
 
 function StudentRow({ student, classes, streams }) {
+    const { term: learnerTerm } = useLearnerTerms()
     const placement = useForm({
         class_id: student.class_id ? String(student.class_id) : '',
         stream_id: student.stream_id ? String(student.stream_id) : '',
@@ -100,7 +102,7 @@ function StudentRow({ student, classes, streams }) {
                             disabled={!student.class_id || account.processing}
                             onClick={issueAccount}
                         >
-                            {account.processing ? 'Issuing…' : 'Issue student login'}
+                            {account.processing ? 'Issuing…' : `Issue ${learnerTerm} login`}
                         </button>
                         {account.errors.general && <p className="form-error">{account.errors.general}</p>}
                     </div>
@@ -112,9 +114,9 @@ function StudentRow({ student, classes, streams }) {
 
 export default function LevelAdminStudentsIndex({ students, classes = [], streams = [], currentSession, schoolLevel }) {
     const { flash, errors: pageErrors, module: levelModule } = usePage().props
-    const learner = levelModule?.learner_label ?? 'Student'
-    const learners = levelModule?.learner_label_plural ?? 'Students'
-    const learnerTermPlural = levelModule?.learner_term_plural ?? 'students'
+    const learner = levelModule?.learner_label ?? 'Learner'
+    const learners = levelModule?.learner_label_plural ?? 'Learners'
+    const learnerTermPlural = levelModule?.learner_term_plural ?? 'learners'
 
     return (
         <>

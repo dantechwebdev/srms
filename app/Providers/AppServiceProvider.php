@@ -41,6 +41,7 @@ use App\Services\ReportCard\ReportCardSnapshotService;
 use App\Services\ReportCard\ReportCardStateMachine;
 use App\Services\ResultService;
 use App\Services\SettingsService;
+use App\Services\SharedSettingsService;
 use App\Services\StudentService;
 use App\Services\SubjectService;
 use App\Services\DashboardMetricsService;
@@ -79,6 +80,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(CmsService::class);
         $this->app->singleton(PinService::class);
         $this->app->singleton(SettingsService::class);
+        $this->app->singleton(SharedSettingsService::class);
         $this->app->singleton(AcademicCalendarService::class);
 
         // Object-level authorization services. Singleton matters here, not

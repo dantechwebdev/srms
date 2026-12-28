@@ -2,8 +2,10 @@ import { Head, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ConfirmModal } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function Announcements({ announcements }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [editTarget, setEdit]     = useState(null)
     const [deleteTarget, setDelete] = useState(null)
     const [showCreate, setCreate]   = useState(false)
@@ -19,7 +21,7 @@ export default function Announcements({ announcements }) {
 
     const AudienceBadge = ({ audience }) => {
         const colors = { all: 'badge-blue', students: 'badge-green', teachers: 'badge-purple', parents: 'badge-orange' }
-        return <span className={colors[audience] ?? 'badge-gray'}>{audience}</span>
+        return <span className={colors[audience] ?? 'badge-gray'}>{audience === 'students' ? learnerTerms : audience}</span>
     }
 
     const AnnouncementForm = ({ form, onSubmit, onClose, title }) => (
@@ -44,7 +46,7 @@ export default function Announcements({ announcements }) {
                             <select className="input" value={form.data.audience}
                                 onChange={e => form.setData('audience', e.target.value)}>
                                 <option value="all">Everyone</option>
-                                <option value="students">Students only</option>
+                                <option value="students">{learnerLabels} only</option>
                                 <option value="teachers">Teachers only</option>
                                 <option value="parents">Parents only</option>
                             </select>

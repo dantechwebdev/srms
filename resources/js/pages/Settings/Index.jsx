@@ -1,6 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react'
 import ImageUpload from '../../components/ImageUpload'
 import AdminLayout from '../../components/layout/AdminLayout'
+import SharedSettingsNotice from '../../components/SharedSettingsNotice'
 
 const GROUP_META = {
     identity:     { label: 'School Identity',      icon: '🏫' },
@@ -32,7 +33,11 @@ const SELECT_FIELDS = {
     ],
 }
 
-export default function SettingsIndex({ settings }) {
+export default function SettingsIndex({ settings, sharedSettings }) {
+    const canManageShared = sharedSettings?.can_manage ?? true
+    // Notification toggles belong to this module; everything else on
+    // this page is shared installation identity/branding.
+    const isEditable = (key) => canManageShared || key.startsWith('notify_')
     // Flatten all settings into a single key-value object for the form
     const IMAGE_KEYS = ['school_logo_path', 'website_hero_image']
     const { school } = usePage().props
@@ -92,6 +97,7 @@ export default function SettingsIndex({ settings }) {
 
                     <section className="card p-6">
                         <ImageUpload
+                            disabled={!canManageShared}
                             label="School logo"
                             shape="rounded"
                             currentUrl={school?.logo_url ?? null}
@@ -101,6 +107,8 @@ export default function SettingsIndex({ settings }) {
                         />
                         <p className="text-xs text-slate-400 mt-3">Shown on the public school website and in school branding.</p>
                     </section>
+
+                    <SharedSettingsNotice sharedSettings={sharedSettings} />
 
                     {wasSuccessful && (
                         <div className="px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
@@ -129,6 +137,7 @@ export default function SettingsIndex({ settings }) {
                                         {selectOpts ? (
                                             <select
                                                 className="input"
+                                                disabled={!isEditable(item.key)}
                                                 value={value}
                                                 onChange={e => setValue(item.key, e.target.value)}
                                             >
@@ -141,6 +150,7 @@ export default function SettingsIndex({ settings }) {
                                         ) : item.key.includes('footer') || item.key.includes('address') ? (
                                             <textarea
                                                 className="input resize-none"
+                                                disabled={!isEditable(item.key)}
                                                 rows={2}
                                                 value={value}
                                                 onChange={e => setValue(item.key, e.target.value)}
@@ -149,6 +159,7 @@ export default function SettingsIndex({ settings }) {
                                             <input
                                                 type={item.key.includes('year') ? 'number' : 'text'}
                                                 className="input"
+                                                disabled={!isEditable(item.key)}
                                                 value={value}
                                                 onChange={e => setValue(item.key, e.target.value)}
                                                 min={item.key.includes('year') ? 2000 : undefined}

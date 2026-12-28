@@ -116,19 +116,19 @@ class LevelSetupService
             ],
             [
                 'key' => 'placements',
-                'label' => 'Student placements',
-                'description' => 'Place every active student in your level into a class (and stream where used).',
+                'label' => ucfirst($level->learnerTerm()).' placements',
+                'description' => 'Place every active '.$level->learnerTerm().' in your level into a class (and stream where used).',
                 'done' => $readiness['checks']['students_placed'],
                 'count' => $counts['students_placed'],
                 'detail' => $counts['students'] > 0
                     ? $counts['students_placed'].'/'.$counts['students'].' placed'
                         .($counts['students_unplaced'] > 0 ? ' · '.$counts['students_unplaced'].' unplaced' : '')
-                    : 'No active students in this level yet',
+                    : 'No active '.$level->learnerTerm(true).' in this level yet',
                 'optional' => false,
                 'blocked_by' => 'classes',
                 'owner' => 'level',
                 'href' => '/level-admin/students',
-                'action' => 'Place students',
+                'action' => 'Place '.$level->learnerTerm(true),
             ],
             [
                 'key' => 'class_teachers',

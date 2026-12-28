@@ -1,8 +1,16 @@
-import { Head, useForm } from '@inertiajs/react'
+import { Head, router, useForm } from '@inertiajs/react'
 import AdminLayout from '../../../components/layout/AdminLayout'
 
-export default function AdministratorsIndex({ schoolLevel, administrators = [] }) {
+export default function AdministratorsIndex({ schoolLevel, administrators = [], pendingInvitations = [] }) {
     const form = useForm({ name: '', email: '' })
+    const inviteForm = useForm({ email: '' })
+
+    const submitInvite = (e) => {
+        e.preventDefault()
+        inviteForm.post('/admin/administrators/invitations', {
+            onSuccess: () => inviteForm.reset(),
+        })
+    }
 
     const submit = (e) => {
         e.preventDefault()
@@ -59,7 +67,69 @@ export default function AdministratorsIndex({ schoolLevel, administrators = [] }
 
                     <section className="card p-6">
                         <h3 className="font-semibold text-slate-900">
-                            Add a {schoolLevel?.name} administrator
+                            Invite a {schoolLevel?.name} administrator by email
+                        </h3>
+                        <p className="mt-1 text-sm text-slate-500">
+                            They receive a single-use accept link (expires in 72 hours) and set their own
+                            name and password. Their access is limited to the {schoolLevel?.name} module.
+                        </p>
+                        <form onSubmit={submitInvite} className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end">
+                            <div className="flex-1">
+                                <label className="label" htmlFor="invite-email">Email address</label>
+                                <input id="invite-email" type="email" value={inviteForm.data.email}
+                                    onChange={(e) => inviteForm.setData('email', e.target.value)}
+                                    className={`input ${inviteForm.errors.email ? 'input-error' : ''}`}
+                                    placeholder="admin@school.edu.ng" />
+                                {inviteForm.errors.email && <p className="form-error">{inviteForm.errors.email}</p>}
+                            </div>
+                            <button type="submit" disabled={inviteForm.processing} className="btn-primary">
+                                {inviteForm.processing ? 'Sending…' : 'Send invitation'}
+                            </button>
+                        </form>
+
+                        {pendingInvitations.length > 0 && (
+                            <div className="mt-6 overflow-x-auto">
+                                <h4 className="text-sm font-semibold text-slate-900">Pending invitations</h4>
+                                <table className="table mt-3 w-full">
+                                    <thead>
+                                        <tr>
+                                            <th>Email</th>
+                                            <th>Invited by</th>
+                                            <th>Expires</th>
+                                            <th>Last sent</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {pendingInvitations.map((invitation) => (
+                                            <tr key={invitation.id}>
+                                                <td>{invitation.email}</td>
+                                                <td>{invitation.invited_by ?? '—'}</td>
+                                                <td>{invitation.expires_at}</td>
+                                                <td>{invitation.last_sent_at ?? 'Not sent yet'}</td>
+                                                <td>
+                                                    <div className="flex justify-end gap-2">
+                                                        <button type="button" className="btn-secondary"
+                                                            onClick={() => router.post(`/admin/administrators/invitations/${invitation.id}/resend`)}>
+                                                            Resend
+                                                        </button>
+                                                        <button type="button" className="btn-secondary"
+                                                            onClick={() => router.delete(`/admin/administrators/invitations/${invitation.id}`)}>
+                                                            Revoke
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+
+                    <section className="card p-6">
+                        <h3 className="font-semibold text-slate-900">
+                            Add a {schoolLevel?.name} administrator directly
                         </h3>
                         <p className="mt-1 text-sm text-slate-500">
                             They receive a Login ID and a one-time temporary password, shown once after

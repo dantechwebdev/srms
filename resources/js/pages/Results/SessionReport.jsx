@@ -1,7 +1,9 @@
 import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function SessionReport({ report }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const { session, subjects, rows } = report
 
     return (
@@ -13,7 +15,7 @@ export default function SessionReport({ report }) {
                         <div>
                             <h2 className="page-title">{session.name}</h2>
                             <p className="page-subtitle">
-                                {session.class?.name} · {rows?.length ?? 0} students
+                                {session.class?.name} · {rows?.length ?? 0} {learnerTerms}
                             </p>
                         </div>
                         <Link href={`/admin/results/sessions/${session.id}`} className="btn-secondary">
@@ -26,7 +28,7 @@ export default function SessionReport({ report }) {
                             <thead>
                                 <tr>
                                     <th className="sticky left-0 bg-slate-50">Pos</th>
-                                    <th className="sticky left-8 bg-slate-50 min-w-40">Student</th>
+                                    <th className="sticky left-8 bg-slate-50 min-w-40">{learnerLabel}</th>
                                     {subjects.map(s => (
                                         <th key={s.id} className="text-center min-w-20">{s.code}</th>
                                     ))}

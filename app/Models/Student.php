@@ -145,12 +145,14 @@ class Student extends Model
     // Accessors
     public function getFullNameAttribute(): string
     {
-        return trim("{$this->first_name} {$this->middle_name} {$this->last_name}");
+        return trim(preg_replace('/\s+/', ' ', "{$this->first_name} {$this->middle_name} {$this->last_name}"));
     }
 
-    public function getAgeAttribute(): int
+    public function getAgeAttribute(): ?int
     {
-        return $this->date_of_birth->age;
+        // Null when date_of_birth was not selected (partial-column queries)
+        // or is genuinely absent; serialization must not crash on appends.
+        return $this->date_of_birth?->age;
     }
 
     /** Authorized serving URL (ProfileImageController), null when no photo. */

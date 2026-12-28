@@ -20,6 +20,10 @@ class SaveResultsRequest extends FormRequest
             'subject_id'           => ['required', 'exists:subjects,id'],
             'entries'              => ['required', 'array', 'min:1'],
             'entries.*.score'      => ['nullable', 'numeric', 'min:0'],
+            // Optional CA/exam split: both components or neither, and
+            // their sum becomes the score (enforced in ResultService).
+            'entries.*.ca_score'   => ['nullable', 'numeric', 'min:0'],
+            'entries.*.exam_score' => ['nullable', 'numeric', 'min:0'],
             'entries.*.is_absent'  => ['boolean'],
             'entries.*.remarks'    => ['nullable', 'string', 'max:255'],
         ];

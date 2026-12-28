@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\ReportCard;
+use App\Support\LevelModule;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -25,6 +26,9 @@ class ReportCardReleasedMail extends Mailable
     public readonly ?string $sessionLabel;
     public readonly string $portalUrl;
     public readonly string $loginUrl;
+    /** Pupil (Nursery/Primary) / student (Secondary) / learner (unknown level). */
+    public readonly string $learnerTerm;
+    public readonly string $learnerLabel;
 
     /**
      * @param  array{schoolName?: string, logoUrl?: ?string}  $branding  NotificationMailer::branding()
@@ -50,6 +54,11 @@ class ReportCardReleasedMail extends Mailable
             ? trim($session->name.($parts ? ' ('.implode(', ', $parts).')' : ''))
             : null;
 
+        // Terminology comes from the learner record's own level, not
+        // from whoever happens to publish/send the mail.
+        $this->learnerTerm  = LevelModule::learnerTermForStudent($reportCard->student);
+        $this->learnerLabel = LevelModule::learnerTermForStudent($reportCard->student, capitalize: true);
+
         $this->portalUrl = route('portal.pin-entry');
         $this->loginUrl  = route('auth.login');
     }
@@ -70,7 +79,7 @@ class ReportCardReleasedMail extends Mailable
             .'and is now available to view.'
         );
 
-        $body .= BrandedLayout::detail('Student', $this->studentName);
+        $body .= BrandedLayout::detail($this->learnerLabel, $this->studentName);
         if ($this->className) {
             $body .= BrandedLayout::detail('Class', $this->className);
         }
@@ -80,7 +89,7 @@ class ReportCardReleasedMail extends Mailable
 
         $body .= '<p style="margin:16px 0 8px;line-height:1.6;"><strong>How to access it:</strong></p>'
             .'<ul style="margin:0 0 16px;padding-left:20px;line-height:1.6;">'
-            .'<li>Sign in with the student portal account at '
+            .'<li>Sign in with the '.$this->learnerTerm.' portal account at '
             .'<a href="'.e($this->loginUrl).'">'.e($this->loginUrl).'</a>, or</li>'
             .'<li>Open the report card portal at '
             .'<a href="'.e($this->portalUrl).'">'.e($this->portalUrl).'</a> '

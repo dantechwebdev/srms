@@ -127,8 +127,36 @@ administrator provisions another administrator from
 authenticated administrator, never from the request; an explicit mismatched
 `school_level_id` is rejected. Provisioned administrators receive a login ID
 and one-time temporary password with forced password change. There is no
-central approval step. Email invitation delivery is not implemented;
-provisioning is the in-module path.
+central approval step.
+
+Alternatively (phase 3), an existing module administrator invites an
+additional administrator by email from the same page
+(`POST /admin/administrators/invitations`, throttled). The invitation
+record (`administrator_invitations`) carries the inviter's module
+(server-side, never the request — a mismatched `school_level_id` is
+rejected), the invited email, a SHA-256 token hash (plaintext only in
+the emailed link), 72-hour expiry, inviter and
+pending/accepted/revoked/expired status. Mail goes through the
+failure-isolated `NotificationMailer` (branded, accept link + module
+name + expiry, no password); if sending fails the invitation stays
+pending with a warning flash and can be resent. Resending rotates the
+token (old link dies) and extends expiry; revoking kills the link.
+Pending invites are listed on the administrators page (own module
+only — another module's invites are invisible and resend/revoke 404).
+
+The guest accept page (`/administrator-invitations/{token}`, throttled
+POST) validates the hashed token, expiry, single-use and email match;
+the invitee sets name + password (confirmed, existing strength rules),
+the account is created as `level_admin` of the invitation's module
+only with a generated login ID and no forced password change, the
+invitation is marked accepted atomically under a row lock, and the new
+administrator is signed into that module's dashboard. Expired, reused,
+revoked or tampered tokens and already-registered emails are rejected
+gracefully; duplicate pending invites for the same email/module are
+refused in favour of resend. Lifecycle events are audit-logged through
+the shared audit pattern (actor, module, action, email/invitation id —
+never the token). Migration:
+`2026_12_28_000004_create_administrator_invitations_table.php`.
 
 ### Isolation mechanism
 
@@ -180,10 +208,30 @@ eligibility checks enforce section as well as module.
 
 Learner terminology is module-aware: Nursery and Primary use **pupil /
 pupils**; Secondary uses **student / students**. The shared Inertia `module`
-payload carries the terms; navigation, dashboards, registration, learner
-index/create/edit/profile, placement and bulk-import labels use it. Some
-deeper operational pages, notifications, exports and printed documents still
-hardcode "student" and need a follow-up sweep (see gaps).
+payload carries the terms (`useLearnerTerms()` in
+`resources/js/hooks/useLabels.js`); navigation, dashboards, registration,
+learner management, placement, bulk import and the deeper operational pages
+(attendance, results, report cards, PINs, promotions, transfers, fees,
+classes, admissions, announcements, provider/data-export pages) use it.
+
+Server-side, `LevelModule` is the single source: `learnerTermForStudent()`
+derives the term from the record's own level (then its class's level) for
+mail, exports and printed documents; `currentLearnerTerm()` uses the
+authenticated actor's module for flash messages, validation messages and
+exceptions; `learnerTermForLevel()` covers setup/dashboard labels where the
+level is explicit. When no level can be resolved — public pages, the PIN
+portal before a record is known, legacy rows with no level, a teacher with
+mixed/no assigned level, the bare `student` role label — the neutral
+**learner / learners** is used rather than guessing. The PIN portal's
+printed report card itself carries the record's term: report-card snapshots
+freeze `learner_term` at generation and the renderer reads it from the
+snapshot (pre-sweep snapshots render "Learner Information"). Report-card
+release and fee-reminder mail label the learner from the record's level.
+The data export keeps its stable machine-readable names (`students.json`,
+`student_ids`); each learner row carries `school_level_id` + `learner_term`
+and the ZIP includes a README explaining the terminology. Code identifiers,
+routes, DB columns, enum/audience values (`students`) and CSV entity keys
+are unchanged.
 
 ### Module ownership
 
@@ -198,22 +246,257 @@ Setup steps are module-owned with real links into module workflows
 (classes, subjects, placements, assignments, calendar). Setup never blocks
 dashboard access, and progress is resumable per module.
 
-### Shared-boundary records
+### Shared-boundary records (phase 2, implemented)
 
-School identity/branding (name, logo, public website content), provider API
-credentials, data export and mail settings are installation-level records
-inherited from the previous architecture. A module administrator can
-currently manage shared branding/website/provider settings from the module
-workspace. This is a known boundary gap: these should either become
-explicitly shared-by-design with audit, or be restricted further. Data
-export queries pass through the level-scoped models, but export scope should
-be verified again before production reliance.
+School identity/branding (name, motto, logo, contact, terminology labels,
+report-card branding, academic mirrors such as pass mark), public website
+content and public API keys, provider-access credentials/toggle, and mail
+configuration/testing are installation-level records: one school, one
+public identity, one SMTP account, one provider trust boundary. There is
+no central super admin to own them, so ownership sits with exactly one
+module (`SharedSettingsService`):
+
+- **Owner module** = the level flagged `school_levels.is_shared_identity_owner`
+  (operator override, below), otherwise the **first-initialized module**
+  (earliest `initialized_at`, tie-break lowest id). In the common case the
+  module that registered first — and set the school name — keeps managing
+  the shared identity it created.
+- **Ownership is the module's, not a person's.** Every administrator of
+  the owning module may manage shared settings, so one administrator
+  leaving never strands them; a replacement is provisioned inside the
+  module as usual.
+- Administrators of other modules see shared settings **read-only** with
+  an explanation naming the owning module (Settings, CMS school info,
+  Public Website, Provider Access pages; logo upload disabled). The
+  backend refuses their writes with **403** on: settings update, CMS
+  school-info update, logo upload/remove, website content, public API
+  key issue/revoke, provider toggle/credential issue/revoke, and the
+  mail test. Legacy school-wide (null-level) announcements are likewise
+  owner-managed; each module's own announcements stay its own.
+- **Module-scoped settings remain each module's own**: the email
+  notification toggles (`notify_admissions`, `notify_fee_reminders`,
+  `notify_report_cards`) are stored per module as
+  `level_{code}_notify_*` (falling back to the legacy installation-wide
+  value until a module sets its own) and are resolved for the module the
+  mail belongs to; the `level_{code}_*` keys created at initialization
+  (report publication, learner term) are writable only by that module.
+  No administrator — including the shared owner — may write another
+  module's `level_{code}_*` keys. A non-owner submitting the settings
+  form with unchanged shared values plus changed module toggles succeeds;
+  any actual shared change is refused before anything is written.
+- **Audit**: shared-setting changes are recorded in
+  `shared_settings_audit_logs` (actor, module, action, changed
+  keys/labels — never secret values): settings/website updates, logo
+  update/remove, API-key and provider-credential issue/revoke, provider
+  toggle, mail test, ownership transfer.
+- **Recovery / transfer**: if the owning module can no longer administer
+  shared settings (e.g. it has no active administrator and none can be
+  provisioned), a server operator transfers ownership to another
+  initialized module:
+
+  ```bash
+  php artisan srms:transfer-shared-identity {nursery|primary|secondary}
+  ```
+
+  This sets the `is_shared_identity_owner` flag (initialized_at history
+  is not rewritten), refuses uninitialized modules, is audit-logged, and
+  is deliberately an operator action rather than an in-app central-admin
+  workflow.
+
+Migration: `database/migrations/2026_12_28_000003_shared_identity_ownership_and_audit.php`
+(additive: owner flag + audit table).
+
+### Data-export scope (phase 2, verified and fixed)
+
+A module administrator's export contains **only that module's records**.
+Scoping is explicit in `DataExportService` (column-scoped tables filter
+`school_level_id`; relation-scoped tables filter through the module's
+learner/class/invoice id sets), never left to the authenticated global
+scope. Verified leaks fixed: guardians (no level of their own) are now
+limited to those linked to the module's learners with only that module's
+learner ids; legacy null-level sessions/terms/announcements are excluded
+from module exports rather than guessed in; `users.json` (new) holds
+only the module's accounts with no credential fields; `settings.json`
+(new) holds shared identity plus the module's own `level_{code}_*` keys,
+excluding other modules' keys and any secret-looking key. Password
+hashes, provider/public-API credential hashes and report PINs remain
+never exported. Export filenames encode scope
+(`srms-export-level{id}-…`); listing and download are restricted to the
+owning module, so one module cannot download another's export. The
+provider-boundary handover export remains installation-wide
+(`srms-export-installation-…`, as does any pre-scoping legacy export) and
+may only be listed/downloaded by administrators of the module that owns
+shared settings.
 
 ### Parent accounts
 
 No Parent Portal was introduced or expanded. The pre-existing parent role
 remains disabled for portal use and guardians remain contact records.
 Parent accounts are untouched by the migration.
+
+### Nursery milestone framework (phase 4, implemented)
+
+Built on `DevelopmentalObservation`, Nursery module only. Migration:
+`2026_12_28_000005_nursery_milestone_framework.php` (forward-only,
+portable schema-builder; backfills standard areas only into an
+already-initialized Nursery module).
+
+- **Learning areas** (`developmental_learning_areas`, `LevelScoped`):
+  the standard seven early-years areas (Communication & Language;
+  Personal, Social & Emotional Development; Physical Development;
+  Literacy; Mathematics; Understanding the World; Expressive Arts &
+  Design) are seeded idempotently on Nursery initialization
+  (`LevelModuleService::initialize()` -> `NurseryFrameworkService`),
+  by `NurseryLearningAreaSeeder`, by the migration backfill for an
+  existing Nursery module, and lazily on first framework/workspace
+  visit. Seeding matches by slug, so administrator renames and
+  deactivations are never overwritten or resurrected. The Nursery
+  administrator adds/renames/deactivates areas at
+  `/admin/nursery-framework`; other modules' administrators get 404.
+- **Observation tagging**: `developmental_observations.learning_area_id`
+  is a nullable FK (`nullOnDelete`); existing observations keep their
+  free-text `learning_area` untouched, and free text is still accepted.
+  Tagging syncs the denormalized label to the area name. Another
+  module's area or a deactivated area cannot be newly tagged (422).
+- **Milestones** (`developmental_milestones`): administrator-managed
+  statements per area (add/edit/deactivate; delete only when no pupil
+  progress exists, otherwise deactivation preserves the marks).
+- **Milestone progress** (`developmental_milestone_progress`): the
+  Nursery class teacher marks emerging/developing/secure per pupil per
+  milestone per Nursery term (term carries its session; unique
+  milestone+pupil+term, re-marking upserts). Same class-teacher scope
+  as observations; Primary/Secondary teachers and cross-module
+  milestones/terms are refused. Marks are private staff data.
+- **Term compilation** (`nursery_term_summaries`, unique pupil+term):
+  the class teacher compiles a draft snapshot — published observations
+  observed within the term grouped by learning area (legacy untagged
+  rows grouped by their label) plus milestone progress and an optional
+  teacher comment; drafts/private notes never enter the snapshot. The
+  Nursery administrator reviews, then publishes; only the published
+  snapshot appears in the pupil portal (draft/reviewed invisible,
+  publish-before-review refused, published frozen until an
+  administrator returns it to draft, which unpublishes). Guardians
+  remain contact records only — no parent portal.
+- **Isolation**: every new model is column-`LevelScoped` on
+  `school_level_id`; cross-module route-model binding 404s, the admin
+  framework page 404s for Primary/Secondary administrators, and the
+  teacher workspace 403s for non-Nursery teachers. Pupil terminology
+  throughout; navigation shows Nursery Framework / Nursery Observations
+  only inside the Nursery module.
+
+Phase 4 tests: `tests/Feature/Teacher/NurseryMilestoneFrameworkTest.php`
+(6 tests): idempotent seeding on init/seeder with rename/deactivate
+survival and no seeding for other modules; observation tagging
+(incl. cross-module/deactivated refusal, legacy free text); milestone
+marking scope (class teacher only, Primary teacher denied,
+cross-module milestone/term refused, upsert); term compilation
+aggregation (published-in-term only, grouping, private data excluded)
+with draft/reviewed portal invisibility, review-before-publish,
+published visibility, freeze and return-to-draft; administrator CRUD
+isolation (Primary admin 404 on page/writes, teacher forbidden,
+delete-with-progress deactivates); teacher workspace payload.
+
+Known phase-4 gaps: framework tables are not yet in the module data
+export; milestone progress has no per-mark publish state (privacy is
+via the term-summary snapshot); no bulk compile for a whole class
+(one pupil at a time); areas/milestones have fixed sort order
+(admin-added items append).
+
+### Secondary timetable (phase 5, implemented)
+
+Basic recurring weekly timetable, Secondary module only. Migration:
+`2026_12_28_000006_create_timetable_entries_table.php` (forward-only,
+portable schema-builder).
+
+- **Entry** (`timetable_entries`, column-`LevelScoped` on
+  `school_level_id`): class, subject, teacher, day of week
+  (1=Monday…6=Saturday), optional period label, start/end time.
+- **Admin CRUD + grids** at `/admin/timetable`: weekly grid per class
+  or per teacher (view toggle + selector), lesson click opens the
+  edit form, delete with confirmation. Nursery/Primary administrators
+  get 404 on the page and every write; cross-module entry binding
+  404s via `LevelScoped`.
+- **Server-side rules** (`TimetableService`, in a transaction that
+  locks the class and teacher rows so concurrent saves cannot both
+  pass): class/subject/teacher must resolve inside the Secondary
+  module (another module's ids are refused as validation errors, not
+  leaked); subject section must match class section (junior/senior);
+  teacher must be active and hold `teacher_level_eligibilities` for
+  the class's section (JSS/SSS); end must be after start.
+- **Conflict detection**: same-day overlapping slots are rejected for
+  both teacher double-booking and class double-booking, with errors
+  naming the conflicting lesson (subject, class/teacher, day, times).
+  Adjacent periods (one ends exactly when the next starts) and the
+  same slot on another day are allowed; updating an entry excludes
+  itself from the check.
+- **Read views**: a Secondary teacher sees only their own lessons at
+  `/teacher/timetable`; a Secondary student sees only their own
+  class's timetable at `/portal/timetable` (class derived from the
+  student record, never the request). Nursery/Primary teachers and
+  pupils get 404. Navigation shows Timetable / My Timetable / My
+  Class Timetable only inside the Secondary module; student
+  terminology throughout.
+- **UI**: shared `WeeklyTimetable` component — day-column grid on
+  wider screens, day-by-day list in mobile portrait (no horizontal
+  scrolling); Saturday column appears only when Saturday lessons
+  exist. Timetable entries are included in the module data export
+  (`timetable_entries.json`, column-scoped).
+
+Phase 5 timetable tests:
+`tests/Feature/LevelModules/SecondaryTimetableTest.php` (5 tests):
+admin CRUD + class/teacher grid payloads; teacher and class overlap
+conflicts named, adjacent periods and other-day slots allowed,
+update-into-clash refused; cross-module denial (Primary/Nursery
+admin 404 on page/writes, foreign class/subject/teacher ids refused,
+subject-section mismatch, junior-only teacher refused for SSS but
+allowed for JSS, invalid day/time); teacher view scoped to own
+lessons with other-module teachers 404; student portal scoped to own
+class with a Primary pupil 404.
+
+Known timetable gaps: no term/session scoping (one recurring weekly
+timetable per class until changed), no stream-level entries, no
+room/venue or break/assembly slots, no subject-qualification
+(`teacher_subject_eligibilities`) or class-offering (`class_subjects`)
+enforcement beyond section eligibility, no bulk/copy-week tooling,
+and no print/export view beyond the data export.
+
+### CA/exam split assessment (phase 5, implemented — additive)
+
+Decision: **implement**, because inspection showed it is cleanly
+additive. `results.score` is the single value read by grading
+(`ResultService`), session reports and report-card snapshots
+(`ReportCardSnapshotService` freezes `raw_score` from `score` only);
+nothing else needs to change if the total keeps living in `score`.
+
+- Migration `2026_12_28_000007_add_ca_exam_split_to_results.php` adds
+  nullable `ca_score` / `exam_score` (decimal 6,2). Existing
+  single-score rows are untouched.
+- Entry is optional per result: both components or neither. When
+  present, `ResultService::saveResults()` derives `score = ca + exam`
+  server-side and stores the components alongside; a submitted total
+  that disagrees with the components, a lone component, a negative
+  component, or a sum past the subject `max_mark` is rejected.
+  Saving a single total (or marking absent) clears any previous
+  components so they can never disagree with the stored total.
+- The shared admin/teacher entry form gains optional CA and Exam
+  columns; the total auto-sums and locks while components are used.
+  CSV result import remains single-score (components stay null).
+- **Snapshot unchanged**: report-card snapshots still carry only the
+  total (`raw_score`), no component keys — existing snapshots, hashes
+  and rendering are untouched, and a split-entered result snapshots
+  exactly like a single-score one. This is asserted in tests.
+
+Tests: `tests/Feature/Results/CaExamSplitTest.php` (4 tests):
+components sum to the graded total (matching submitted total also
+accepted); partial/mismatched/over-max/negative splits rejected;
+single-score entry unchanged and clears a previous split, absent
+clears everything; snapshot shape unchanged by a split.
+
+Known CA/exam gaps: no configured CA/exam weighting or per-component
+maxima (any split summing within `max_mark` is accepted — the school
+decides the ratio at entry); components are not shown on report
+cards, transcripts or session reports (snapshot deliberately
+unchanged); CSV import has no component columns yet.
 
 ## Migration and data handling
 
@@ -264,6 +547,26 @@ New: `tests/Feature/LevelModules/LevelModuleArchitectureTest.php` proving:
 13. backend prevents cross-level access for teachers and learners;
 14. CSV import restricted to the importing module, teacher import stamped.
 
+Phase 3 adds `tests/Feature/LevelModules/AdministratorInvitationTest.php`
+(8 tests): hashed-token invite + mail + own-module listing and mismatched
+level rejection, accept creating the admin in the invited module only
+(request tampering ignored) with dashboard login routing and single-use,
+expired/revoked/tampered rejection, email-mismatch and
+already-registered handling, cross-module invisibility (list/resend/
+revoke), resend token rotation, mail-failure isolation with resend
+recovery, and duplicate-pending handling including re-invite after
+expiry.
+
+Phase 2 adds `tests/Feature/LevelModules/SharedSettingsBoundaryTest.php`
+(15 tests): owner resolution and tie-break, any-administrator-of-owner
+access, non-owner 403s across settings/CMS/logo/website/API keys/provider/
+mail test, owner allowed paths, read-only page payloads, per-module
+notification toggles and `level_{code}_*` write isolation, audit logging
+without secrets, operator ownership transfer (and refusal for an
+uninitialized module), two-module export isolation (learners, teachers,
+classes, fees, guardians, users, settings, documents, legacy rows,
+secrets), and export listing/download scoping.
+
 Existing tests that encoded the old central architecture were updated to the
 new model (module administrator instead of Super Admin, module dashboard
 URLs, cross-level denial as 404 where scoped binding makes the record
@@ -279,19 +582,27 @@ not weakened; several became stronger (403 -> 404 invisibility).
   progress. `DevelopmentalObservation` is Nursery-module-scoped via its
   class (`LevelScoped` relation scope), routes sit inside the teacher
   module middleware, and pupil terminology is used throughout.
-  Standardized milestone frameworks, school review/approval and term-level
-  progress compilation remain future work.
-- Primary continuous-assessment split and Secondary timetable module: the
-  existing single-score results model remains; no CA/exam split or timetable
-  was added.
+  The milestone framework, school review and term compilation are built
+  (phase 4, below).
+- Secondary timetable and optional CA/exam split are built (phase 5,
+  above). Remaining gaps there: timetable has no term/stream/room
+  scoping or subject-qualification enforcement; CA/exam has no
+  configured weighting/component maxima and components do not appear
+  on report cards or in CSV import.
 - Terminology sweep is complete for navigation, dashboards, registration,
-  learner management, placement and import labels; deeper operational
-  pages, mail templates, exports and printed report documents still contain
-  hardcoded "student" wording.
-- Additional-administrator email invitation/approval flow is not built;
-  in-module provisioning with one-time credentials is the path.
-- Shared installation-level settings (branding, website, provider access,
-  mail) are manageable by module administrators; see shared-boundary note.
+  learner management, placement, import labels, deeper operational pages,
+  mail templates, exports and printed report documents (see "Teachers and
+  learners"). Remaining "student" strings are code identifiers, routes,
+  DB/enum/audience values, export file/field names, and comments.
+- Additional-administrator email invitation is built (phase 3, see
+  "Additional administrators"); there is still no central approval step,
+  by design.
+- Shared installation-level settings are owned by the first-initialized
+  module (operator-transferable); see "Shared-boundary records" above.
+  Pass mark, principal/report-card branding and terminology labels are
+  still single installation-wide values, so they are shared-owner
+  settings until per-module storage exists for them. Admissions and
+  exam sessions are not part of the data export (pre-existing gap).
 - MySQL 8 execution must be confirmed in an environment with MySQL; the
   migration uses portable schema-builder operations and standard
   `UPDATE ... (SELECT ...)` backfills with no Postgres-only syntax.

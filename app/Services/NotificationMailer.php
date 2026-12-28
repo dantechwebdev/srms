@@ -17,25 +17,35 @@ use Illuminate\Support\Facades\Mail;
  * and callers get a simple sent/skipped/failed accounting.
  *
  * Per-type settings toggles (default on): notify_admissions,
- * notify_fee_reminders, notify_report_cards. Password-reset mail is
- * transactional account mail and is not toggleable.
+ * notify_fee_reminders, notify_report_cards. Toggles are
+ * module-scoped (level_{code}_notify_*, falling back to the legacy
+ * installation-wide value) so each level module controls its own
+ * notification mail. Password-reset mail is transactional account
+ * mail and is not toggleable.
  */
 class NotificationMailer
 {
-    public function __construct(private readonly SettingsService $settings) {}
+    public function __construct(
+        private readonly SettingsService $settings,
+        private readonly SharedSettingsService $shared,
+    ) {}
 
-    public function enabled(string $type): bool
+    /**
+     * Is this notification type on for the given module (default: the
+     * authenticated actor's module, else the legacy global toggle)?
+     */
+    public function enabled(string $type, ?int $levelId = null): bool
     {
-        return filter_var($this->settings->get("notify_{$type}", '1'), FILTER_VALIDATE_BOOLEAN);
+        return $this->shared->notifyEnabled($type, $levelId);
     }
 
     /**
      * Send one mailable. Returns 'sent', 'skipped' (no/invalid address or
      * toggle off), or 'failed' (transport error, logged sanitized).
      */
-    public function send(?string $to, Mailable $mailable, ?string $type = null): string
+    public function send(?string $to, Mailable $mailable, ?string $type = null, ?int $levelId = null): string
     {
-        if ($type !== null && ! $this->enabled($type)) {
+        if ($type !== null && ! $this->enabled($type, $levelId)) {
             return 'skipped';
         }
 

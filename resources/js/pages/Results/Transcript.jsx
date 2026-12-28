@@ -1,20 +1,22 @@
 import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function Transcript({ transcript }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const { student, sessions } = transcript
 
     return (
         <>
             <Head title={`Transcript — ${student.full_name}`} />
-            <AdminLayout title="Student Transcript">
+            <AdminLayout title={`${learnerLabel} Transcript`}>
                 <div className="max-w-3xl space-y-5">
                     <div className="page-header">
                         <div>
                             <h2 className="page-title">Academic Transcript</h2>
                         </div>
                         <Link href={`/admin/students/${student.id}`} className="btn-secondary">
-                            ← Student Profile
+                            ← {learnerLabel} Profile
                         </Link>
                     </div>
 

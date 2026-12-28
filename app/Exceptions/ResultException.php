@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Support\LevelModule;
 use Exception;
 
 class ResultException extends Exception
@@ -26,7 +27,7 @@ class ResultException extends Exception
         $list = implode(', ', array_slice($studentIds, 0, 5));
         $more = count($studentIds) > 5 ? ' and ' . (count($studentIds) - 5) . ' more' : '';
 
-        return new self("Result entries were submitted for students who are not in this class/stream (IDs: {$list}{$more}).");
+        return new self("Result entries were submitted for " . LevelModule::currentLearnerTerm(plural: true) . " who are not in this class/stream (IDs: {$list}{$more}).");
     }
 
     public static function sessionNotFound(int $id): self

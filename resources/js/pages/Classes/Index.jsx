@@ -2,8 +2,10 @@ import { Head, Link, router } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { EmptyState, ConfirmModal } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function ClassesIndex({ classes }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [deleteTarget, setDelete] = useState(null)
 
     const confirmDelete = () => {
@@ -34,7 +36,7 @@ export default function ClassesIndex({ classes }) {
                         <div className="card">
                             <EmptyState
                                 title="No classes yet"
-                                description="Create your first class to start organising students."
+                                description="Create your first class to start organising {learnerTerms}."
                                 action={<Link href="/admin/classes/create" className="btn-primary">Create Class</Link>}
                             />
                         </div>
@@ -57,7 +59,7 @@ export default function ClassesIndex({ classes }) {
                                     <div className="grid grid-cols-3 gap-2 py-3 border-y border-slate-100">
                                         <div className="text-center">
                                             <p className="text-xl font-bold text-slate-900">{cls.students_count}</p>
-                                            <p className="text-xs text-slate-500">Students</p>
+                                            <p className="text-xs text-slate-500">{learnerLabels}</p>
                                         </div>
                                         <div className="text-center">
                                             <p className="text-xl font-bold text-slate-900">{cls.streams_count}</p>
@@ -103,7 +105,7 @@ export default function ClassesIndex({ classes }) {
                 <ConfirmModal
                     open={!!deleteTarget}
                     title="Delete class"
-                    message={`Delete "${deleteTarget?.name}"? Classes with enrolled students cannot be deleted.`}
+                    message={`Delete "${deleteTarget?.name}"? Classes with enrolled ${learnerTerms} cannot be deleted.`}
                     confirmLabel="Delete"
                     dangerous
                     onConfirm={confirmDelete}

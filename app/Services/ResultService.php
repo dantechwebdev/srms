@@ -103,7 +103,37 @@ class ResultService
         DB::transaction(function () use ($dto, $session, $subject): void {
             foreach ($dto->entries as $studentId => $row) {
                 $isAbsent = $row['is_absent'];
-                $rawScore = $isAbsent ? null : $row['score'];
+
+                // Optional CA/exam split (phase 5): both components or
+                // neither. When present, the stored score is their sum,
+                // derived here server-side — grading, reports and
+                // report-card snapshots keep reading the single score
+                // column, so the split is purely additive. A submitted
+                // total that disagrees with the components is rejected
+                // rather than silently overwritten.
+                $caScore = $isAbsent ? null : ($row['ca_score'] ?? null);
+                $examScore = $isAbsent ? null : ($row['exam_score'] ?? null);
+                if (($caScore === null) !== ($examScore === null)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        "entries.{$studentId}.ca_score" => 'Enter both the CA and exam scores, or leave both blank and enter a single total score.',
+                    ]);
+                }
+                if ($caScore !== null && $examScore !== null) {
+                    if ($caScore < 0 || $examScore < 0) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "entries.{$studentId}.ca_score" => 'CA and exam scores cannot be negative.',
+                        ]);
+                    }
+                    $total = round($caScore + $examScore, 2);
+                    if ($row['score'] !== null && abs($row['score'] - $total) > 0.005) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "entries.{$studentId}.score" => "The total score ({$row['score']}) does not match CA + exam ({$caScore} + {$examScore} = {$total}).",
+                        ]);
+                    }
+                    $rawScore = $total;
+                } else {
+                    $rawScore = $isAbsent ? null : $row['score'];
+                }
 
                 if ($rawScore !== null && $rawScore > $subject->max_mark) {
                     throw ResultException::scoreExceedsMax($rawScore, $subject->max_mark);
@@ -123,6 +153,8 @@ class ResultService
                         'class_id'   => $dto->classId,
                         'stream_id'  => $dto->streamId,
                         'score'      => $rawScore,
+                        'ca_score'   => $caScore,
+                        'exam_score' => $examScore,
                         'grade'      => $grade,
                         'remarks'    => $remarks,
                         'is_absent'  => $isAbsent,

@@ -20,6 +20,7 @@ class DevelopmentalObservation extends Model
         'teacher_id',
         'observed_on',
         'learning_area',
+        'learning_area_id',
         'observation',
         'strengths',
         'next_steps',
@@ -46,6 +47,12 @@ class DevelopmentalObservation extends Model
     public function class(): BelongsTo
     {
         return $this->belongsTo(SchoolClass::class, 'class_id');
+    }
+
+    /** Tagged framework area (nullable: pre-framework rows keep free text). */
+    public function learningArea(): BelongsTo
+    {
+        return $this->belongsTo(DevelopmentalLearningArea::class, 'learning_area_id');
     }
 
     public function teacher(): BelongsTo

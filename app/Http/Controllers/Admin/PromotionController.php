@@ -46,7 +46,7 @@ class PromotionController extends Controller
         );
 
         return redirect()->route('admin.promotions.index')
-            ->with('success', "{$promotions->count()} student(s) promoted successfully.");
+            ->with('success', "{$promotions->count()} ".\App\Support\LevelModule::currentLearnerTerm()."(s) promoted successfully.");
     }
 
     public function single(Request $request, Student $student): RedirectResponse
@@ -73,7 +73,7 @@ class PromotionController extends Controller
             remarks:      $request->get('remarks', ''),
         );
 
-        return back()->with('success', "Student promotion recorded.");
+        return back()->with('success', \App\Support\LevelModule::currentLearnerTerm(capitalize: true).' promotion recorded.');
     }
 
     public function history(Request $request): Response

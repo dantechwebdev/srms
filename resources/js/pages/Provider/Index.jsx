@@ -2,6 +2,8 @@ import { Head, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ConfirmModal } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
+import SharedSettingsNotice from '../../components/SharedSettingsNotice'
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
@@ -11,7 +13,9 @@ const OUTCOME_CLS = {
     error:   'bg-red-100 text-red-800',
 }
 
-export default function ProviderIndex({ installation, credentials, auditLog, availableScopes, issuedToken, urls }) {
+export default function ProviderIndex({ installation, credentials, auditLog, availableScopes, issuedToken, urls, sharedSettings }) {
+    const canManageShared = sharedSettings?.can_manage ?? true
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [tokenDismissed, setTokenDismissed] = useState(false)
     const [copied, setCopied]                 = useState(false)
     const [revoking, setRevoking]             = useState(null)
@@ -53,6 +57,8 @@ export default function ProviderIndex({ installation, credentials, auditLog, ava
                         </div>
                     </div>
 
+                    <SharedSettingsNotice sharedSettings={sharedSettings} />
+
                     <div className="card p-5 text-sm text-slate-600 space-y-2">
                         <p>
                             This school application works fully on its own. Provider access is optional and exists so an
@@ -61,7 +67,7 @@ export default function ProviderIndex({ installation, credentials, auditLog, ava
                         <ul className="list-disc pl-5 space-y-1">
                             <li>A provider can do only what the credentials you issue below allow — each credential has its own permissions and expiry.</li>
                             <li>Every provider request, including refused ones, is recorded in the log at the bottom of this page.</li>
-                            <li>The provider never receives student, grade, guardian, or financial records through this channel.</li>
+                            <li>The provider never receives {learnerTerm}, grade, guardian, or financial records through this channel.</li>
                             <li>You can revoke any credential, or switch provider access off entirely, at any time.</li>
                         </ul>
                     </div>
@@ -79,9 +85,9 @@ export default function ProviderIndex({ installation, credentials, auditLog, ava
                                 </dd>
                             </div>
                         </dl>
-                        {installation.enabled
+                        {canManageShared && (installation.enabled
                             ? <button type="button" className="btn-secondary text-sm" onClick={() => setEnabled(false)}>Switch provider access off</button>
-                            : <button type="button" className="btn-primary text-sm" onClick={() => setEnabled(true)}>Switch provider access on</button>}
+                            : <button type="button" className="btn-primary text-sm" onClick={() => setEnabled(true)}>Switch provider access on</button>)}
                     </div>
 
                     {/* One-time token */}
@@ -103,13 +109,13 @@ export default function ProviderIndex({ installation, credentials, auditLog, ava
                         <div className="grid sm:grid-cols-2 gap-4">
                             <div>
                                 <label className="label" htmlFor="cred-label">Label</label>
-                                <input id="cred-label" className="input" value={data.label} placeholder="e.g. Nexora support — Term 1"
+                                <input id="cred-label" className="input" disabled={!canManageShared} value={data.label} placeholder="e.g. Nexora support — Term 1"
                                     onChange={e => setData('label', e.target.value)} />
                                 {errors.label && <p className="text-xs text-red-600 mt-1">{errors.label}</p>}
                             </div>
                             <div>
                                 <label className="label" htmlFor="cred-expiry">Expires (optional)</label>
-                                <input id="cred-expiry" type="date" className="input" value={data.expires_at}
+                                <input id="cred-expiry" type="date" className="input" disabled={!canManageShared} value={data.expires_at}
                                     onChange={e => setData('expires_at', e.target.value)} />
                                 {errors.expires_at && <p className="text-xs text-red-600 mt-1">{errors.expires_at}</p>}
                             </div>
@@ -119,7 +125,7 @@ export default function ProviderIndex({ installation, credentials, auditLog, ava
                             <div className="grid sm:grid-cols-2 gap-2">
                                 {Object.entries(availableScopes).map(([scope, description]) => (
                                     <label key={scope} className="flex items-start gap-2 text-sm text-slate-700">
-                                        <input type="checkbox" className="mt-0.5 w-4 h-4 rounded border-slate-300"
+                                        <input type="checkbox" disabled={!canManageShared} className="mt-0.5 w-4 h-4 rounded border-slate-300"
                                             checked={data.scopes.includes(scope)} onChange={() => toggleScope(scope)} />
                                         <span><span className="font-medium">{description}</span> <span className="text-xs text-slate-400 font-mono">{scope}</span></span>
                                     </label>
@@ -128,7 +134,7 @@ export default function ProviderIndex({ installation, credentials, auditLog, ava
                             {errors.scopes && <p className="text-xs text-red-600 mt-1">{errors.scopes}</p>}
                         </fieldset>
                         <div className="flex justify-end">
-                            <button type="submit" disabled={processing} className="btn-primary">{processing ? 'Issuing…' : 'Issue credential'}</button>
+                            <button type="submit" disabled={processing || !canManageShared} className="btn-primary">{processing ? 'Issuing…' : 'Issue credential'}</button>
                         </div>
                     </form>
 
@@ -151,7 +157,7 @@ export default function ProviderIndex({ installation, credentials, auditLog, ava
                                                 <td className="text-xs">{fmt(c.last_used_at)}{c.last_used_ip ? ` · ${c.last_used_ip}` : ''}</td>
                                                 <td>{c.revoked_at ? <span className="badge-red text-xs">Revoked</span> : c.is_valid ? <span className="badge-green text-xs">Active</span> : <span className="badge-gray text-xs">Expired</span>}</td>
                                                 <td className="text-right">
-                                                    {!c.revoked_at && <button type="button" className="text-sm text-red-600 hover:underline" onClick={() => setRevoking(c)}>Revoke</button>}
+                                                    {!c.revoked_at && canManageShared && <button type="button" className="text-sm text-red-600 hover:underline" onClick={() => setRevoking(c)}>Revoke</button>}
                                                 </td>
                                             </tr>
                                         ))}

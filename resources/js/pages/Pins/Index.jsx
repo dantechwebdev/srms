@@ -1,8 +1,10 @@
 import { Head, router, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { Link } from '@inertiajs/react'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function PinsIndex({ sessions }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const { data, setData, post, processing } = useForm({ exam_session_id: '' })
 
     const submit = e => { e.preventDefault(); post('/admin/pins/generate') }
@@ -19,7 +21,7 @@ export default function PinsIndex({ sessions }) {
                     <form onSubmit={submit} className="card p-6 space-y-4">
                         <h3 className="font-semibold text-slate-800">Generate PINs for a Session</h3>
                         <p className="text-sm text-slate-500">
-                            One PIN is generated per student. Students use the PIN to view their report card online.
+                            One PIN is generated per {learnerTerm}. {learnerLabels} use the PIN to view their report card online.
                         </p>
                         <div className="flex gap-3 items-end">
                             <div className="flex-1">

@@ -50,7 +50,7 @@ class StudentController extends Controller
             );
 
             return redirect()->route('admin.students.show', $student)
-                ->with('success', "Student {$student->full_name} enrolled successfully. Admission number: {$student->admission_number}");
+                ->with('success', \App\Support\LevelModule::learnerTermForStudent($student, capitalize: true)." {$student->full_name} enrolled successfully. Admission number: {$student->admission_number}");
         } catch (StudentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
@@ -85,7 +85,7 @@ class StudentController extends Controller
             );
 
             return redirect()->route('admin.students.show', $updated)
-                ->with('success', 'Student record updated successfully.');
+                ->with('success', \App\Support\LevelModule::learnerTermForStudent($updated, capitalize: true).' record updated successfully.');
         } catch (StudentException $e) {
             return back()->withErrors(['general' => $e->getMessage()])->withInput();
         }
@@ -97,7 +97,7 @@ class StudentController extends Controller
             $this->studentService->delete($student);
 
             return redirect()->route('admin.students.index')
-                ->with('success', 'Student record deleted.');
+                ->with('success', \App\Support\LevelModule::learnerTermForStudent($student, capitalize: true).' record deleted.');
         } catch (StudentException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }
@@ -107,7 +107,7 @@ class StudentController extends Controller
     {
         $this->studentService->archive($student);
 
-        return back()->with('success', 'Student has been archived.');
+        return back()->with('success', \App\Support\LevelModule::learnerTermForStudent($student, capitalize: true).' has been archived.');
     }
 
     public function restore(int $id): RedirectResponse
@@ -116,7 +116,7 @@ class StudentController extends Controller
             $student = $this->studentService->restore($id);
 
             return redirect()->route('admin.students.show', $student)
-                ->with('success', 'Student record restored.');
+                ->with('success', \App\Support\LevelModule::learnerTermForStudent($student, capitalize: true).' record restored.');
         } catch (StudentException $e) {
             return back()->withErrors(['general' => $e->getMessage()]);
         }

@@ -1,8 +1,10 @@
 import { Head, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { EmptyState } from '../../components/ui'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 export default function DataExport({ files }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const { post, processing, errors } = useForm({})
 
     const generate = (e) => { e.preventDefault(); post('/admin/data-export') }
@@ -15,16 +17,16 @@ export default function DataExport({ files }) {
                     <div className="page-header">
                         <div>
                             <h2 className="page-title">Data Export</h2>
-                            <p className="page-subtitle">Your school's data belongs to you. Export a complete copy at any time.</p>
+                            <p className="page-subtitle">Your module's data belongs to you. Export a complete copy of your module at any time.</p>
                         </div>
                     </div>
 
                     <div className="card p-5 text-sm text-slate-600 space-y-2">
                         <p>
-                            This generates a ZIP file containing every student, teacher, guardian, class, academic record,
-                            result, report card, fee, and document your school has stored — in plain, structured JSON
-                            plus the original uploaded files. Nothing here is locked to this software: you can take it
-                            anywhere.
+                            This generates a ZIP file containing every {learnerTerm}, teacher, guardian, class, academic record,
+                            result, report card, fee, and document stored for your module — in plain, structured JSON
+                            plus the original uploaded files. Other modules' records are never included. Nothing here
+                            is locked to this software: you can take it anywhere.
                         </p>
                         <p>
                             This works even if your service is temporarily suspended. Your data is never deleted when a

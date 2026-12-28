@@ -104,6 +104,10 @@ class LevelModuleService
             $this->ensureModuleCalendar($level);
             $this->ensureModuleSettings($level);
 
+            // Nursery module: seed the standard developmental learning
+            // areas (idempotent; admin renames/deactivations survive).
+            app(NurseryFrameworkService::class)->ensureStandardAreas($level);
+
             return $level->refresh();
         });
     }

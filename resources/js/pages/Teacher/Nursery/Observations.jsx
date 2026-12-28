@@ -1,14 +1,26 @@
 import { Head, Link, router, useForm } from '@inertiajs/react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import AdminLayout from '../../../components/layout/AdminLayout'
 
-export default function NurseryObservations({ classes = [], students = [], observations = [], selected_class_id, observed_on_default, urls }) {
+const PROGRESS_LEVELS = [
+    { value: 'emerging', label: 'Emerging' },
+    { value: 'developing', label: 'Developing' },
+    { value: 'secure', label: 'Secure' },
+]
+const SUMMARY_STATUS = {
+    draft: { label: 'Draft — awaiting Nursery admin review', badge: 'badge-blue' },
+    reviewed: { label: 'Reviewed — ready to publish', badge: 'badge-gold' },
+    published: { label: 'Published to pupil portal', badge: 'badge-green' },
+}
+
+export default function NurseryObservations({ classes = [], students = [], observations = [], selected_class_id, observed_on_default, learning_areas = [], terms = [], selected_term_id, milestone_progress = [], term_summaries = [], urls }) {
     const [editingId, setEditingId] = useState(null)
     const form = useForm({
         class_id: selected_class_id ?? '',
         student_id: '',
         observed_on: observed_on_default ?? '',
         learning_area: '',
+        learning_area_id: '',
         observation: '',
         strengths: '',
         next_steps: '',
@@ -34,6 +46,7 @@ export default function NurseryObservations({ classes = [], students = [], obser
             student_id: item.student_id,
             observed_on: item.observed_on?.slice(0, 10) ?? observed_on_default,
             learning_area: item.learning_area ?? '',
+            learning_area_id: item.learning_area_id ?? '',
             observation: item.observation ?? '',
             strengths: item.strengths ?? '',
             next_steps: item.next_steps ?? '',
@@ -43,10 +56,47 @@ export default function NurseryObservations({ classes = [], students = [], obser
     }
     const save = (event) => {
         event.preventDefault()
-        const options = { preserveScroll: true, onSuccess: () => { setEditingId(null); form.reset('student_id', 'learning_area', 'observation', 'strengths', 'next_steps', 'private_notes', 'public_summary'); form.setData('class_id', selected_class_id ?? '') } }
+        const options = { preserveScroll: true, onSuccess: () => { setEditingId(null); form.reset('student_id', 'learning_area', 'learning_area_id', 'observation', 'strengths', 'next_steps', 'private_notes', 'public_summary'); form.setData('class_id', selected_class_id ?? '') } }
         if (editingId) form.put(`/teacher/nursery-observations/${editingId}`, options)
         else form.post(urls.store, options)
     }
+
+    // Milestone progress marking for one pupil in the selected term.
+    const [progressPupilId, setProgressPupilId] = useState('')
+    const [marks, setMarks] = useState({})
+    const savedMarks = useMemo(() => {
+        const map = {}
+        milestone_progress.forEach(row => { map[`${row.student_id}:${row.milestone_id}`] = row.progress })
+        return map
+    }, [milestone_progress])
+    const markFor = (milestoneId) =>
+        marks[`${progressPupilId}:${milestoneId}`] ?? savedMarks[`${progressPupilId}:${milestoneId}`] ?? ''
+    const saveProgress = () => {
+        const payload = Object.entries(marks)
+            .filter(([key, value]) => key.startsWith(`${progressPupilId}:`) && value)
+            .map(([key, value]) => ({ milestone_id: Number(key.split(':')[1]), progress: value }))
+        if (!progressPupilId || !payload.length) return
+        router.post(urls.progress, {
+            class_id: selected_class_id, student_id: progressPupilId,
+            term_id: selected_term_id, marks: payload,
+        }, { preserveScroll: true, onSuccess: () => setMarks({}) })
+    }
+
+    // Term-summary compilation.
+    const [summaryPupilId, setSummaryPupilId] = useState('')
+    const [teacherComment, setTeacherComment] = useState('')
+    const compileSummary = () => {
+        if (!summaryPupilId || !selected_term_id) return
+        router.post(urls.compile, {
+            class_id: selected_class_id, student_id: summaryPupilId,
+            term_id: selected_term_id, teacher_comment: teacherComment,
+        }, { preserveScroll: true, onSuccess: () => setTeacherComment('') })
+    }
+    const changeTerm = (value) => {
+        setMarks({})
+        router.get(urls.index, { class_id: selected_class_id, term_id: value }, { preserveState: true, preserveScroll: true })
+    }
+    const selectedTerm = terms.find(term => term.id === selected_term_id)
 
     return (
         <>
@@ -90,8 +140,18 @@ export default function NurseryObservations({ classes = [], students = [], obser
                                 </label>
                             </div>
                             <label className="block text-sm font-medium text-slate-700">Learning area
-                                <input value={form.data.learning_area} onChange={e => form.setData('learning_area', e.target.value)} placeholder="e.g. Communication and language" className="input mt-1 w-full" maxLength={100} required />
+                                {learning_areas.length ? (
+                                    <select value={form.data.learning_area_id}
+                                        onChange={e => { form.setData('learning_area_id', e.target.value); form.setData('learning_area', '') }}
+                                        className="input mt-1 w-full" required>
+                                        <option value="">Choose a learning area</option>
+                                        {learning_areas.map(area => <option key={area.id} value={area.id}>{area.name}</option>)}
+                                    </select>
+                                ) : (
+                                    <input value={form.data.learning_area} onChange={e => form.setData('learning_area', e.target.value)} placeholder="e.g. Communication and language" className="input mt-1 w-full" maxLength={100} required />
+                                )}
                                 {form.errors.learning_area && <span className="mt-1 block text-xs text-red-600">{form.errors.learning_area}</span>}
+                                {form.errors.learning_area_id && <span className="mt-1 block text-xs text-red-600">{form.errors.learning_area_id}</span>}
                             </label>
                             <label className="block text-sm font-medium text-slate-700">What did you observe?
                                 <textarea value={form.data.observation} onChange={e => form.setData('observation', e.target.value)} rows={3} maxLength={5000} className="input mt-1 w-full" placeholder="Describe the activity, what the pupil did, said or demonstrated." required />
@@ -148,6 +208,104 @@ export default function NurseryObservations({ classes = [], students = [], obser
                             </div>
                         )}
                     </section>
+
+                    {classes.length > 0 && (
+                        <section className="panel space-y-4 px-4 py-4 sm:px-5">
+                            <div>
+                                <h2 className="panel-title">Milestone progress</h2>
+                                <p className="mt-1 text-xs text-slate-500">Mark each pupil against the Nursery milestones for the selected term. Marks stay private until a compiled term summary is reviewed and published.</p>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <label className="block text-sm font-medium text-slate-700">Term
+                                    <select value={selected_term_id ?? ''} onChange={e => changeTerm(e.target.value)} className="input mt-1 w-full" disabled={!terms.length}>
+                                        {terms.map(term => (
+                                            <option key={term.id} value={term.id}>
+                                                {term.academic_session?.name} · {term.name}{term.is_current ? ' (current)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {!terms.length && <span className="mt-1 block text-xs text-slate-500">No Nursery terms yet — ask your Nursery administrator to check the module calendar.</span>}
+                                </label>
+                                <label className="block text-sm font-medium text-slate-700">Pupil
+                                    <select value={progressPupilId} onChange={e => setProgressPupilId(e.target.value)} className="input mt-1 w-full">
+                                        <option value="">Choose a pupil</option>
+                                        {students.map(pupil => <option key={pupil.id} value={pupil.id}>{pupil.first_name} {pupil.last_name} · {pupil.admission_number}</option>)}
+                                    </select>
+                                </label>
+                            </div>
+                            {progressPupilId && selectedTerm && (
+                                <>
+                                    {learning_areas.filter(area => (area.milestones ?? []).length).map(area => (
+                                        <div key={area.id}>
+                                            <p className="text-sm font-semibold text-slate-800">{area.name}</p>
+                                            <ul className="mt-2 space-y-2">
+                                                {area.milestones.map(milestone => (
+                                                    <li key={milestone.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
+                                                        <span className="text-sm text-slate-700">{milestone.statement}</span>
+                                                        <span className="flex gap-1" role="group" aria-label={`Progress for: ${milestone.statement}`}>
+                                                            {PROGRESS_LEVELS.map(level => (
+                                                                <button key={level.value} type="button"
+                                                                    onClick={() => setMarks(m => ({ ...m, [`${progressPupilId}:${milestone.id}`]: level.value }))}
+                                                                    className={markFor(milestone.id) === level.value ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
+                                                                    aria-pressed={markFor(milestone.id) === level.value}>
+                                                                    {level.label}
+                                                                </button>
+                                                            ))}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    ))}
+                                    {!learning_areas.some(area => (area.milestones ?? []).length) && (
+                                        <p className="text-sm text-slate-500">No milestones have been set up yet. Your Nursery administrator manages them under Nursery Framework.</p>
+                                    )}
+                                    <button type="button" onClick={saveProgress} className="btn-primary">Save milestone progress</button>
+                                </>
+                            )}
+                        </section>
+                    )}
+
+                    {classes.length > 0 && (
+                        <section className="panel space-y-4 px-4 py-4 sm:px-5">
+                            <div>
+                                <h2 className="panel-title">Term summaries</h2>
+                                <p className="mt-1 text-xs text-slate-500">
+                                    Compile a pupil’s {selectedTerm ? `${selectedTerm.academic_session?.name ?? ''} ${selectedTerm.name}` : 'term'} summary from published
+                                    observations and milestone progress. A Nursery administrator reviews it before it appears in the pupil portal.
+                                </p>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <label className="block text-sm font-medium text-slate-700">Pupil
+                                    <select value={summaryPupilId} onChange={e => setSummaryPupilId(e.target.value)} className="input mt-1 w-full">
+                                        <option value="">Choose a pupil</option>
+                                        {students.map(pupil => <option key={pupil.id} value={pupil.id}>{pupil.first_name} {pupil.last_name} · {pupil.admission_number}</option>)}
+                                    </select>
+                                </label>
+                                <label className="block text-sm font-medium text-slate-700">Teacher comment (shown in pupil portal once published)
+                                    <textarea value={teacherComment} onChange={e => setTeacherComment(e.target.value)} rows={2} maxLength={3000} className="input mt-1 w-full" placeholder="A short encouraging comment for this term." />
+                                </label>
+                            </div>
+                            <button type="button" onClick={compileSummary} disabled={!summaryPupilId || !selected_term_id} className="btn-primary">
+                                Compile term summary for review
+                            </button>
+                            {!!term_summaries.length && (
+                                <div className="space-y-2">
+                                    {term_summaries.map(summary => (
+                                        <article key={summary.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+                                            <div>
+                                                <p className="text-sm font-medium text-slate-900">{summary.student?.first_name} {summary.student?.last_name}</p>
+                                                <p className="text-xs text-slate-500">
+                                                    {summary.term?.academic_session?.name} · {summary.term?.name} · {summary.snapshot?.observation_count ?? 0} observation(s) · {summary.snapshot?.milestone_count ?? 0} milestone mark(s)
+                                                </p>
+                                            </div>
+                                            <span className={SUMMARY_STATUS[summary.status]?.badge ?? 'badge-gray'}>{SUMMARY_STATUS[summary.status]?.label ?? summary.status}</span>
+                                        </article>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+                    )}
                 </div>
             </AdminLayout>
         </>

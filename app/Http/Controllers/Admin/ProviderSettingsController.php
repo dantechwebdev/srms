@@ -7,6 +7,7 @@ use App\Http\Requests\Provider\IssueProviderCredentialRequest;
 use App\Models\ProviderCredential;
 use App\Services\Provider\InstallationService;
 use App\Services\Provider\ProviderAuditService;
+use App\Services\SharedSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,9 +29,10 @@ class ProviderSettingsController extends Controller
     public function __construct(
         private readonly InstallationService  $installations,
         private readonly ProviderAuditService $audit,
+        private readonly SharedSettingsService $shared,
     ) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $installation = $this->installations->current();
 
@@ -51,6 +53,7 @@ class ProviderSettingsController extends Controller
             ]);
 
         return Inertia::render('Provider/Index', [
+            'sharedSettings' => $this->shared->payload($request->user()),
             'installation' => [
                 'installation_id' => $installation->installation_id,
                 'app_version'     => $installation->app_version,
@@ -79,7 +82,13 @@ class ProviderSettingsController extends Controller
 
     public function toggle(Request $request): RedirectResponse
     {
+        // Provider access is an installation-level trust boundary:
+        // only the owning module's administrators may change it.
+        $this->shared->authorizeManage($request->user());
         $this->installations->setProviderIntegrationEnabled((bool) $request->boolean('enabled'));
+        $this->shared->audit('provider_integration.toggled', $request->user(), [
+            'enabled' => $request->boolean('enabled'),
+        ]);
 
         return redirect()->route('admin.provider.index')
             ->with('success', $request->boolean('enabled')
@@ -89,12 +98,18 @@ class ProviderSettingsController extends Controller
 
     public function store(IssueProviderCredentialRequest $request): RedirectResponse
     {
+        $this->shared->authorizeManage($request->user());
         $result = ProviderCredential::issue(
             label:      $request->validated('label'),
             scopes:     $request->validated('scopes'),
             createdBy:  $request->user()->id,
             expiresAt:  $request->validated('expires_at') ? \Illuminate\Support\Carbon::parse($request->validated('expires_at')) : null,
         );
+
+        $this->shared->audit('provider_credential.issued', $request->user(), [
+            'label' => $request->validated('label'),
+            'scopes' => $request->validated('scopes'),
+        ]);
 
         // The plaintext token is shown exactly once, via flash data, and
         // never persisted anywhere in readable form — only its hash is
@@ -106,9 +121,12 @@ class ProviderSettingsController extends Controller
             ->with('plaintext_token', $result['token']);
     }
 
-    public function revoke(ProviderCredential $credential): RedirectResponse
+    public function revoke(Request $request, ProviderCredential $credential): RedirectResponse
     {
+        $this->shared->authorizeManage($request->user());
+        $label = $credential->label;
         $credential->revoke();
+        $this->shared->audit('provider_credential.revoked', $request->user(), ['label' => $label]);
 
         return redirect()->route('admin.provider.index')->with('success', 'Credential revoked.');
     }

@@ -2,11 +2,13 @@ import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { Panel, Ring } from '../../components/dashboard/MetricSections'
 
-export default function StudentDashboard({ student, report_cards, developmental_reports = [], attendance, portal_context = {} }) {
-    const learnerTerm = portal_context.learner_term ?? 'student'
-    const learnerLabel = learnerTerm === 'pupil' ? 'Pupil Portal' : 'Student Portal'
+const PROGRESS_LABEL = { emerging: 'Emerging', developing: 'Developing', secure: 'Secure' }
+
+export default function StudentDashboard({ student, report_cards, developmental_reports = [], nursery_term_summaries = [], attendance, portal_context = {} }) {
+    const learnerTerm = portal_context.learner_term ?? 'learner'
+    const learnerLabel = `${learnerTerm.charAt(0).toUpperCase()}${learnerTerm.slice(1)} Portal`
     const levelCode = portal_context.level_code
-    const learnerProfileLabel = learnerTerm === 'pupil' ? 'Pupil profile' : 'Student profile'
+    const learnerProfileLabel = `${learnerTerm.charAt(0).toUpperCase()}${learnerTerm.slice(1)} profile`
     const portalSummary = levelCode === 'nursery'
         ? 'Your class, attendance and published progress reports.'
         : levelCode === 'primary'
@@ -52,7 +54,7 @@ export default function StudentDashboard({ student, report_cards, developmental_
                         </div>
                     ) : (
                         <div className="card p-5 text-sm text-slate-500">
-                            Your student profile has not been linked. Contact your administrator.
+                            Your {learnerTerm} profile has not been linked. Contact your administrator.
                         </div>
                     )}
 
@@ -74,7 +76,37 @@ export default function StudentDashboard({ student, report_cards, developmental_
                     {levelCode === 'nursery' ? (
                         <div className="panel px-5 py-5">
                             <h3 className="panel-title mb-4">My developmental progress</h3>
-                            {!developmental_reports.length ? (
+                            {!!nursery_term_summaries.length && (
+                                <div className="mb-4 space-y-3">
+                                    {nursery_term_summaries.map(summary => (
+                                        <article key={summary.id} className="rounded-xl border border-slate-200 px-4 py-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <p className="text-sm font-semibold text-slate-800">
+                                                    {summary.snapshot?.session_name} · {summary.snapshot?.term_name} summary
+                                                </p>
+                                                {summary.published_at && <span className="text-xs text-slate-400">Published {new Date(summary.published_at).toLocaleDateString()}</span>}
+                                            </div>
+                                            {summary.teacher_comment && (
+                                                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{summary.teacher_comment}</p>
+                                            )}
+                                            {(summary.snapshot?.areas ?? []).map(area => (
+                                                <div key={area.name} className="mt-3">
+                                                    <p className="text-sm font-medium text-slate-800">{area.name}</p>
+                                                    {area.observations.map((obs, i) => (
+                                                        <p key={i} className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{obs.summary}</p>
+                                                    ))}
+                                                    {area.milestones.map((milestone, i) => (
+                                                        <p key={i} className="mt-1 text-sm text-slate-700">
+                                                            {milestone.statement} — <span className="font-medium">{PROGRESS_LABEL[milestone.progress] ?? milestone.progress}</span>
+                                                        </p>
+                                                    ))}
+                                                </div>
+                                            ))}
+                                        </article>
+                                    ))}
+                                </div>
+                            )}
+                            {!developmental_reports.length && !nursery_term_summaries.length ? (
                                 <p className="text-sm text-slate-500">Your teacher has not published a progress summary yet.</p>
                             ) : (
                                 <div className="space-y-3">

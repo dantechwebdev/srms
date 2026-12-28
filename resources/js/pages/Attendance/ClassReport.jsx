@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 function pct(val) {
     if (val === null || val === undefined) return '—'
@@ -10,6 +11,7 @@ function pct(val) {
 }
 
 export default function AttendanceClassReport({ summary, classes, filters }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [classId, setClassId]   = useState(filters?.class_id ?? '')
     const [streamId, setStreamId] = useState(filters?.stream_id ?? '')
     const [from, setFrom]         = useState(filters?.from ?? '')
@@ -33,7 +35,7 @@ export default function AttendanceClassReport({ summary, classes, filters }) {
                     <div className="page-header">
                         <div>
                             <h2 className="page-title">Class Attendance Report</h2>
-                            <p className="page-subtitle">Summary of student attendance over a date range.</p>
+                            <p className="page-subtitle">Summary of {learnerTerm} attendance over a date range.</p>
                         </div>
                         <a href="/admin/attendance" className="btn-secondary text-sm">Back to Register</a>
                     </div>
@@ -80,13 +82,13 @@ export default function AttendanceClassReport({ summary, classes, filters }) {
                                     {summary.school_days} school day{summary.school_days !== 1 ? 's' : ''} •
                                     {summary.from} → {summary.to}
                                 </p>
-                                <span className="text-xs text-slate-500">{summary.rows?.length ?? 0} students</span>
+                                <span className="text-xs text-slate-500">{summary.rows?.length ?? 0} {learnerTerms}</span>
                             </div>
                             <div className="overflow-x-auto">
                                 <table className="table">
                                     <thead>
                                         <tr>
-                                            <th>Student</th>
+                                            <th>{learnerLabel}</th>
                                             <th className="text-center">Present</th>
                                             <th className="text-center">Absent</th>
                                             <th className="text-center">Late</th>

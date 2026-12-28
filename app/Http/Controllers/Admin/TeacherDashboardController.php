@@ -61,9 +61,9 @@ class TeacherDashboardController extends Controller
                 'secondary' => 'Secondary Teacher Workspace',
                 default => 'Teaching Workspace',
             },
-            'learner_term' => in_array($singleLevelCode, ['nursery', 'primary'], true)
-                ? 'pupil'
-                : ($singleLevelCode === null && $schoolLevels->count() > 1 ? 'learner' : 'student'),
+            // One assigned level => that level's term; mixed or no
+            // assigned level => neutral "learner".
+            'learner_term' => \App\Support\LevelModule::learnerTerm($singleLevelCode),
             'can_record_nursery_observations' => $classes->contains(
                 fn ($class) => strtolower((string) $class->schoolLevel?->code) === 'nursery'
                     && (bool) $class->pivot?->is_class_teacher

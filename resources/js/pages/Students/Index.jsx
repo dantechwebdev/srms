@@ -6,10 +6,10 @@ import { Avatar } from '../../components/ImageUpload'
 
 export default function StudentsIndex({ students, filters }) {
     const { module: levelModule } = usePage().props
-    const learner = levelModule?.learner_label ?? 'Student'
-    const learners = levelModule?.learner_label_plural ?? 'Students'
-    const learnerTerm = levelModule?.learner_term ?? 'student'
-    const learnerTermPlural = levelModule?.learner_term_plural ?? 'students'
+    const learner = levelModule?.learner_label ?? 'Learner'
+    const learners = levelModule?.learner_label_plural ?? 'Learners'
+    const learnerTerm = levelModule?.learner_term ?? 'learner'
+    const learnerTermPlural = levelModule?.learner_term_plural ?? 'learners'
     const [search, setSearch]         = useState(filters?.search ?? '')
     const [statusFilter, setStatus]   = useState(filters?.status ?? '')
     const [deleteTarget, setDelete]   = useState(null)
@@ -111,10 +111,10 @@ export default function StudentsIndex({ students, filters }) {
                     <div className="card overflow-hidden">
                         {students.data.length === 0 ? (
                             <EmptyState
-                                title="No students found"
+                                title={`No ${learnerTermPlural} found`}
                                 description={filters?.search
                                     ? `No results for "${filters.search}". Try a different search.`
-                                    : 'Get started by enrolling your first student.'}
+                                    : `Get started by enrolling your first ${learnerTerm}.`}
                                 action={
                                     <div className="flex flex-wrap gap-2 justify-center">
                                         <Link href="/admin/students/create" className="btn-primary">
@@ -214,7 +214,7 @@ export default function StudentsIndex({ students, filters }) {
                 {/* Modals */}
                 <ConfirmModal
                     open={!!deleteTarget}
-                    title="Delete student record"
+                    title={`Delete ${learnerTerm} record`}
                     message={`Permanently delete ${deleteTarget?.full_name}? This cannot be undone. ${learners} with results cannot be deleted — archive them instead.`}
                     confirmLabel="Delete"
                     dangerous
@@ -223,7 +223,7 @@ export default function StudentsIndex({ students, filters }) {
                 />
                 <ConfirmModal
                     open={!!archiveTarget}
-                    title="Archive student"
+                    title={`Archive ${learnerTerm}`}
                     message={`Archive ${archiveTarget?.full_name}? Their record is preserved but they will no longer appear in active lists.`}
                     confirmLabel="Archive"
                     onConfirm={confirmArchive}

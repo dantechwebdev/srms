@@ -40,10 +40,20 @@ final class LevelModule
         return $code !== null && array_key_exists($code, self::CODES);
     }
 
-    /** Level-aware learner terminology: pupil vs student. */
+    /**
+     * Level-aware learner terminology: pupil (Nursery/Primary) vs
+     * student (Secondary). When the level is genuinely unknown — public
+     * pages, the PIN portal before a record is resolved, legacy rows
+     * with no level — the neutral "learner" is used rather than
+     * guessing pupil or student.
+     */
     public static function learnerTerm(?string $code, bool $plural = false): string
     {
-        $term = $code === SchoolLevel::SECONDARY ? 'student' : 'pupil';
+        $term = match (strtolower((string) $code)) {
+            SchoolLevel::NURSERY, SchoolLevel::PRIMARY => 'pupil',
+            SchoolLevel::SECONDARY => 'student',
+            default => 'learner',
+        };
 
         return $plural ? $term.'s' : $term;
     }
@@ -51,6 +61,80 @@ final class LevelModule
     public static function learnerLabel(?string $code, bool $plural = false): string
     {
         return ucfirst(self::learnerTerm($code, $plural));
+    }
+
+    /** Term for a known level record (null level => neutral "learner"). */
+    public static function learnerTermForLevel(?SchoolLevel $level, bool $plural = false, bool $capitalize = false): string
+    {
+        $term = self::learnerTerm($level?->code, $plural);
+
+        return $capitalize ? ucfirst($term) : $term;
+    }
+
+    /** Term for a level id (unknown/null id => neutral "learner"). */
+    public static function learnerTermForLevelId(?int $levelId, bool $plural = false, bool $capitalize = false): string
+    {
+        $term = self::learnerTerm($levelId ? SchoolLevel::find($levelId)?->code : null, $plural);
+
+        return $capitalize ? ucfirst($term) : $term;
+    }
+
+    /**
+     * Term derived from a learner record itself: its own level first,
+     * then its class's level (legacy rows). This is the right source
+     * for mail, exports and printed documents about one learner, where
+     * there may be no authenticated actor (or the actor is not the
+     * subject). No resolvable level => neutral "learner".
+     */
+    public static function learnerTermForStudent(?object $student, bool $plural = false, bool $capitalize = false): string
+    {
+        $code = null;
+
+        if ($student !== null) {
+            if (! empty($student->school_level_id)) {
+                $code = SchoolLevel::find((int) $student->school_level_id)?->code;
+            }
+
+            if ($code === null && method_exists($student, 'relationLoaded') && $student->relationLoaded('schoolLevel')) {
+                $code = $student->schoolLevel?->code;
+            }
+
+            if ($code === null && ! empty($student->class_id)) {
+                $class = method_exists($student, 'relationLoaded') && $student->relationLoaded('class')
+                    ? $student->class
+                    : \App\Models\SchoolClass::withoutGlobalScope('level_module')->find((int) $student->class_id);
+                $code = $class?->school_level_id
+                    ? SchoolLevel::find((int) $class->school_level_id)?->code
+                    : null;
+            }
+        }
+
+        $term = self::learnerTerm($code, $plural);
+
+        return $capitalize ? ucfirst($term) : $term;
+    }
+
+    /** Term derived from a class record's level (null => "learner"). */
+    public static function learnerTermForClass(?object $class, bool $plural = false, bool $capitalize = false): string
+    {
+        $term = self::learnerTerm(
+            ! empty($class?->school_level_id)
+                ? SchoolLevel::find((int) $class->school_level_id)?->code
+                : null,
+            $plural,
+        );
+
+        return $capitalize ? ucfirst($term) : $term;
+    }
+
+    /**
+     * Term for the authenticated actor's module. For operational pages,
+     * flash messages and validation errors where the actor's module is
+     * the context; neutral "learner" when there is no actor module.
+     */
+    public static function currentLearnerTerm(bool $plural = false, bool $capitalize = false): string
+    {
+        return self::learnerTermForLevelId(self::currentLevelId(), $plural, $capitalize);
     }
 
     /**

@@ -5,6 +5,7 @@ import {
 } from '../../components/dashboard/MetricSections'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { Kpi, Panel } from '../../components/dashboard/MetricSections'
+import { useLearnerTerms } from '../../hooks/useLabels'
 
 const STAGE_BANNER = {
     beginning: 'Beginning of term — focus on readiness: classes, class teachers, subject allocations and enrolment.',
@@ -14,6 +15,7 @@ const STAGE_BANNER = {
 }
 
 export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
         const stage = metrics?.term_stage ?? { stage: 'unknown', label: '' }
     const readiness = metrics?.readiness
     const performance = metrics?.performance
@@ -58,7 +60,7 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                     <p className="text-sm text-slate-700">
                         Average score <strong>{performance.average_pct}%</strong> across {performance.results_count} entered
                         mark(s) in {performance.exam_sessions} exam session(s).
-                        <span className="block text-xs text-slate-500 mt-1">One score per student per exam session, normalised by each subject&apos;s max mark.</span>
+                        <span className="block text-xs text-slate-500 mt-1">One score per {learnerTerm} per exam session, normalised by each subject&apos;s max mark.</span>
                     </p>
                 ) : <p className="text-sm text-slate-500">No marks entered yet for current-term exam sessions in this level.</p>}
             </section>
@@ -101,7 +103,7 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                     </div>
 
                     <div className="kpi-strip grid-cols-2 xl:grid-cols-4">
-                        <Kpi label="Active students" value={stats.students} href="/level-admin/students"
+                        <Kpi label={`Active ${learnerTerms}`} value={stats.students} href="/level-admin/students"
                             sub={stats.students_unplaced ? `${stats.students_unplaced} unplaced` : 'all placed'}
                             tone={stats.students_unplaced ? 'warn' : undefined} />
                         <Kpi label="Classes" value={stats.classes_active} sub={`${stats.streams} stream(s)`} />

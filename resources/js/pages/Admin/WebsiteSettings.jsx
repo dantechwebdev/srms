@@ -1,8 +1,10 @@
 import { Head, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import SharedSettingsNotice from '../../components/SharedSettingsNotice'
 
-export default function WebsiteSettings({ content, apiKeys, issuedKey, publicUrl }) {
+export default function WebsiteSettings({ content, apiKeys, issuedKey, publicUrl, sharedSettings }) {
+    const canManageShared = sharedSettings?.can_manage ?? true
     const [tokenDismissed, setTokenDismissed] = useState(false)
     const { data, setData, put, processing, errors } = useForm({
         website_enabled:    content.enabled,
@@ -31,26 +33,30 @@ export default function WebsiteSettings({ content, apiKeys, issuedKey, publicUrl
                         </div>
                     </div>
 
+                    <SharedSettingsNotice sharedSettings={sharedSettings} />
+
                     <form onSubmit={submit} className="card p-5 space-y-4">
                         <label className="flex items-center gap-2 text-sm text-slate-700">
-                            <input type="checkbox" className="w-4 h-4 rounded border-slate-300" checked={data.website_enabled} onChange={e => setData('website_enabled', e.target.checked)} />
+                            <input type="checkbox" disabled={!canManageShared} className="w-4 h-4 rounded border-slate-300" checked={data.website_enabled} onChange={e => setData('website_enabled', e.target.checked)} />
                             Public website enabled
                         </label>
                         <div>
                             <label className="label">Tagline</label>
-                            <input className="input" value={data.website_tagline} onChange={e => setData('website_tagline', e.target.value)} placeholder="A short line shown under your school name" />
+                            <input className="input" disabled={!canManageShared} value={data.website_tagline} onChange={e => setData('website_tagline', e.target.value)} placeholder="A short line shown under your school name" />
                         </div>
                         <div>
                             <label className="label">About Us</label>
-                            <textarea className="input" rows={5} value={data.website_about} onChange={e => setData('website_about', e.target.value)} />
+                            <textarea className="input" rows={5} disabled={!canManageShared} value={data.website_about} onChange={e => setData('website_about', e.target.value)} />
                         </div>
                         <div>
                             <label className="label">Admissions Information</label>
-                            <textarea className="input" rows={5} value={data.website_admissions} onChange={e => setData('website_admissions', e.target.value)} />
+                            <textarea className="input" rows={5} disabled={!canManageShared} value={data.website_admissions} onChange={e => setData('website_admissions', e.target.value)} />
                         </div>
-                        <div className="flex justify-end">
-                            <button type="submit" disabled={processing} className="btn-primary">{processing ? 'Saving…' : 'Save'}</button>
-                        </div>
+                        {canManageShared && (
+                            <div className="flex justify-end">
+                                <button type="submit" disabled={processing} className="btn-primary">{processing ? 'Saving…' : 'Save'}</button>
+                            </div>
+                        )}
                     </form>
 
                     <div className="card p-5 text-sm text-slate-600 space-y-2">
@@ -69,10 +75,10 @@ export default function WebsiteSettings({ content, apiKeys, issuedKey, publicUrl
                     <form onSubmit={issueKey} className="card p-5 flex gap-3 items-end">
                         <div className="flex-1">
                             <label className="label">New API key label</label>
-                            <input className="input" value={keyForm.data.label} onChange={e => keyForm.setData('label', e.target.value)} placeholder="e.g. Acme Web Studio — bespoke site" />
+                            <input className="input" disabled={!canManageShared} value={keyForm.data.label} onChange={e => keyForm.setData('label', e.target.value)} placeholder="e.g. Acme Web Studio — bespoke site" />
                             {keyForm.errors.label && <p className="text-xs text-red-600 mt-1">{keyForm.errors.label}</p>}
                         </div>
-                        <button type="submit" disabled={keyForm.processing} className="btn-primary">{keyForm.processing ? 'Issuing…' : 'Issue Key'}</button>
+                        <button type="submit" disabled={keyForm.processing || !canManageShared} className="btn-primary">{keyForm.processing ? 'Issuing…' : 'Issue Key'}</button>
                     </form>
 
                     <div className="card overflow-hidden">
@@ -89,7 +95,7 @@ export default function WebsiteSettings({ content, apiKeys, issuedKey, publicUrl
                                             <td className="font-mono text-xs">{k.key_prefix}…</td>
                                             <td className="text-xs text-slate-500">{k.last_used_at ? new Date(k.last_used_at).toLocaleString('en-NG') : 'Never'}</td>
                                             <td>{k.is_valid ? <span className="badge-green text-xs">Active</span> : <span className="badge-red text-xs">Revoked</span>}</td>
-                                            <td className="text-right">{k.is_valid && <button className="text-sm text-red-600 hover:underline" onClick={() => revokeKey(k)}>Revoke</button>}</td>
+                                            <td className="text-right">{k.is_valid && canManageShared && <button className="text-sm text-red-600 hover:underline" onClick={() => revokeKey(k)}>Revoke</button>}</td>
                                         </tr>
                                     ))}
                                 </tbody>

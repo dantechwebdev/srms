@@ -12,8 +12,8 @@ const DEFAULTS = {
 
 export default function StudentsCreate({ schoolLevels = [] }) {
     const { module: levelModule } = usePage().props
-    const learner = levelModule?.learner_label ?? 'Student'
-    const learnerTerm = levelModule?.learner_term ?? 'student'
+    const learner = levelModule?.learner_label ?? 'Learner'
+    const learnerTerm = levelModule?.learner_term ?? 'learner'
     const { data, setData, post, processing, errors } = useForm({ ...DEFAULTS, school_level_id: levelModule?.id ?? '' })
 
     const submit = (e) => {

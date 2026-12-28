@@ -21,6 +21,7 @@ class SchoolLevel extends Model
         'sort_order',
         'initialized_at',
         'initialized_by',
+        'is_shared_identity_owner',
     ];
 
     protected function casts(): array
@@ -29,6 +30,7 @@ class SchoolLevel extends Model
             'is_active' => 'boolean',
             'sort_order' => 'integer',
             'initialized_at' => 'datetime',
+            'is_shared_identity_owner' => 'boolean',
         ];
     }
 

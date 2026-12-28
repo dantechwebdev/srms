@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\LevelModule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -26,24 +27,24 @@ class StudentPortalAccountService
             $student = Student::query()->lockForUpdate()->findOrFail($student->id);
 
             if ($student->user_id) {
-                throw new InvalidArgumentException('This student already has a portal account.');
+                throw new InvalidArgumentException('This '.LevelModule::learnerTermForStudent($student).' already has a portal account.');
             }
 
             if (! $student->school_level_id) {
-                throw new InvalidArgumentException('The student must be allocated to a school level before portal access is issued.');
+                throw new InvalidArgumentException('The '.LevelModule::learnerTermForStudent($student).' must be allocated to a school level before portal access is issued.');
             }
 
             if (! $student->class_id) {
-                throw new InvalidArgumentException('Assign the student to a class before issuing portal access.');
+                throw new InvalidArgumentException('Assign the '.LevelModule::learnerTermForStudent($student).' to a class before issuing portal access.');
             }
 
             $class = SchoolClass::findOrFail($student->class_id);
             if ((int) $class->school_level_id !== (int) $student->school_level_id) {
-                throw new InvalidArgumentException('The student class must belong to the student school level before portal access is issued.');
+                throw new InvalidArgumentException('The '.LevelModule::learnerTermForStudent($student).' class must belong to the '.LevelModule::learnerTermForStudent($student).' school level before portal access is issued.');
             }
 
             if ($student->status !== StudentStatus::Active) {
-                throw new InvalidArgumentException('Only active students can receive portal access.');
+                throw new InvalidArgumentException('Only active '.LevelModule::learnerTermForStudent($student, plural: true).' can receive portal access.');
             }
 
             $loginId = $this->generateLoginId();

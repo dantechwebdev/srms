@@ -2,13 +2,14 @@
 
 namespace App\Exceptions;
 
+use App\Support\LevelModule;
 use Exception;
 
 class StudentException extends Exception
 {
     public static function schoolLevelNotActive(): self
     {
-        return new self('Choose an active school level for this student.');
+        return new self('Choose an active school level for this '. LevelModule::currentLearnerTerm() .'.');
     }
 
     public static function admissionNumberExists(string $number): self
@@ -23,11 +24,11 @@ class StudentException extends Exception
 
     public static function notFound(int $id): self
     {
-        return new self("Student with ID {$id} was not found.");
+        return new self("" . LevelModule::currentLearnerTerm(capitalize: true) . " with ID {$id} was not found.");
     }
 
     public static function cannotDeleteWithResults(): self
     {
-        return new self('Cannot delete a student who has result records. Archive instead.');
+        return new self('Cannot delete a '. LevelModule::currentLearnerTerm() .' who has result records. Archive instead.');
     }
 }

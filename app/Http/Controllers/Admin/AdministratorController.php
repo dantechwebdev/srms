@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AdministratorInvitationService;
 use App\Services\LevelModuleService;
 use App\Support\LevelModule;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +22,7 @@ use Inertia\Response;
  */
 class AdministratorController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, AdministratorInvitationService $invitations): Response
     {
         $level = $request->attributes->get('level_module');
 
@@ -39,9 +40,20 @@ class AdministratorController extends Controller
                 'last_login_at' => $admin->last_login_at?->toDateTimeString(),
             ]);
 
+        // Pending email invitations for this module only.
+        $pendingInvitations = $invitations->pendingFor($level->id)
+            ->map(fn ($invitation) => [
+                'id' => $invitation->id,
+                'email' => $invitation->email,
+                'invited_by' => $invitation->inviter?->name,
+                'expires_at' => $invitation->expires_at->format('j F Y, g:i a'),
+                'last_sent_at' => $invitation->last_sent_at?->format('j F Y, g:i a'),
+            ]);
+
         return Inertia::render('Admin/Administrators/Index', [
             'schoolLevel' => ['id' => $level->id, 'code' => $level->code, 'name' => $level->name],
             'administrators' => $administrators,
+            'pendingInvitations' => $pendingInvitations,
         ]);
     }
 

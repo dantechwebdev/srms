@@ -1,9 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react'
 import { ProgressBar } from '../../../components/dashboard/MetricSections'
 import AdminLayout from '../../../components/layout/AdminLayout'
-import { useLabels } from '../../../hooks/useLabels'
+import { useLabels, useLearnerTerms } from '../../../hooks/useLabels'
 
 export default function TeacherResultsIndex({ sessions }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const labels = useLabels()
 
     return (
@@ -15,7 +16,7 @@ export default function TeacherResultsIndex({ sessions }) {
                         <div>
                             <h2 className="page-title">Results Entry</h2>
                             <p className="page-subtitle">
-                                Enter scores for the subjects you teach. One score per student per exam
+                                Enter scores for the subjects you teach. One score per {learnerTerm} per exam
                                 session (no separate CA/exam split). Drafts save and can be resumed;
                                 submitting locks the marks until your Level Admin returns them.
                             </p>

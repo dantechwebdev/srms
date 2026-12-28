@@ -74,6 +74,12 @@ class ReportCardRendererService
         $studentName = $esc($student['full_name'] ?? '');
         $admissionNo = $esc($student['admission_number'] ?? '');
         $studentClass = $esc($student['class'] ?? '');
+        // From the immutable snapshot. Cards generated before
+        // terminology was snapshotted have no term: neutral "Learner"
+        // rather than guessing pupil/student from live records.
+        $learnerTerm = in_array($student['learner_term'] ?? null, ['pupil', 'student', 'learner'], true)
+            ? $student['learner_term'] : 'learner';
+        $learnerLabel = ucfirst($learnerTerm);
         $studentStream = $esc($student['stream'] ?? '');
         $sessionName = $esc($session['name'] ?? '');
         $sessionTerm = $esc($session['term'] ?? '');
@@ -124,7 +130,7 @@ class ReportCardRendererService
 
   <div class="meta">
     <div class="meta-section">
-      <div class="meta-label">Student Information</div>
+      <div class="meta-label">{$learnerLabel} Information</div>
       <div class="meta-row"><span>Name</span><span><strong>{$studentName}</strong></span></div>
       <div class="meta-row"><span>Adm. No.</span><span>{$admissionNo}</span></div>
       <div class="meta-row"><span>Class</span><span>{$studentClass}</span></div>

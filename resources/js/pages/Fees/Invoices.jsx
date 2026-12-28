@@ -2,7 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { EmptyState, Pagination, StatusBadge } from '../../components/ui'
-import { useLabels } from '../../hooks/useLabels'
+import { useLabels, useLearnerTerms } from '../../hooks/useLabels'
 import { formatNaira } from '../../hooks/useCurrency'
 
 const STATUS_CLS = {
@@ -11,6 +11,7 @@ const STATUS_CLS = {
 }
 
 export default function FeeInvoices({ invoices, terms, classes, filters, outstandingCount = 0 }) {
+    const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const labels = useLabels()
     const { data, setData, post, processing } = useForm({ class_id: '', term_id: '' })
     const [reminding, setReminding] = useState(false)
@@ -84,7 +85,7 @@ export default function FeeInvoices({ invoices, terms, classes, filters, outstan
                         ) : (
                             <>
                                 <table className="table">
-                                    <thead><tr><th>Invoice #</th><th>Student</th><th>{labels.term}</th><th className="text-right">Total</th><th className="text-right">Balance</th><th>Status</th></tr></thead>
+                                    <thead><tr><th>Invoice #</th><th>{learnerLabel}</th><th>{labels.term}</th><th className="text-right">Total</th><th className="text-right">Balance</th><th>Status</th></tr></thead>
                                     <tbody>
                                         {invoices.data.map(inv => (
                                             <tr key={inv.id}>
