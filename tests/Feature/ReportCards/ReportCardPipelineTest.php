@@ -8,6 +8,8 @@ use App\Enums\Term;
 use App\Enums\UserRole;
 use App\Models\ExamSession;
 use App\Models\ReportCard;
+use App\Models\ReportCardPreparation;
+use App\Models\Teacher;
 use App\Models\ReportPin;
 use App\Models\Result;
 use App\Models\SchoolClass;
@@ -91,6 +93,34 @@ class ReportCardPipelineTest extends TestCase
         $this->assertNotEmpty($card->snapshot);
         $this->assertEquals($student->full_name, $card->snapshot['student']['full_name']);
         $this->assertEquals('A1', $card->snapshot['results']['subjects'][0]['grade']);
+    }
+
+    public function test_submitted_class_teacher_comment_is_snapshotted_and_rendered(): void
+    {
+        ['class' => $class, 'session' => $session, 'student' => $student] = $this->makeSessionWithResults();
+
+        ReportCardPreparation::create([
+            'exam_session_id' => $session->id,
+            'class_id' => $class->id,
+            'teacher_id' => Teacher::factory()->create()->id,
+            'status' => 'submitted',
+            'class_teacher_comment' => 'A strong term. Keep improving reading comprehension.',
+            'submitted_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)->post('/admin/report-cards/generate-bulk', [
+            'session_id' => $session->id,
+        ]);
+
+        $card = ReportCard::where('student_id', $student->id)->firstOrFail();
+        $this->assertSame(
+            'A strong term. Keep improving reading comprehension.',
+            $card->snapshot['class_teacher_comment']
+        );
+
+        $html = app(\\App\\Services\\ReportCard\\ReportCardRendererService::class)->toHtml($card);
+        $this->assertStringContainsString('Class Teacher Comment', $html);
+        $this->assertStringContainsString('Keep improving reading comprehension.', $html);
     }
 
     public function test_full_pipeline_draft_to_published(): void

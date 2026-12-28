@@ -4,6 +4,7 @@ namespace App\Services\ReportCard;
 
 use App\Models\ExamSession;
 use App\Models\ReportCard;
+use App\Models\ReportCardPreparation;
 use App\Models\SchoolInfo;
 use App\Models\Student;
 use App\Services\AttendanceService;
@@ -85,6 +86,16 @@ class ReportCardSnapshotService
             ];
         }
 
+        // Class-teacher preparation is captured into the immutable report-card
+        // snapshot at generation time. Later edits to the preparation record
+        // must never silently alter an already generated/published card.
+        $classTeacherComment = ReportCardPreparation::query()
+            ->where('exam_session_id', $session->id)
+            ->where('class_id', $student->class_id)
+            ->where('status', 'submitted')
+            ->latest('submitted_at')
+            ->value('class_teacher_comment');
+
         // School information at time of generation
         $schoolInfo = [
             'name'    => SchoolInfo::get('school_name', 'School'),
@@ -122,6 +133,7 @@ class ReportCardSnapshotService
                 'subject_count' => count($allPoints),
             ],
             'attendance' => $attendanceSummary,
+            'class_teacher_comment' => $classTeacherComment,
         ];
     }
 
