@@ -253,6 +253,9 @@ class DashboardScopeTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Teacher/Dashboard')
                 ->where('metrics.my_students.count', 2)
+                ->where('portal_context.level_code', 'primary')
+                ->where('portal_context.learner_term', 'pupil')
+                ->where('portal_context.levels.0.code', 'primary')
                 ->where('metrics.my_classes', fn ($classes) => count($classes) === 1
                     && $classes[0]['name'] === 'Primary 4'
                     && $classes[0]['is_class_teacher'] === true)
@@ -273,6 +276,35 @@ class DashboardScopeTest extends TestCase
                 ->where('metrics.action_center', fn ($items) => collect($items)->contains(
                     fn ($i) => str_contains($i['text'], 'mark(s) missing')
                 )));
+    }
+
+
+    public function test_cross_level_teacher_dashboard_keeps_level_context_separate(): void
+    {
+        $nursery = SchoolLevel::where('code', 'nursery')->firstOrFail();
+        $nursery->update(['is_active' => true]);
+
+        $nurseryClass = SchoolClass::factory()->create([
+            'name' => 'Nursery 2',
+            'school_level_id' => $nursery->id,
+            'section' => 'general',
+        ]);
+
+        DB::table('teacher_classes')->insert([
+            'teacher_id' => $this->teacher->id,
+            'class_id' => $nurseryClass->id,
+            'is_class_teacher' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->teacherUser)->get('/teacher/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Teacher/Dashboard')
+                ->where('portal_context.level_code', null)
+                ->where('portal_context.learner_term', 'learner')
+                ->where('portal_context.levels', fn ($levels) => collect($levels)->pluck('code')->sort()->values()->all() === ['nursery', 'primary']));
     }
 
     public function test_dashboards_reject_other_roles(): void
