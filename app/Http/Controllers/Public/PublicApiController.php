@@ -18,14 +18,19 @@ class PublicApiController extends Controller
 {
     public function __construct(private readonly SettingsService $settings) {}
 
-    public function school(): JsonResponse
+    public function school(\Illuminate\Http\Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->settings->websiteContent()]);
+        $key = $request->attributes->get('public_api_key');
+        $levelId = $key?->school_level_id ?? $this->settings->publicLevelId($request->query('module'));
+        return response()->json(['data' => $this->settings->websiteContent($levelId)]);
     }
 
-    public function news(): JsonResponse
+    public function news(\Illuminate\Http\Request $request): JsonResponse
     {
+        $key = $request->attributes->get('public_api_key');
+        $levelId = $key?->school_level_id ?? $this->settings->publicLevelId($request->query('module'));
         $news = Announcement::query()
+            ->when($levelId, fn ($q) => $q->where(fn ($w) => $w->where('school_level_id', $levelId)->orWhereNull('school_level_id')))
             ->published()
             ->forAudience('all')
             ->orderByDesc('published_at')

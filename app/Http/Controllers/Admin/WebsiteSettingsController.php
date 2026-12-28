@@ -29,8 +29,8 @@ class WebsiteSettingsController extends Controller
     {
         return Inertia::render('Admin/WebsiteSettings', [
             'sharedSettings' => $this->shared->payload($request->user()),
-            'content' => $this->settings->websiteContent(),
-            'apiKeys' => PublicApiKey::orderByDesc('created_at')->get()->map(fn (PublicApiKey $k) => [
+            'content' => $this->settings->websiteContent(\App\Support\LevelModule::levelIdFor($request->user())),
+            'apiKeys' => PublicApiKey::where('school_level_id', \App\Support\LevelModule::levelIdFor($request->user()))->orderByDesc('created_at')->get()->map(fn (PublicApiKey $k) => [
                 'id'           => $k->id,
                 'label'        => $k->label,
                 'key_prefix'   => $k->key_prefix,
@@ -45,10 +45,9 @@ class WebsiteSettingsController extends Controller
 
     public function update(UpdateWebsiteContentRequest $request): RedirectResponse
     {
-        // Public website content is shared installation identity:
-        // only the owning module's administrators may change it.
+        // Website content belongs to the administrator's own module.
         $this->shared->authorizeManage($request->user());
-        $this->settings->update($request->validated());
+        $this->settings->update($request->validated(), \App\Support\LevelModule::levelIdFor($request->user()));
         $this->shared->audit('website_content.updated', $request->user(), [
             'keys' => array_keys($request->validated()),
         ]);
@@ -59,7 +58,7 @@ class WebsiteSettingsController extends Controller
     public function storeApiKey(IssuePublicApiKeyRequest $request): RedirectResponse
     {
         $this->shared->authorizeManage($request->user());
-        $result = PublicApiKey::issue($request->validated('label'), $request->user()->id);
+        $result = PublicApiKey::issue($request->validated('label'), $request->user()->id, \App\Support\LevelModule::levelIdFor($request->user()));
         $this->shared->audit('website_api_key.issued', $request->user(), [
             'label' => $request->validated('label'),
         ]);
@@ -70,6 +69,7 @@ class WebsiteSettingsController extends Controller
     public function revokeApiKey(\Illuminate\Http\Request $request, PublicApiKey $key): RedirectResponse
     {
         $this->shared->authorizeManage($request->user());
+        abort_unless((int) $key->school_level_id === \App\Support\LevelModule::levelIdFor($request->user()), 404);
         $label = $key->label;
         $key->revoke();
         $this->shared->audit('website_api_key.revoked', $request->user(), ['label' => $label]);

@@ -52,9 +52,9 @@ class FeeReminderService
 
         $result = $this->mailer->send($email, new FeeReminderMail(
             $invoice,
-            $this->mailer->branding(),
-            $this->settings->get('school_phone') ?: null,
-            $this->settings->get('school_email') ?: null,
+            $this->mailer->branding($levelId),
+            $this->settings->get('school_phone', null, $levelId) ?: null,
+            $this->settings->get('school_email', null, $levelId) ?: null,
         ), 'fee_reminders', $levelId);
 
         if ($result === 'sent') {

@@ -143,30 +143,45 @@ class ProfileImageService
     // School logo (SchoolInfo setting `school_logo_path`, no column)
     // ------------------------------------------------------------------
 
-    public function logoPath(): ?string
+    /** Logo path for one module (default: actor's module, else public default). */
+    public function logoPath(?int $levelId = null): ?string
     {
-        $path = (string) SchoolInfo::get(self::LOGO_SETTING_KEY, '');
+        $settings = app(SettingsService::class);
+        $levelId ??= \App\Support\LevelModule::currentLevelId() ?? $settings->publicLevelId();
+        $path = (string) $settings->get(self::LOGO_SETTING_KEY, '', $levelId);
 
         return $path !== '' ? $path : null;
     }
 
-    public function setLogo(UploadedFile $file): string
+    public function setLogo(UploadedFile $file, ?int $levelId = null): string
     {
-        $path = $this->store($file, 'school');
-        $old = $this->logoPath();
-        SchoolInfo::set(self::LOGO_SETTING_KEY, $path);
-        $this->delete($old);
+        $levelId ??= \App\Support\LevelModule::currentLevelId();
+        $code = app(SettingsService::class)->moduleCode($levelId);
+        $path = $this->store($file, 'school'.($code ? '/'.$code : ''));
+        $old = $this->logoPath($levelId);
+        SchoolInfo::set($code ? 'level_'.$code.'_'.self::LOGO_SETTING_KEY : self::LOGO_SETTING_KEY, $path);
+        $this->deleteIfUnreferenced($old);
         $this->bustSettingsCache();
 
         return $path;
     }
 
-    public function removeLogo(): void
+    public function removeLogo(?int $levelId = null): void
     {
-        $old = $this->logoPath();
-        SchoolInfo::set(self::LOGO_SETTING_KEY, '');
-        $this->delete($old);
+        $levelId ??= \App\Support\LevelModule::currentLevelId();
+        $code = app(SettingsService::class)->moduleCode($levelId);
+        $old = $this->logoPath($levelId);
+        SchoolInfo::set($code ? 'level_'.$code.'_'.self::LOGO_SETTING_KEY : self::LOGO_SETTING_KEY, '');
+        $this->deleteIfUnreferenced($old);
         $this->bustSettingsCache();
+    }
+
+    /** Migration copied the old logo path into every module; only delete when no module references it. */
+    private function deleteIfUnreferenced(?string $path): void
+    {
+        if ($path && ! SchoolInfo::where('value', $path)->where('key', 'like', '%'.self::LOGO_SETTING_KEY)->exists()) {
+            $this->delete($path);
+        }
     }
 
     private function bustSettingsCache(): void

@@ -41,14 +41,6 @@ class AuthenticateProvider
 
     public function handle(Request $request, Closure $next, string $requiredScope): Response
     {
-        if (! $this->installations->isProviderIntegrationEnabled()) {
-            $this->audit->logDenied(null, $requiredScope, 'provider_integration_disabled');
-
-            return response()->json([
-                'error' => 'Provider integration is disabled for this installation.',
-            ], 503);
-        }
-
         $token = $this->bearerToken($request);
 
         if (! $token) {
@@ -63,6 +55,14 @@ class AuthenticateProvider
             $this->audit->logDenied(null, $requiredScope, 'invalid_token');
 
             return response()->json(['error' => 'Invalid provider credentials.'], 401);
+        }
+
+        if (! $this->installations->isProviderIntegrationEnabled($credential->school_level_id)) {
+            $this->audit->logDenied($credential, $requiredScope, 'provider_integration_disabled');
+
+            return response()->json([
+                'error' => 'Provider integration is disabled for this module.',
+            ], 503);
         }
 
         if (! $credential->isValid()) {

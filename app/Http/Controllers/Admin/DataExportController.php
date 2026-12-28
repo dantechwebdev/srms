@@ -27,9 +27,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * Scope: generation, listing and download are all restricted to the
  * administrator's own module. Export filenames encode their scope
  * (srms-export-level{id}-… / srms-export-installation-…); an
- * installation-wide provider-handover export (and any pre-scoping
- * legacy export) may only be listed/downloaded by administrators of
- * the module that owns shared installation settings.
+ * installation-wide provider-handover export contains every module,
+ * so NO module administrator may list/download it in-app.
  */
 class DataExportController extends Controller
 {
@@ -89,9 +88,8 @@ class DataExportController extends Controller
     }
 
     /**
-     * A module export belongs to that module; an installation-wide
-     * (or legacy unscoped) export belongs to the shared-settings
-     * owner module. Other modules cannot even see it listed.
+     * A module export belongs to that module only; installation-wide
+     * exports are provider-handover artifacts, never module downloads.
      */
     private function canAccess(Request $request, string $filename): bool
     {
@@ -99,6 +97,6 @@ class DataExportController extends Controller
             return (int) $m[1] === LevelModule::levelIdFor($request->user());
         }
 
-        return $this->shared->canManage($request->user());
+        return false;
     }
 }

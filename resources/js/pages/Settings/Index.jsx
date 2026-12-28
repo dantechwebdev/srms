@@ -1,7 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react'
 import ImageUpload from '../../components/ImageUpload'
 import AdminLayout from '../../components/layout/AdminLayout'
-import SharedSettingsNotice from '../../components/SharedSettingsNotice'
 
 const GROUP_META = {
     identity:     { label: 'School Identity',      icon: '🏫' },
@@ -34,10 +33,9 @@ const SELECT_FIELDS = {
 }
 
 export default function SettingsIndex({ settings, sharedSettings }) {
-    const canManageShared = sharedSettings?.can_manage ?? true
-    // Notification toggles belong to this module; everything else on
-    // this page is shared installation identity/branding.
-    const isEditable = (key) => canManageShared || key.startsWith('notify_')
+    const canManageShared = true // own module settings are always editable
+    // Every setting here belongs to this admin's own module.
+    const isEditable = () => true
     // Flatten all settings into a single key-value object for the form
     const IMAGE_KEYS = ['school_logo_path', 'website_hero_image']
     const { school } = usePage().props
@@ -107,8 +105,6 @@ export default function SettingsIndex({ settings, sharedSettings }) {
                         />
                         <p className="text-xs text-slate-400 mt-3">Shown on the public school website and in school branding.</p>
                     </section>
-
-                    <SharedSettingsNotice sharedSettings={sharedSettings} />
 
                     {wasSuccessful && (
                         <div className="px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">

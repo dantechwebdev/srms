@@ -226,7 +226,7 @@ class ImageUploadTest extends TestCase
             ->post('/admin/settings/logo', ['photo' => UploadedFile::fake()->image('logo.png')])
             ->assertSessionHasNoErrors();
 
-        $path = SchoolInfo::get('school_logo_path');
+        $path = SchoolInfo::get('level_primary_school_logo_path');
         $this->assertStringStartsWith('school/', $path);
         Storage::disk('local')->assertExists($path);
 
@@ -239,7 +239,7 @@ class ImageUploadTest extends TestCase
         Storage::disk('local')->assertMissing($path);
 
         $this->actingAs($this->admin)->delete('/admin/settings/logo')->assertSessionHasNoErrors();
-        $this->assertSame('', SchoolInfo::get('school_logo_path'));
+        $this->assertSame('', SchoolInfo::get('level_primary_school_logo_path'));
         $this->get('/school-logo')->assertNotFound();
     }
 

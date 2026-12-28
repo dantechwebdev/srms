@@ -47,7 +47,7 @@ class SettingsTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        $this->assertEquals('New School Name', SchoolInfo::get('school_name'));
+        $this->assertEquals('New School Name', SchoolInfo::get('level_primary_school_name'));
     }
 
     public function test_settings_ensure_defaults_creates_missing_keys(): void

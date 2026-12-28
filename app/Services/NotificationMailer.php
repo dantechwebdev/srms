@@ -66,12 +66,15 @@ class NotificationMailer
     }
 
     /** School branding for mailables. */
-    public function branding(): array
+    public function branding(?int $levelId = null): array
     {
-        $name = (string) $this->settings->get('school_name', 'School');
+        $levelId ??= \App\Support\LevelModule::currentLevelId();
+        $name = (string) $this->settings->get('school_name', 'School', $levelId);
+        $code = $this->settings->moduleCode($levelId);
         return [
             'schoolName' => $name !== '' ? $name : 'School',
-            'logoUrl'    => $this->settings->get('school_logo_path') ? url('/school-logo') : null,
+            'logoUrl'    => $this->settings->get('school_logo_path', null, $levelId)
+                ? url('/school-logo'.($code ? '?module='.$code : '')) : null,
         ];
     }
 

@@ -284,65 +284,48 @@ Setup steps are module-owned with real links into module workflows
 (classes, subjects, placements, assignments, calendar). Setup never blocks
 dashboard access, and progress is resumable per module.
 
-### Shared-boundary records (phase 2, implemented)
+### Module-owned settings (2026-12-28 correction, implemented)
 
-School identity/branding (name, motto, logo, contact, terminology labels,
-report-card branding, academic mirrors such as pass mark), public website
-content and public API keys, provider-access credentials/toggle, and mail
-configuration/testing are installation-level records: one school, one
-public identity, one SMTP account, one provider trust boundary. There is
-no central super admin to own them, so ownership sits with exactly one
-module (`SharedSettingsService`):
+The module is selected at the administrator level — first-login choice
+or registration — and locked to that account until deletion. Nothing
+is inherited from another module and no module owns another module's
+settings. (This replaces the earlier first-initialized-module shared
+ownership, which Reginald rejected after seeing a read-only banner.)
 
-- **Owner module** = the level flagged `school_levels.is_shared_identity_owner`
-  (operator override, below), otherwise the **first-initialized module**
-  (earliest `initialized_at`, tie-break lowest id). In the common case the
-  module that registered first — and set the school name — keeps managing
-  the shared identity it created.
-- **Ownership is the module's, not a person's.** Every administrator of
-  the owning module may manage shared settings, so one administrator
-  leaving never strands them; a replacement is provisioned inside the
-  module as usual.
-- Administrators of other modules see shared settings **read-only** with
-  an explanation naming the owning module (Settings, CMS school info,
-  Public Website, Provider Access pages; logo upload disabled). The
-  backend refuses their writes with **403** on: settings update, CMS
-  school-info update, logo upload/remove, website content, public API
-  key issue/revoke, provider toggle/credential issue/revoke, and the
-  mail test. Legacy school-wide (null-level) announcements are likewise
-  owner-managed; each module's own announcements stay its own.
-- **Module-scoped settings remain each module's own**: the email
-  notification toggles (`notify_admissions`, `notify_fee_reminders`,
-  `notify_report_cards`) are stored per module as
-  `level_{code}_notify_*` (falling back to the legacy installation-wide
-  value until a module sets its own) and are resolved for the module the
-  mail belongs to; the `level_{code}_*` keys created at initialization
-  (report publication, learner term) are writable only by that module.
-  No administrator — including the shared owner — may write another
-  module's `level_{code}_*` keys. A non-owner submitting the settings
-  form with unchanged shared values plus changed module toggles succeeds;
-  any actual shared change is refused before anything is written.
-- **Audit**: shared-setting changes are recorded in
-  `shared_settings_audit_logs` (actor, module, action, changed
-  keys/labels — never secret values): settings/website updates, logo
-  update/remove, API-key and provider-credential issue/revoke, provider
-  toggle, mail test, ownership transfer.
-- **Recovery / transfer**: if the owning module can no longer administer
-  shared settings (e.g. it has no active administrator and none can be
-  provisioned), a server operator transfers ownership to another
-  initialized module:
-
-  ```bash
-  php artisan srms:transfer-shared-identity {nursery|primary|secondary}
-  ```
-
-  This sets the `is_shared_identity_owner` flag (initialized_at history
-  is not rewritten), refuses uninitialized modules, is audit-logged, and
-  is deliberately an operator action rather than an in-app central-admin
-  workflow.
-
-Migration: `database/migrations/2026_12_28_000003_shared_identity_ownership_and_audit.php`
-(additive: owner flag + audit table).
+- **Every setting belongs to one module**: identity, logo/branding,
+  contact, academic mirrors (pass mark, current term/year),
+  terminology labels, report-card branding, public website content,
+  notification toggles. Stored per module as `level_{code}_*` keys in
+  `school_info`; `SettingsService::get/update` resolve the actor's (or
+  subject record's) module. Each module administrator edits their own
+  module's settings fully — there is no read-only state and no 403
+  for being the "wrong" module. Writing another module's
+  `level_{code}_*` keys is refused.
+- **Migration** `2026_12_28_000009_module_owned_settings.php` copies
+  existing installation-wide values into each initialized module
+  (only where missing, idempotent), scopes provider credentials and
+  public API keys to a module (backfilled from creator), and drops
+  `is_shared_identity_owner`. Afterwards modules diverge independently;
+  legacy unprefixed rows remain only as initial-value fallbacks.
+- **Logo** is per module (`level_{code}_school_logo_path`, files under
+  `school/{code}/`); `/school-logo` serves the authenticated account's
+  module logo, or `?module={code}` anonymously. Removing one module's
+  logo never deletes a file another module still references.
+- **Public website/API**: `?module={code}` selects that module's
+  content/branding/announcements; a public API key serves its own
+  module's content. Anonymous default (no module given) is the first
+  initialized module — a display default only, never an ownership or
+  editing restriction.
+- **Provider access** is per module: credentials carry
+  `school_level_id`, lists/revoke are own-module only (cross-module
+  404), and the provider toggle is a per-module setting checked
+  against the credential's module. **Mail** SMTP credentials remain
+  environment-only (never stored/displayed); any module administrator
+  may run the mail test, and notification toggles/branding are the
+  sending module's own.
+- `srms:transfer-shared-identity` is a deprecated no-op.
+- Settings changes remain audit-logged (actor, module, keys/labels —
+  never secret values).
 
 ### Data-export scope (phase 2, verified and fixed)
 
@@ -354,17 +337,15 @@ scope. Verified leaks fixed: guardians (no level of their own) are now
 limited to those linked to the module's learners with only that module's
 learner ids; legacy null-level sessions/terms/announcements are excluded
 from module exports rather than guessed in; `users.json` (new) holds
-only the module's accounts with no credential fields; `settings.json`
-(new) holds shared identity plus the module's own `level_{code}_*` keys,
-excluding other modules' keys and any secret-looking key. Password
+only the module's accounts with no credential fields; `settings.json` holds only the module's own `level_{code}_*` keys,
+excluding legacy rows, other modules' keys and any secret-looking key. Password
 hashes, provider/public-API credential hashes and report PINs remain
 never exported. Export filenames encode scope
 (`srms-export-level{id}-…`); listing and download are restricted to the
 owning module, so one module cannot download another's export. The
 provider-boundary handover export remains installation-wide
-(`srms-export-installation-…`, as does any pre-scoping legacy export) and
-may only be listed/downloaded by administrators of the module that owns
-shared settings.
+(`srms-export-installation-…`) and may not be listed/downloaded by any
+module administrator in-app.
 
 ### Parent accounts
 
@@ -595,21 +576,19 @@ revoke), resend token rotation, mail-failure isolation with resend
 recovery, and duplicate-pending handling including re-invite after
 expiry.
 
-Phase 2 adds `tests/Feature/LevelModules/SharedSettingsBoundaryTest.php`
-(15 tests): owner resolution and tie-break, any-administrator-of-owner
-access, non-owner 403s across settings/CMS/logo/website/API keys/provider/
-mail test, owner allowed paths, read-only page payloads, per-module
-notification toggles and `level_{code}_*` write isolation, audit logging
-without secrets, operator ownership transfer (and refusal for an
-uninitialized module), two-module export isolation (learners, teachers,
-classes, fees, guardians, users, settings, documents, legacy rows,
-secrets), and export listing/download scoping.
+`tests/Feature/LevelModules/SharedSettingsBoundaryTest.php` (11 tests):
+every module admin manages own settings with no inherited owner, two
+modules editing identity/logo/website/provider/mail independently
+(cross-module key/credential revoke 404, per-module provider toggle),
+fully-editable settings pages, migration copy + idempotent divergence,
+per-module notification toggles and `level_{code}_*` write isolation,
+deprecated transfer command, two-module export isolation, and export
+listing/download scoping.
 
 Existing tests that encoded the old central architecture were updated to the
 new model (module administrator instead of Super Admin, module dashboard
 URLs, cross-level denial as 404 where scoped binding makes the record
-invisible, calendar own-module only, promotion within module only, logo as
-shared branding managed by module administrators). Security assertions were
+invisible, calendar own-module only, promotion within module only, logo as each module's own branding). Security assertions were
 not weakened; several became stronger (403 -> 404 invisibility).
 
 ## Known gaps / deferred
@@ -635,12 +614,8 @@ not weakened; several became stronger (403 -> 404 invisibility).
 - Additional-administrator email invitation is built (phase 3, see
   "Additional administrators"); there is still no central approval step,
   by design.
-- Shared installation-level settings are owned by the first-initialized
-  module (operator-transferable); see "Shared-boundary records" above.
-  Pass mark, principal/report-card branding and terminology labels are
-  still single installation-wide values, so they are shared-owner
-  settings until per-module storage exists for them. Admissions and
-  exam sessions are not part of the data export (pre-existing gap).
+- Settings are module-owned (see above). Admissions and exam sessions
+  are not part of the data export (pre-existing gap).
 - MySQL 8 execution must be confirmed in an environment with MySQL; the
   migration uses portable schema-builder operations and standard
   `UPDATE ... (SELECT ...)` backfills with no Postgres-only syntax.

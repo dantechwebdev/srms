@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\AcademicSession;
 use App\Models\GradingScale;
 use App\Models\SchoolInfo;
+use App\Models\SchoolLevel;
 use App\Models\Term;
+use App\Support\LevelModule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -20,41 +22,74 @@ class SettingsService
     /**
      * Retrieve all settings, grouped and cached.
      */
-    public function all(): array
+    public function all(?int $levelId = null): array
     {
-        return Cache::remember(self::CACHE_KEY, self::CACHE_TTL, function () {
-            return SchoolInfo::orderBy('group')->orderBy('key')->get()
-                ->groupBy('group')
-                ->map(fn($group) => $group->keyBy('key'))
-                ->toArray();
-        });
+        $this->ensureDefaults();
+        $code = $this->moduleCode($levelId);
+        $rows = SchoolInfo::orderBy('group')->orderBy('key')->get();
+        $groups = [];
+        foreach ($rows as $row) {
+            if (preg_match('/^level_(nursery|primary|secondary)_/', $row->key)) continue;
+            $value = $code ? $this->rawGet('level_'.$code.'_'.$row->key) : null;
+            $groups[$row->group][$row->key] = array_merge($row->toArray(), ['value' => $value ?? $row->value]);
+        }
+        return $groups;
+    }
+
+    public function moduleCode(?int $levelId = null): ?string
+    {
+        $levelId ??= LevelModule::currentLevelId();
+        return $levelId ? SchoolLevel::find($levelId)?->code : null;
+    }
+
+    public function rawGet(string $key): mixed
+    {
+        $row = SchoolInfo::where('key', $key)->first();
+        return $row ? $row->value : null;
+    }
+
+    /** Public/anonymous default module: explicit code, else first initialized (display only). */
+    public function publicLevelId(?string $code = null): ?int
+    {
+        if ($code && LevelModule::isValidCode($code)) {
+            $level = SchoolLevel::where('code', $code)->whereNotNull('initialized_at')->first();
+            if ($level) return (int) $level->id;
+        }
+        $level = SchoolLevel::whereNotNull('initialized_at')->orderBy('initialized_at')->orderBy('id')->first();
+        return $level ? (int) $level->id : null;
     }
 
     /**
      * Get a single setting value.
      */
-    public function get(string $key, mixed $default = null): mixed
+    public function get(string $key, mixed $default = null, ?int $levelId = null): mixed
     {
+        if (preg_match('/^level_(nursery|primary|secondary)_/', $key)) {
+            return $this->rawGet($key) ?? $default;
+        }
+        $code = $this->moduleCode($levelId);
+        if ($code) {
+            $own = $this->rawGet('level_'.$code.'_'.$key);
+            if ($own !== null) return $own;
+        }
         return SchoolInfo::get($key, $default);
     }
 
     /**
      * Update multiple settings at once and bust cache.
      */
-    public function update(array $settings): void
+    public function update(array $settings, ?int $levelId = null): void
     {
-        // Allowlist: only keys the application itself defines (seeded by
-        // ensureDefaults) may be written. Arbitrary request keys must not
-        // create new settings rows that later code might trust.
         $this->ensureDefaults();
-        $known = SchoolInfo::query()->pluck('key')->all();
-
+        $known = collect($this->defaults())->pluck('key')->all();
+        $code = $this->moduleCode($levelId);
         foreach ($settings as $key => $value) {
             if (in_array($key, $known, true)) {
-                SchoolInfo::set($key, $value);
+                // Module context: write ONLY that module's copy. No context
+                // (console/seeder): legacy defaults row.
+                SchoolInfo::set($code ? 'level_'.$code.'_'.$key : $key, $value);
             }
         }
-
         Cache::forget(self::CACHE_KEY);
         Cache::forget(self::SHARED_CACHE_KEY);
     }
@@ -101,35 +136,36 @@ class SettingsService
      * API, and anything else that needs to present the school never
      * duplicate which keys matter.
      */
-    public function websiteContent(): array
+    public function websiteContent(?int $levelId = null): array
     {
+        $code = $this->moduleCode($levelId);
         return [
-            'enabled'       => (bool) $this->get('website_enabled', true),
-            'school_name'   => (string) $this->get('school_name', 'School'),
-            'motto'         => (string) $this->get('school_motto', ''),
-            'tagline'       => (string) $this->get('website_tagline', ''),
-            'about'         => (string) $this->get('website_about', ''),
-            'admissions'    => (string) $this->get('website_admissions', ''),
-            'logo_path'     => (string) $this->get('school_logo_path', ''),
+            'enabled'       => (bool) $this->get('website_enabled', true, $levelId),
+            'school_name'   => (string) $this->get('school_name', 'School', $levelId),
+            'motto'         => (string) $this->get('school_motto', '', $levelId),
+            'tagline'       => (string) $this->get('website_tagline', '', $levelId),
+            'about'         => (string) $this->get('website_about', '', $levelId),
+            'admissions'    => (string) $this->get('website_admissions', '', $levelId),
+            'logo_path'     => (string) $this->get('school_logo_path', '', $levelId),
             // Public serving route (ProfileImageController::showLogo); the
             // file itself lives on the private configured disk, so the old
             // /storage/<logo_path> URL never resolves in production.
-            'logo_url'      => $this->get('school_logo_path') ? '/school-logo' : null,
-            'hero_image'    => (string) $this->get('website_hero_image', ''),
-            'address'       => (string) $this->get('school_address', ''),
-            'phone'         => (string) $this->get('school_phone', ''),
-            'email'         => (string) $this->get('school_email', ''),
-            'website'       => (string) $this->get('school_website', ''),
+            'logo_url'      => $this->get('school_logo_path', null, $levelId) ? '/school-logo'.($code ? '?module='.$code : '') : null,
+            'hero_image'    => (string) $this->get('website_hero_image', '', $levelId),
+            'address'       => (string) $this->get('school_address', '', $levelId),
+            'phone'         => (string) $this->get('school_phone', '', $levelId),
+            'email'         => (string) $this->get('school_email', '', $levelId),
+            'website'       => (string) $this->get('school_website', '', $levelId),
         ];
     }
 
-    public function terminology(): array
+    public function terminology(?int $levelId = null): array
     {
         return [
-            'class_label'   => $this->get('label_class', 'Class'),
-            'stream_label'  => $this->get('label_stream', 'Arm'),
-            'term_label'    => $this->get('label_term', 'Term'),
-            'session_label' => $this->get('label_session', 'Session'),
+            'class_label'   => $this->get('label_class', 'Class', $levelId),
+            'stream_label'  => $this->get('label_stream', 'Arm', $levelId),
+            'term_label'    => $this->get('label_term', 'Term', $levelId),
+            'session_label' => $this->get('label_session', 'Session', $levelId),
         ];
     }
 
@@ -183,9 +219,9 @@ class SettingsService
     /**
      * Ensure required setting keys exist with defaults.
      */
-    public function ensureDefaults(): void
+    public function defaults(): array
     {
-        $defaults = [
+        return [
             // Identity
             ['key' => 'school_name',      'value' => 'My School',         'label' => 'School Name',         'group' => 'identity'],
             ['key' => 'school_motto',     'value' => 'Excellence Always',  'label' => 'School Motto',        'group' => 'identity'],
@@ -223,11 +259,28 @@ class SettingsService
             ['key' => 'notify_fee_reminders', 'value' => '1',  'label' => 'Email Fee Reminders',         'group' => 'notifications'],
             ['key' => 'notify_report_cards',  'value' => '1',  'label' => 'Email Report Card Releases',  'group' => 'notifications'],
         ];
+    }
 
-        foreach ($defaults as $row) {
+    public function ensureDefaults(): void
+    {
+        foreach ($this->defaults() as $row) {
             SchoolInfo::firstOrCreate(['key' => $row['key']], $row);
         }
-
+        // Every initialized module owns its own copy of every setting.
+        // Copy current (legacy) values in once; afterwards each module
+        // diverges independently — nothing is inherited or read-only.
+        foreach (SchoolLevel::whereNotNull('initialized_at')->get() as $level) {
+            foreach ($this->defaults() as $row) {
+                $key = 'level_'.$level->code.'_'.$row['key'];
+                if ($this->rawGet($key) === null) {
+                    $legacy = SchoolInfo::where('key', $row['key'])->first();
+                    SchoolInfo::firstOrCreate(['key' => $key], [
+                        'value' => $legacy?->value ?? $row['value'],
+                        'label' => $row['label'], 'group' => $row['group'],
+                    ]);
+                }
+            }
+        }
         Cache::forget(self::CACHE_KEY);
         Cache::forget(self::SHARED_CACHE_KEY);
     }

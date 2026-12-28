@@ -78,9 +78,7 @@ class CmsController extends Controller
             'settings.*' => ['nullable', 'string', 'max:500'],
         ]);
 
-        // School information is shared identity/branding. The shared
-        // service refuses real changes by non-owner modules (403)
-        // while still allowing each module's own settings.
+        // School information is this module's own identity/branding.
         $this->shared->updateSettings($request->user(), $request->get('settings', []));
 
         return back()->with('success', 'School information updated.');
@@ -88,9 +86,8 @@ class CmsController extends Controller
 
     /**
      * Announcements belong to the module that created them (enforced
-     * by level scoping). Legacy school-wide announcements with no
-     * module are shared installation content, so only the owning
-     * module's administrators may edit or delete them.
+     * by level scoping). Legacy announcements with no module predate
+     * modules; any module administrator may clean them up.
      */
     private function authorizeAnnouncement(Request $request, Announcement $announcement): void
     {

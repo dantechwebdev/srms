@@ -37,6 +37,7 @@ class ProviderSettingsController extends Controller
         $installation = $this->installations->current();
 
         $credentials = ProviderCredential::query()
+            ->where('school_level_id', \App\Support\LevelModule::levelIdFor($request->user()))
             ->orderByDesc('created_at')
             ->get()
             ->map(fn (ProviderCredential $c) => [
@@ -57,7 +58,7 @@ class ProviderSettingsController extends Controller
             'installation' => [
                 'installation_id' => $installation->installation_id,
                 'app_version'     => $installation->app_version,
-                'enabled'         => $installation->provider_integration_enabled,
+                'enabled'         => $this->installations->isProviderIntegrationEnabled(\App\Support\LevelModule::levelIdFor($request->user())),
                 'last_contact'    => $installation->last_provider_contact_at?->toIso8601String(),
             ],
             'credentials'  => $credentials,
@@ -82,10 +83,9 @@ class ProviderSettingsController extends Controller
 
     public function toggle(Request $request): RedirectResponse
     {
-        // Provider access is an installation-level trust boundary:
-        // only the owning module's administrators may change it.
+        // Provider access is controlled per module by its own admins.
         $this->shared->authorizeManage($request->user());
-        $this->installations->setProviderIntegrationEnabled((bool) $request->boolean('enabled'));
+        $this->installations->setProviderIntegrationEnabled((bool) $request->boolean('enabled'), \App\Support\LevelModule::levelIdFor($request->user()));
         $this->shared->audit('provider_integration.toggled', $request->user(), [
             'enabled' => $request->boolean('enabled'),
         ]);
@@ -104,6 +104,7 @@ class ProviderSettingsController extends Controller
             scopes:     $request->validated('scopes'),
             createdBy:  $request->user()->id,
             expiresAt:  $request->validated('expires_at') ? \Illuminate\Support\Carbon::parse($request->validated('expires_at')) : null,
+            schoolLevelId: \App\Support\LevelModule::levelIdFor($request->user()),
         );
 
         $this->shared->audit('provider_credential.issued', $request->user(), [
@@ -124,6 +125,7 @@ class ProviderSettingsController extends Controller
     public function revoke(Request $request, ProviderCredential $credential): RedirectResponse
     {
         $this->shared->authorizeManage($request->user());
+        abort_unless((int) $credential->school_level_id === \App\Support\LevelModule::levelIdFor($request->user()), 404);
         $label = $credential->label;
         $credential->revoke();
         $this->shared->audit('provider_credential.revoked', $request->user(), ['label' => $label]);

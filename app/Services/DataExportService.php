@@ -143,9 +143,8 @@ class DataExportService
                 'created_at' => $u->created_at?->toIso8601String(),
             ]));
 
-        // Shared school identity plus this module's own settings;
-        // other modules' level_{code}_* keys are excluded and
-        // secret-looking keys are never exported.
+        // This module's own settings only; legacy installation-wide
+        // rows and other modules' keys are excluded, secrets never.
         $this->writeTable($dir, 'settings', SchoolInfo::query()->orderBy('key')->get()
             ->filter(function (SchoolInfo $row) use ($level) {
                 if (preg_match('/password|secret|token|api_?key|credential/i', $row->key)) {
@@ -153,7 +152,7 @@ class DataExportService
                 }
                 $keyLevel = app(SharedSettingsService::class)->levelCodeForKey($row->key);
 
-                return $keyLevel === null || $level === null || $keyLevel === $level->code;
+                return $level === null ? $keyLevel === null : $keyLevel === $level->code;
             })
             ->map(fn (SchoolInfo $row) => [
                 'key' => $row->key, 'value' => $row->value,

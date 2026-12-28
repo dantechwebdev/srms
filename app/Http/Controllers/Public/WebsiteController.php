@@ -20,13 +20,18 @@ class WebsiteController extends Controller
 {
     public function __construct(private readonly SettingsService $settings) {}
 
-    public function index(): Response
+    public function index(\Illuminate\Http\Request $request): Response
     {
-        $content = $this->settings->websiteContent();
+        // Anonymous public page: ?module=nursery|primary|secondary
+        // selects that module's branding/content; default is the
+        // first initialized module (display default only).
+        $levelId = $this->settings->publicLevelId($request->query('module'));
+        $content = $this->settings->websiteContent($levelId);
 
         abort_unless($content['enabled'], 404);
 
         $news = Announcement::query()
+            ->when($levelId, fn ($q) => $q->where(fn ($w) => $w->where('school_level_id', $levelId)->orWhereNull('school_level_id')))
             ->published()
             ->forAudience('all')
             ->orderByDesc('published_at')

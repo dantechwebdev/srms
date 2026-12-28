@@ -50,6 +50,7 @@ class AuthenticatePublicApiKey
         }
 
         $key->update(['last_used_at' => now(), 'last_used_ip' => $request->ip()]);
+        $request->attributes->set('public_api_key', $key);
 
         return $next($request);
     }

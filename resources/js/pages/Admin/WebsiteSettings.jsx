@@ -1,10 +1,9 @@
 import { Head, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
-import SharedSettingsNotice from '../../components/SharedSettingsNotice'
 
 export default function WebsiteSettings({ content, apiKeys, issuedKey, publicUrl, sharedSettings }) {
-    const canManageShared = sharedSettings?.can_manage ?? true
+    const canManageShared = true // own module settings are always editable
     const [tokenDismissed, setTokenDismissed] = useState(false)
     const { data, setData, put, processing, errors } = useForm({
         website_enabled:    content.enabled,
@@ -32,8 +31,6 @@ export default function WebsiteSettings({ content, apiKeys, issuedKey, publicUrl
                             </p>
                         </div>
                     </div>
-
-                    <SharedSettingsNotice sharedSettings={sharedSettings} />
 
                     <form onSubmit={submit} className="card p-5 space-y-4">
                         <label className="flex items-center gap-2 text-sm text-slate-700">

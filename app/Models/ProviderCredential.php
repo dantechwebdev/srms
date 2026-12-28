@@ -27,6 +27,7 @@ class ProviderCredential extends Model
         'expires_at',
         'revoked_at',
         'created_by',
+        'school_level_id',
         'last_used_at',
         'last_used_ip',
     ];
@@ -57,7 +58,7 @@ class ProviderCredential extends Model
      * persisted, matching how the rest of this application already treats
      * secrets (password hashing).
      */
-    public static function issue(string $label, array $scopes, ?int $createdBy = null, ?\DateTimeInterface $expiresAt = null): array
+    public static function issue(string $label, array $scopes, ?int $createdBy = null, ?\DateTimeInterface $expiresAt = null, ?int $schoolLevelId = null): array
     {
         $plaintext = 'nxr_' . Str::random(48);
 
@@ -68,6 +69,7 @@ class ProviderCredential extends Model
             'scopes'       => $scopes,
             'expires_at'   => $expiresAt,
             'created_by'   => $createdBy,
+            'school_level_id' => $schoolLevelId ?? ($createdBy ? User::find($createdBy)?->school_level_id : null),
         ]);
 
         return ['credential' => $credential, 'token' => $plaintext];

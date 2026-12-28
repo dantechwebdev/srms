@@ -313,7 +313,7 @@ class WizardTest extends TestCase
         $this->assertSame('/level-admin/students', $steps['placements']['href']);
 
         $inherited = $summary['inherited'];
-        $this->assertTrue($inherited['read_only']);
+        $this->assertFalse($inherited['read_only']); // own module identity, editable
         $this->assertSame('Sunrise School', $inherited['school']['name']);
         $this->assertSame('2026/2027', $inherited['session']['name']);
         $this->assertSame(['Primary Maths'], collect($inherited['subject_catalogue'])->pluck('name')->all());

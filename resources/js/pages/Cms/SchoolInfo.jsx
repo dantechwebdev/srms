@@ -1,6 +1,5 @@
 import { Head, useForm } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
-import SharedSettingsNotice from '../../components/SharedSettingsNotice'
 
 const GROUP_LABELS = {
     identity: 'School Identity',
@@ -9,7 +8,7 @@ const GROUP_LABELS = {
 }
 
 export default function SchoolInfo({ info, sharedSettings }) {
-    const canManageShared = sharedSettings?.can_manage ?? true
+    const canManageShared = true // own module settings are always editable
     const allSettings = {}
     Object.values(info).flat().forEach(item => { allSettings[item.key] = item.value ?? '' })
 
@@ -33,8 +32,6 @@ export default function SchoolInfo({ info, sharedSettings }) {
                             </button>
                         )}
                     </div>
-
-                    <SharedSettingsNotice sharedSettings={sharedSettings} />
 
                     {wasSuccessful && (
                         <div className="px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">

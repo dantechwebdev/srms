@@ -210,7 +210,7 @@ class LevelSetupService
     }
 
     /**
-     * Shared school identity plus this module's own configuration.
+     * This module's own identity and configuration (nothing inherited).
      */
     public function inherited(SchoolLevel $level, ?AcademicSession $session = null, ?Term $term = null): array
     {
@@ -219,14 +219,14 @@ class LevelSetupService
         $gradingScale = GradingScale::active()->withCount('bands')->first();
 
         return [
-            'read_only' => true,
+            'read_only' => false,
             'school' => [
-                'name' => (string) SchoolInfo::get('school_name', ''),
-                'motto' => (string) SchoolInfo::get('school_motto', ''),
-                'logo_path' => (string) SchoolInfo::get('school_logo_path', ''),
-                'address' => (string) SchoolInfo::get('school_address', ''),
-                'phone' => (string) SchoolInfo::get('school_phone', ''),
-                'email' => (string) SchoolInfo::get('school_email', ''),
+                'name' => (string) app(SettingsService::class)->get('school_name', '', $level->id),
+                'motto' => (string) app(SettingsService::class)->get('school_motto', '', $level->id),
+                'logo_path' => (string) app(SettingsService::class)->get('school_logo_path', '', $level->id),
+                'address' => (string) app(SettingsService::class)->get('school_address', '', $level->id),
+                'phone' => (string) app(SettingsService::class)->get('school_phone', '', $level->id),
+                'email' => (string) app(SettingsService::class)->get('school_email', '', $level->id),
             ],
             'session' => $session ? ['id' => $session->id, 'name' => $session->name] : null,
             'term' => $term ? [
@@ -250,7 +250,7 @@ class LevelSetupService
             'grading' => [
                 'scale' => $gradingScale?->name,
                 'bands' => $gradingScale?->bands_count,
-                'pass_mark' => SchoolInfo::get('pass_mark', 40),
+                'pass_mark' => app(SettingsService::class)->get('pass_mark', 40, $level->id),
             ],
             'fees' => [
                 'structures_defined' => FeeStructure::count(),

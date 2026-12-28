@@ -35,13 +35,13 @@ use Tests\TestCase;
 use ZipArchive;
 
 /**
- * Phase 2: shared installation-settings boundary + data-export scope.
+ * Module-owned settings + data-export scope (2026-12-28 correction).
  *
- * Primary is initialized first, so Primary administrators own shared
- * identity/branding/website/provider/mail settings; Secondary
- * administrators see them read-only (403 on writes) while keeping
- * their own module settings. Exports contain only the actor module's
- * records.
+ * The module is selected at the administrator level and locked to
+ * that account until deletion. Nothing is inherited: Primary and
+ * Secondary administrators each manage ALL of their own module's
+ * settings independently; neither sees or overwrites the other's.
+ * Exports contain only the actor module's records.
  */
 class SharedSettingsBoundaryTest extends TestCase
 {
@@ -75,7 +75,6 @@ class SharedSettingsBoundaryTest extends TestCase
                 'name' => ucfirst($code),
                 'is_active' => $initializedAt !== null,
                 'initialized_at' => $initializedAt,
-                'is_shared_identity_owner' => false,
             ],
         );
     }
@@ -91,172 +90,134 @@ class SharedSettingsBoundaryTest extends TestCase
         ]);
     }
 
-    // --- Ownership resolution -------------------------------------------
+    // --- Every module owns its own settings ------------------------------
 
-    public function test_first_initialized_module_owns_shared_settings(): void
+    public function test_every_module_admin_can_manage_own_settings_no_inherited_owner(): void
     {
         $shared = app(SharedSettingsService::class);
-
-        $this->assertSame($this->primary->id, $shared->ownerLevel()->id);
         $this->assertTrue($shared->canManage($this->primaryAdmin));
-        $this->assertFalse($shared->canManage($this->secondaryAdmin));
+        $this->assertTrue($shared->canManage($this->secondaryAdmin));
+        $this->assertNull($shared->payload($this->secondaryAdmin)['notice']);
     }
 
-    public function test_ownership_tie_breaks_on_lowest_level_id(): void
-    {
-        $this->secondary->forceFill(['initialized_at' => $this->primary->initialized_at])->save();
-
-        $owner = app(SharedSettingsService::class)->ownerLevel();
-        $this->assertSame(min($this->primary->id, $this->secondary->id), $owner->id);
-    }
-
-    public function test_any_administrator_of_owning_module_can_manage_not_just_the_first_person(): void
-    {
-        $secondPrimaryAdmin = $this->admin($this->primary, 'primary-admin-2@example.test');
-
-        $this->actingAs($secondPrimaryAdmin)
-            ->put('/admin/settings', ['settings' => ['school_name' => 'Sunrise Academy']])
-            ->assertRedirect();
-
-        $this->assertSame('Sunrise Academy', SchoolInfo::get('school_name'));
-    }
-
-    // --- Non-owner denied / owner allowed --------------------------------
-
-    public function test_non_owner_module_admin_is_denied_shared_settings_changes(): void
-    {
-        $this->actingAs($this->secondaryAdmin)
-            ->put('/admin/settings', ['settings' => ['school_name' => 'Hijacked School']])
-            ->assertForbidden();
-        $this->assertSame('Sunrise School', SchoolInfo::get('school_name'));
-
-        $this->actingAs($this->secondaryAdmin)
-            ->put('/admin/cms/school-info', ['settings' => ['school_name' => 'Hijacked School']])
-            ->assertForbidden();
-        $this->assertSame('Sunrise School', SchoolInfo::get('school_name'));
-    }
-
-    public function test_owner_module_admin_can_change_shared_settings_and_it_is_audited(): void
+    public function test_two_modules_edit_identity_independently(): void
     {
         $this->actingAs($this->primaryAdmin)
-            ->put('/admin/settings', ['settings' => ['school_name' => 'Sunrise Academy']])
+            ->put('/admin/settings', ['settings' => ['school_name' => 'Primary Academy']])
             ->assertRedirect();
-        $this->assertSame('Sunrise Academy', SchoolInfo::get('school_name'));
+        $this->actingAs($this->secondaryAdmin)
+            ->put('/admin/settings', ['settings' => ['school_name' => 'Secondary College']])
+            ->assertRedirect();
+        $this->actingAs($this->secondaryAdmin)
+            ->put('/admin/cms/school-info', ['settings' => ['school_motto' => 'Secondary motto']])
+            ->assertRedirect();
 
-        $log = SharedSettingsAuditLog::where('action', 'shared_settings.updated')->first();
+        $settings = app(\App\Services\SettingsService::class);
+        $this->assertSame('Primary Academy', $settings->get('school_name', null, $this->primary->id));
+        $this->assertSame('Secondary College', $settings->get('school_name', null, $this->secondary->id));
+        $this->assertSame('Secondary motto', $settings->get('school_motto', null, $this->secondary->id));
+        $this->assertNotSame('Secondary motto', $settings->get('school_motto', null, $this->primary->id));
+        // Legacy row untouched by module writes.
+        $this->assertSame('Sunrise School', SchoolInfo::get('school_name'));
+
+        $log = SharedSettingsAuditLog::where('action', 'module_settings.updated')
+            ->where('school_level_id', $this->secondary->id)->first();
         $this->assertNotNull($log);
-        $this->assertSame($this->primaryAdmin->id, $log->user_id);
-        $this->assertSame($this->primary->id, $log->school_level_id);
-        $this->assertContains('school_name', $log->details['keys']);
     }
 
-    public function test_non_owner_is_denied_logo_website_provider_and_mail_test(): void
+    public function test_each_module_manages_own_logo_website_provider_and_mail_test(): void
     {
         Storage::fake('local');
         Mail::fake();
 
-        // Logo upload/remove
-        $this->actingAs($this->secondaryAdmin)
-            ->post('/admin/settings/logo', ['photo' => UploadedFile::fake()->image('logo.png')])
-            ->assertForbidden();
-        $this->actingAs($this->secondaryAdmin)
-            ->delete('/admin/settings/logo')
-            ->assertForbidden();
+        foreach ([$this->primaryAdmin, $this->secondaryAdmin] as $admin) {
+            $this->actingAs($admin)
+                ->post('/admin/settings/logo', ['photo' => UploadedFile::fake()->image('logo.png')])
+                ->assertRedirect();
+        }
+        $primaryLogo = SchoolInfo::get('level_primary_school_logo_path');
+        $secondaryLogo = SchoolInfo::get('level_secondary_school_logo_path');
+        $this->assertNotEmpty($primaryLogo);
+        $this->assertNotEmpty($secondaryLogo);
+        $this->assertNotSame($primaryLogo, $secondaryLogo);
 
-        // Website content + public API keys
-        $this->actingAs($this->secondaryAdmin)
-            ->put('/admin/website', ['website_tagline' => 'Hijacked tagline'])
-            ->assertForbidden();
-        $this->assertNotSame('Hijacked tagline', SchoolInfo::get('website_tagline'));
+        // Removing Secondary's logo leaves Primary's intact.
+        $this->actingAs($this->secondaryAdmin)->delete('/admin/settings/logo')->assertRedirect();
+        $this->assertEmpty(SchoolInfo::get('level_secondary_school_logo_path'));
+        $this->assertSame($primaryLogo, SchoolInfo::get('level_primary_school_logo_path'));
+        Storage::disk('local')->assertExists($primaryLogo);
 
+        // Website content per module.
         $this->actingAs($this->secondaryAdmin)
-            ->post('/admin/website/api-keys', ['label' => 'Hijack key'])
-            ->assertForbidden();
-        $this->assertSame(0, PublicApiKey::count());
+            ->put('/admin/website', ['website_tagline' => 'Secondary tagline'])->assertRedirect();
+        $this->assertSame('Secondary tagline', SchoolInfo::get('level_secondary_website_tagline'));
+        $this->assertNotSame('Secondary tagline', SchoolInfo::get('level_primary_website_tagline'));
 
-        PublicApiKey::issue('Owner key', $this->primaryAdmin->id);
+        // Public API keys per module; cross-module revoke is invisible.
+        $this->actingAs($this->primaryAdmin)
+            ->post('/admin/website/api-keys', ['label' => 'Primary key'])->assertRedirect();
         $apiKey = PublicApiKey::firstOrFail();
+        $this->assertSame($this->primary->id, $apiKey->school_level_id);
         $this->actingAs($this->secondaryAdmin)
-            ->delete("/admin/website/api-keys/{$apiKey->id}")
-            ->assertForbidden();
+            ->delete("/admin/website/api-keys/{$apiKey->id}")->assertNotFound();
         $this->assertTrue($apiKey->fresh()->isValid());
 
-        // Provider toggle/credentials
+        // Provider toggle + credentials per module.
         $this->actingAs($this->secondaryAdmin)
-            ->put('/admin/provider/toggle', ['enabled' => true])
-            ->assertForbidden();
+            ->put('/admin/provider/toggle', ['enabled' => true])->assertRedirect();
         $this->actingAs($this->secondaryAdmin)
-            ->post('/admin/provider/credentials', ['label' => 'Hijack', 'scopes' => ['health:read']])
-            ->assertForbidden();
-        $this->assertSame(0, ProviderCredential::count());
-
-        ProviderCredential::issue('Owner credential', ['health:read'], $this->primaryAdmin->id);
+            ->post('/admin/provider/credentials', ['label' => 'Secondary support', 'scopes' => ['health:read']])
+            ->assertRedirect();
         $credential = ProviderCredential::firstOrFail();
-        $this->actingAs($this->secondaryAdmin)
-            ->delete("/admin/provider/credentials/{$credential->id}")
-            ->assertForbidden();
+        $this->assertSame($this->secondary->id, $credential->school_level_id);
+        $this->actingAs($this->primaryAdmin)
+            ->delete("/admin/provider/credentials/{$credential->id}")->assertNotFound();
         $this->assertTrue($credential->fresh()->isValid());
+        $installations = app(\App\Services\Provider\InstallationService::class);
+        $this->assertTrue($installations->isProviderIntegrationEnabled($this->secondary->id));
+        $this->assertFalse($installations->isProviderIntegrationEnabled($this->primary->id));
 
-        // Mail test (shared SMTP configuration)
+        // Mail test: env-managed SMTP, any module admin may probe.
         $this->actingAs($this->secondaryAdmin)
-            ->post('/admin/mail-test', ['email' => 'someone@example.test'])
-            ->assertForbidden();
-        Mail::assertNothingSent();
-    }
-
-    public function test_owner_is_allowed_logo_website_provider_and_mail_test(): void
-    {
-        Storage::fake('local');
-        Mail::fake();
-
-        $this->actingAs($this->primaryAdmin)
-            ->post('/admin/settings/logo', ['photo' => UploadedFile::fake()->image('logo.png')])
-            ->assertRedirect();
-        $this->assertNotEmpty(SchoolInfo::get('school_logo_path'));
-        $this->actingAs($this->primaryAdmin)
-            ->delete('/admin/settings/logo')
-            ->assertRedirect();
-        $this->assertEmpty(SchoolInfo::get('school_logo_path'));
-
-        $this->actingAs($this->primaryAdmin)
-            ->put('/admin/website', ['website_tagline' => 'Owner tagline'])
-            ->assertRedirect();
-        $this->assertSame('Owner tagline', SchoolInfo::get('website_tagline'));
-
-        $this->actingAs($this->primaryAdmin)
-            ->post('/admin/provider/credentials', ['label' => 'Support', 'scopes' => ['health:read']])
-            ->assertRedirect();
-        $this->assertSame(1, ProviderCredential::count());
-
-        // Audit log records the issue without the plaintext token.
-        $log = SharedSettingsAuditLog::where('action', 'provider_credential.issued')->firstOrFail();
-        $this->assertSame('Support', $log->details['label']);
-        $this->assertStringNotContainsString('nxr_', json_encode($log->details));
-
-        $this->actingAs($this->primaryAdmin)
-            ->post('/admin/mail-test', ['email' => 'someone@example.test'])
-            ->assertRedirect();
+            ->post('/admin/mail-test', ['email' => 'someone@example.test'])->assertRedirect();
         Mail::assertSentCount(1);
     }
 
-    public function test_shared_pages_are_read_only_with_notice_for_non_owner(): void
+    public function test_settings_pages_are_fully_editable_for_every_module(): void
     {
         foreach (['/admin/settings', '/admin/cms/school-info', '/admin/website', '/admin/provider'] as $url) {
             $this->actingAs($this->secondaryAdmin)->get($url)
                 ->assertOk()
                 ->assertInertia(fn ($page) => $page
-                    ->where('sharedSettings.can_manage', false)
-                    ->where('sharedSettings.owner.code', 'primary')
-                    ->where('sharedSettings.notice', fn ($notice) => is_string($notice)
-                        && str_contains($notice, 'Primary')));
+                    ->where('sharedSettings.can_manage', true)
+                    ->where('sharedSettings.notice', null)
+                    ->where('sharedSettings.owner.code', 'secondary'));
         }
-
-        $this->actingAs($this->primaryAdmin)->get('/admin/settings')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page->where('sharedSettings.can_manage', true));
     }
 
-    public function test_legacy_school_wide_announcement_is_owner_managed_but_own_announcements_are_not(): void
+    public function test_migration_copies_shared_values_into_each_initialized_module(): void
+    {
+        SchoolInfo::set('school_name', 'Copied School');
+        SchoolInfo::set('school_logo_path', 'school/logo.png');
+        SchoolInfo::query()->whereIn('key', [
+            'level_primary_school_name', 'level_secondary_school_name',
+            'level_primary_school_logo_path', 'level_secondary_school_logo_path',
+        ])->delete();
+
+        $migration = require database_path('migrations/2026_12_28_000009_module_owned_settings.php');
+        $migration->up();
+
+        $this->assertSame('Copied School', SchoolInfo::get('level_primary_school_name'));
+        $this->assertSame('Copied School', SchoolInfo::get('level_secondary_school_name'));
+        $this->assertSame('school/logo.png', SchoolInfo::get('level_primary_school_logo_path'));
+        $this->assertSame('school/logo.png', SchoolInfo::get('level_secondary_school_logo_path'));
+        // Idempotent: a module's later divergence is never overwritten.
+        SchoolInfo::set('level_primary_school_name', 'Diverged Primary');
+        $migration->up();
+        $this->assertSame('Diverged Primary', SchoolInfo::get('level_primary_school_name'));
+    }
+
+    public function test_legacy_announcement_cleanup_and_own_announcements(): void
     {
         $legacy = Announcement::create([
             'school_level_id' => null, 'title' => 'Legacy notice', 'body' => 'Body',
@@ -268,11 +229,9 @@ class SharedSettingsBoundaryTest extends TestCase
         ]);
 
         $this->actingAs($this->secondaryAdmin)
-            ->delete("/admin/cms/announcements/{$legacy->id}")
-            ->assertForbidden();
+            ->delete("/admin/cms/announcements/{$own->id}")->assertRedirect();
         $this->actingAs($this->secondaryAdmin)
-            ->delete("/admin/cms/announcements/{$own->id}")
-            ->assertRedirect();
+            ->delete("/admin/cms/announcements/{$legacy->id}")->assertRedirect();
     }
 
     // --- Module-scoped settings stay with each module --------------------
@@ -325,39 +284,12 @@ class SharedSettingsBoundaryTest extends TestCase
         $this->assertSame('0', SchoolInfo::get('level_secondary_report_publication_enabled'));
     }
 
-    // --- Operator transfer ------------------------------------------------
-
-    public function test_operator_can_transfer_shared_ownership_to_another_initialized_module(): void
+    public function test_transfer_command_is_deprecated_no_op(): void
     {
         $this->artisan('srms:transfer-shared-identity', ['level' => 'secondary'])
             ->assertExitCode(0);
-
-        $shared = app(SharedSettingsService::class);
-        $this->assertSame($this->secondary->id, $shared->ownerLevel()->id);
-        $this->assertTrue($shared->canManage($this->secondaryAdmin));
-        $this->assertFalse($shared->canManage($this->primaryAdmin));
-
-        $this->actingAs($this->secondaryAdmin)
-            ->put('/admin/settings', ['settings' => ['school_name' => 'Sunrise Academy']])
-            ->assertRedirect();
-        $this->actingAs($this->primaryAdmin)
-            ->put('/admin/settings', ['settings' => ['school_name' => 'Primary Again']])
-            ->assertForbidden();
-
-        $this->assertDatabaseHas('shared_settings_audit_logs', [
-            'action' => 'shared_settings.updated',
-        ]);
-        $transfer = SharedSettingsAuditLog::where('action', 'shared_identity.ownership_transferred')->first();
-        $this->assertNotNull($transfer);
-        $this->assertSame('secondary', $transfer->details['to_level_code']);
-    }
-
-    public function test_transfer_to_uninitialized_module_is_refused(): void
-    {
-        $this->artisan('srms:transfer-shared-identity', ['level' => 'nursery'])
-            ->assertExitCode(1);
-
-        $this->assertSame($this->primary->id, app(SharedSettingsService::class)->ownerLevel()->id);
+        $this->assertTrue(app(SharedSettingsService::class)->canManage($this->primaryAdmin));
+        $this->assertTrue(app(SharedSettingsService::class)->canManage($this->secondaryAdmin));
     }
 
     // --- Data export isolation --------------------------------------------
@@ -426,8 +358,8 @@ class SharedSettingsBoundaryTest extends TestCase
         Storage::fake('local');
         $this->seedTwoModules();
 
-        // Primary (owner) generates its module export; provider path
-        // generates an installation-wide export.
+        // Primary generates its module export; provider path generates
+        // an installation-wide export no module admin may download.
         $primaryZip = basename(app(DataExportService::class)->export($this->primary->id));
         $installationZip = basename(app(DataExportService::class)->export());
 
@@ -440,13 +372,13 @@ class SharedSettingsBoundaryTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('files', []));
 
-        // Owner module can download its own and the installation export,
-        // but not Secondary's module export.
+        // Primary can download its own, but neither Secondary's module
+        // export nor the installation-wide export.
         $secondaryZip = basename(app(DataExportService::class)->export($this->secondary->id));
         $this->actingAs($this->primaryAdmin)
             ->get("/admin/data-export/{$primaryZip}/download")->assertOk();
         $this->actingAs($this->primaryAdmin)
-            ->get("/admin/data-export/{$installationZip}/download")->assertOk();
+            ->get("/admin/data-export/{$installationZip}/download")->assertNotFound();
         $this->actingAs($this->primaryAdmin)
             ->get("/admin/data-export/{$secondaryZip}/download")->assertNotFound();
         $this->actingAs($this->secondaryAdmin)

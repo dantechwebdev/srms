@@ -36,11 +36,11 @@ class HandleInertiaRequests extends Middleware
                 'warning' => $request->session()->get('warning'),
             ],
             // Closures are evaluated lazily, only when a page is rendered.
-            'school' => fn () => $this->shared()['school'],
+            'school' => fn () => $this->shared($request)['school'],
             // The authenticated account's level module (server-derived;
             // drives navigation and pupil/student terminology).
             'module' => fn () => \App\Support\LevelModule::sharedPayload($request->user()),
-            'labels' => fn () => $this->shared()['labels'],
+            'labels' => fn () => $this->shared($request)['labels'],
             // First-login setup choice (admin / level_admin only, until
             // dismissed or setup completes). Rendered by SetupPrompt.jsx
             // in the layout; never blocks the dashboard. Fail-safe: a
@@ -65,18 +65,22 @@ class HandleInertiaRequests extends Middleware
      *
      * @return array{school: array{name: string}, labels: array<string, string>}
      */
-    private function shared(): array
+    private function shared(Request $request): array
     {
         try {
-            return Cache::remember(SettingsService::SHARED_CACHE_KEY, 300, function (): array {
+            // Branding/labels belong to the account's own module.
+            $levelId = \App\Support\LevelModule::levelIdFor($request->user());
+            return Cache::remember(SettingsService::SHARED_CACHE_KEY.'.'.($levelId ?? 'public'), 300, function () use ($levelId): array {
                 $settings = app(SettingsService::class);
-                $terms    = $settings->terminology();
+                $levelId ??= $settings->publicLevelId();
+                $terms    = $settings->terminology($levelId);
+                $code = $settings->moduleCode($levelId);
 
                 return [
                     'school' => [
-                        'name' => (string) $settings->get('school_name', 'School'),
-                        // Branding for layouts: render when non-null.
-                        'logo_url' => $settings->get('school_logo_path') ? '/school-logo' : null,
+                        'name' => (string) $settings->get('school_name', 'School', $levelId),
+                        'logo_url' => $settings->get('school_logo_path', null, $levelId)
+                            ? '/school-logo'.($code ? '?module='.$code : '') : null,
                     ],
                     'labels' => [
                         'class'   => $terms['class_label'],

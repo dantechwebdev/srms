@@ -18,7 +18,7 @@ class PublicApiKey extends Model
 
     protected $fillable = [
         'label', 'key_hash', 'key_prefix', 'revoked_at',
-        'last_used_at', 'last_used_ip', 'created_by',
+        'last_used_at', 'last_used_ip', 'created_by', 'school_level_id',
     ];
 
     protected function casts(): array
@@ -35,7 +35,7 @@ class PublicApiKey extends Model
      * Generate a new key. Returns the plaintext once — only its hash is
      * ever persisted, matching ProviderCredential::issue()'s pattern.
      */
-    public static function issue(string $label, ?int $createdBy = null): array
+    public static function issue(string $label, ?int $createdBy = null, ?int $schoolLevelId = null): array
     {
         $plaintext = 'pub_' . Str::random(40);
 
@@ -44,6 +44,7 @@ class PublicApiKey extends Model
             'key_hash'   => Hash::make($plaintext),
             'key_prefix' => substr($plaintext, 0, 12),
             'created_by' => $createdBy,
+            'school_level_id' => $schoolLevelId ?? ($createdBy ? User::find($createdBy)?->school_level_id : null),
         ]);
 
         return ['key' => $key, 'token' => $plaintext];

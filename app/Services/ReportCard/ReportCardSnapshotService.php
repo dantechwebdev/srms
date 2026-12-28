@@ -86,13 +86,15 @@ class ReportCardSnapshotService
             ];
         }
 
-        // School information at time of generation
+        // This module's identity at time of generation (frozen).
+        $settings = app(\App\Services\SettingsService::class);
+        $levelId = $student->school_level_id ? (int) $student->school_level_id : null;
         $schoolInfo = [
-            'name'    => SchoolInfo::get('school_name', 'School'),
-            'motto'   => SchoolInfo::get('school_motto', ''),
-            'address' => SchoolInfo::get('school_address', ''),
-            'phone'   => SchoolInfo::get('school_phone', ''),
-            'code'    => SchoolInfo::get('school_code', ''),
+            'name'    => $settings->get('school_name', 'School', $levelId),
+            'motto'   => $settings->get('school_motto', '', $levelId),
+            'address' => $settings->get('school_address', '', $levelId),
+            'phone'   => $settings->get('school_phone', '', $levelId),
+            'code'    => $settings->get('school_code', '', $levelId),
         ];
 
         return [

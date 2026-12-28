@@ -27,9 +27,8 @@ class MailTestController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        // Mail configuration is installation-level (one SMTP account
-        // for the whole school), so probing it is restricted to the
-        // owning module's administrators, like other shared settings.
+        // SMTP credentials are environment-managed (never stored or
+        // shown); any module administrator may probe delivery.
         $this->shared->authorizeManage($request->user());
 
         $validated = $request->validate([

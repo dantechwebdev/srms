@@ -50,13 +50,34 @@ class InstallationService
      * off-switch a school (or Nexora, with the school's agreement) can
      * flip, independent of revoking individual credentials.
      */
-    public function isProviderIntegrationEnabled(): bool
+    /**
+     * Per-module provider switch: each module administrator controls
+     * provider access for their own module (level_{code}_provider_
+     * integration_enabled), falling back to the legacy installation
+     * flag until the module sets its own. No module inherits another
+     * module's choice once it has set one.
+     */
+    public function isProviderIntegrationEnabled(?int $levelId = null): bool
     {
-        return $this->current()->provider_integration_enabled;
+        $levelId ??= \App\Support\LevelModule::currentLevelId();
+        if ($levelId) {
+            $code = \App\Models\SchoolLevel::find($levelId)?->code;
+            $own = $code ? \App\Models\SchoolInfo::get('level_'.$code.'_provider_integration_enabled') : null;
+            if ($own !== null) {
+                return filter_var($own, FILTER_VALIDATE_BOOLEAN);
+            }
+        }
+        return (bool) $this->current()->provider_integration_enabled;
     }
 
-    public function setProviderIntegrationEnabled(bool $enabled): void
+    public function setProviderIntegrationEnabled(bool $enabled, ?int $levelId = null): void
     {
+        $levelId ??= \App\Support\LevelModule::currentLevelId();
+        $code = $levelId ? \App\Models\SchoolLevel::find($levelId)?->code : null;
+        if ($code) {
+            \App\Models\SchoolInfo::set('level_'.$code.'_provider_integration_enabled', $enabled ? '1' : '0');
+            return;
+        }
         $this->current()->update(['provider_integration_enabled' => $enabled]);
     }
 

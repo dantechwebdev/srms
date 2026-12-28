@@ -10,12 +10,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Module settings page. Shared installation settings (identity,
- * contact, academic mirrors, report-card branding, terminology) are
- * editable only by administrators of the owning (first-initialized)
- * module and read-only for other modules; each module's own
- * notification toggles stay editable by its own administrators.
- * Enforcement is in SharedSettingsService, not just this page.
+ * Module settings page. Every setting belongs to the administrator's
+ * own module (selected at first login/registration, locked to the
+ * account) and is fully editable by that module's administrators.
+ * Nothing is inherited from another module.
  */
 class SettingsController extends Controller
 {

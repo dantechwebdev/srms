@@ -76,14 +76,13 @@ class ProfileImageController extends Controller
         return $this->serve($teacher->photo_path, private: true);
     }
 
-    // --- School logo (shared branding: owning module manages;
-    // --- publicly served) -------------------------------------------
+    // --- School logo (each module's own branding; publicly served) ---
 
     public function storeLogo(Request $request): RedirectResponse
     {
         abort_unless($request->user()->role === UserRole::LevelAdmin, 403);
         $this->shared->authorizeManage($request->user());
-        $this->images->setLogo($this->validatedImage($request));
+        $this->images->setLogo($this->validatedImage($request), \App\Support\LevelModule::levelIdFor($request->user()));
         $this->shared->audit('school_logo.updated', $request->user());
 
         return back()->with('success', 'School logo updated.');
@@ -93,15 +92,20 @@ class ProfileImageController extends Controller
     {
         abort_unless($request->user()->role === UserRole::LevelAdmin, 403);
         $this->shared->authorizeManage($request->user());
-        $this->images->removeLogo();
+        $this->images->removeLogo(\App\Support\LevelModule::levelIdFor($request->user()));
         $this->shared->audit('school_logo.removed', $request->user());
 
         return back()->with('success', 'School logo removed.');
     }
 
-    public function showLogo(): Response
+    public function showLogo(Request $request): Response
     {
-        return $this->serve($this->images->logoPath(), private: false);
+        // Authenticated: own module's logo. Anonymous: ?module=code,
+        // else first initialized module (public display default only).
+        $levelId = \App\Support\LevelModule::levelIdFor($request->user())
+            ?? app(\App\Services\SettingsService::class)->publicLevelId($request->query('module'));
+
+        return $this->serve($this->images->logoPath($levelId), private: false);
     }
 
     // --- Helpers --------------------------------------------------------

@@ -89,7 +89,8 @@ class SecurityHardeningTest extends TestCase
             'settings' => ['school_name' => 'New Name', 'injected_key' => 'pwned'],
         ])->assertSessionHasNoErrors();
 
-        $this->assertSame('New Name', SchoolInfo::get('school_name'));
+        $this->assertSame('New Name', SchoolInfo::get('level_primary_school_name'));
+        $this->assertDatabaseMissing('school_info', ['key' => 'level_primary_injected_key']);
         $this->assertDatabaseMissing('school_info', ['key' => 'injected_key']);
     }
 

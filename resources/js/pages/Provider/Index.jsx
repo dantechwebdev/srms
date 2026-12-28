@@ -3,7 +3,6 @@ import { useState } from 'react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ConfirmModal } from '../../components/ui'
 import { useLearnerTerms } from '../../hooks/useLabels'
-import SharedSettingsNotice from '../../components/SharedSettingsNotice'
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
@@ -14,7 +13,7 @@ const OUTCOME_CLS = {
 }
 
 export default function ProviderIndex({ installation, credentials, auditLog, availableScopes, issuedToken, urls, sharedSettings }) {
-    const canManageShared = sharedSettings?.can_manage ?? true
+    const canManageShared = true // own module settings are always editable
     const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [tokenDismissed, setTokenDismissed] = useState(false)
     const [copied, setCopied]                 = useState(false)
@@ -56,8 +55,6 @@ export default function ProviderIndex({ installation, credentials, auditLog, ava
                             </p>
                         </div>
                     </div>
-
-                    <SharedSettingsNotice sharedSettings={sharedSettings} />
 
                     <div className="card p-5 text-sm text-slate-600 space-y-2">
                         <p>

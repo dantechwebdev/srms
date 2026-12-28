@@ -56,11 +56,9 @@ class LevelModuleService
                 ]);
             }
 
-            // Shared school identity/branding is established by the first
-            // registration and reused by later modules; a later module
-            // registration never overwrites it.
-            if ($schoolName && blank(SchoolInfo::get('school_name'))) {
-                SchoolInfo::set('school_name', trim($schoolName));
+            // The name belongs to THIS module alone.
+            if ($schoolName) {
+                SchoolInfo::set('level_'.$level->code.'_school_name', trim($schoolName));
             }
 
             $user = User::create([
@@ -388,7 +386,7 @@ class LevelModuleService
         };
     }
 
-    /** Module-scoped configuration keys (shared branding stays global). */
+    /** Module-owned configuration: copy current values in once, then independent. */
     private function ensureModuleSettings(SchoolLevel $level): void
     {
         $prefix = 'level_'.$level->code.'_';
@@ -400,6 +398,9 @@ class LevelModuleService
                 SchoolInfo::set($prefix.$key, $value);
             }
         }
+        // Every identity/branding/website setting gets this module's
+        // own copy (starting from current values, then divergent).
+        app(SettingsService::class)->ensureDefaults();
     }
 
     private function generateLoginId(SchoolLevel $level): string

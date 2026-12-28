@@ -52,22 +52,25 @@ class CmsService
         $announcement->delete();
     }
 
-    public function getSchoolInfo(): array
+    public function getSchoolInfo(?\App\Models\User $actor = null): array
     {
-        // Shared identity rows only; module-scoped level_{code}_*
-        // storage keys are never exposed as school information.
-        $shared = app(SharedSettingsService::class);
-
-        return SchoolInfo::all()
-            ->reject(fn (SchoolInfo $row) => $shared->levelCodeForKey($row->key) !== null)
-            ->groupBy('group')->toArray();
+        // This module's own identity rows (values resolved per module).
+        $settings = app(SettingsService::class);
+        $levelId = $actor ? \App\Support\LevelModule::levelIdFor($actor)
+            : \App\Support\LevelModule::currentLevelId();
+        $settings->ensureDefaults();
+        $groups = [];
+        foreach ($settings->defaults() as $row) {
+            $groups[$row['group']][] = array_merge($row, [
+                'value' => $settings->get($row['key'], $row['value'], $levelId),
+            ]);
+        }
+        return $groups;
     }
 
     public function updateSchoolInfo(array $settings, \App\Models\User $actor): void
     {
-        // School information is shared installation identity: route
-        // through the shared-settings boundary (owner module only,
-        // module settings preserved, changes audit-logged).
+        // School information belongs to the actor's own module.
         app(SharedSettingsService::class)->updateSettings($actor, $settings);
     }
 }
