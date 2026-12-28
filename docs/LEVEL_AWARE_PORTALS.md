@@ -67,6 +67,7 @@ Student experience:
 - Teacher workspace headings and learner terminology adapt to the assigned level; cross-level teachers use neutral learner terminology.
 - Student dashboard receives the student's authoritative school-level context and uses pupil-facing or student-facing portal language.
 - Student portal orientation and published-report headings adapt to Nursery, Primary or Secondary.
+- Nursery pupil portals do not display exam-session report cards under a developmental-progress label; the PIN-based academic report-card action is also withheld until a dedicated Nursery reporting workflow exists.
 - Class and assignment queries load the relevant SchoolLevel relation for these experiences.
 - These changes reuse existing data and workflows. They do not claim that Nursery developmental observations or milestones have been implemented.
 
