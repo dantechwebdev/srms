@@ -4,7 +4,7 @@ import { ActionCenter, Announcements, Deadlines, ProgressBar, QuickActions } fro
 
 export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics, portal_context = {} }) {
     const learnerTerm = portal_context.learner_term ?? 'student'
-    const learnerPlural = learnerTerm === 'pupil' ? 'pupils' : 'students'
+    const learnerPlural = learnerTerm === 'pupil' ? 'pupils' : learnerTerm === 'learner' ? 'learners' : 'students'
     const levelNames = portal_context.levels?.map(level => level.name).filter(Boolean) ?? []
     return (
         <>
@@ -47,7 +47,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                         {current_assignments.length ? (
                             <div className="overflow-x-auto">
                                 <table className="table">
-                                    <thead><tr><th>Class</th><th>Role / Subject</th><th>Stream</th><th>Period</th></tr></thead>
+                                    <thead><tr><th>Class</th><th>{portal_context.level_code === "nursery" ? "Class responsibility" : portal_context.level_code === "primary" ? "Teaching role" : "Role / Subject"}</th><th>Stream</th><th>Period</th></tr></thead>
                                     <tbody>
                                         {current_assignments.map(item => <tr key={item.id} >
                                             <td >{item.school_class?.name}{item.school_class?.section && item.school_class.section !== 'general' ? ' · ' + item.school_class.section : ''}</td>
@@ -198,7 +198,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                     <Link href="/teacher/results" className="panel-link">Enter / resume marks →</Link>
                                 </div>
                                 <p className="text-xs text-slate-500 mb-3">
-                                    One score per student per exam session (no separate CA/exam split).
+                                    One score per {learnerTerm} per exam session (no separate CA/exam split).
                                     Draft marks save as you go and can be resumed; submitting locks them for review.
                                     {' '}{metrics.assessment_totals.entered}/{metrics.assessment_totals.expected} entered
                                     · {metrics.assessment_totals.missing} missing.
