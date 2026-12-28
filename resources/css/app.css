@@ -1,150 +1,191 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap');
-
+/* No webfont download: Inter/DM Sans when present, system stack otherwise.
+   Keeps first paint fast on limited data and avoids a render-blocking
+   external request. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * SRMS design system — contract
+ * Job: school staff scan, decide, act. One accent (brand blue), neutrals
+ * tinted toward it, semantic color only for status. Hierarchy from weight,
+ * contrast and spacing rhythm before color. Tables/lists for dense records;
+ * panels only for meaningful grouping. Motion brief and functional.
+ */
 @layer base {
     :root {
-        --color-primary:       #1D4ED8;
-        --color-primary-dark:  #1E40AF;
-        --color-primary-light: #EFF6FF;
-        --color-surface:       #FFFFFF;
-        --color-bg:            #F8FAFC;
-        --color-border:        #E2E8F0;
-        --color-text:          #0F172A;
-        --color-muted:         #64748B;
-        --color-success:       #16A34A;
-        --color-warning:       #D97706;
-        --color-danger:        #DC2626;
-        --radius:              0.5rem;
-        --shadow-sm:           0 1px 2px 0 rgb(0 0 0 / 0.05);
-        --shadow:              0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-        --shadow-md:           0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        --ink-950: #071426;
+        --ink-900: #0a1c33;
+        --ink-800: #10283f;
+        --brand: #1d4ed8;
+        --brand-dark: #1e40af;
+        --brand-soft: #eaf0fe;
+        --gold: #b07d2b;
+        --canvas: #f4f6f8;
+        --surface: #ffffff;
+        --line: #e2e8f0;
+        --line-soft: #edf1f5;
+        --text: #12212f;
+        --muted: #54677a;
+        --faint: #7d8fa1;
+        --success: #15803d;
+        --warning: #b45309;
+        --danger: #b91c1c;
+        --radius: 0.625rem;
+        --radius-lg: 0.875rem;
+        --shadow-panel: 0 1px 2px rgb(10 28 51 / 0.04), 0 4px 16px -8px rgb(10 28 51 / 0.08);
+        --shadow-pop: 0 12px 32px -12px rgb(10 28 51 / 0.25);
     }
-
     html {
         font-family: 'Inter', system-ui, sans-serif;
-        color: var(--color-text);
-        background: var(--color-bg);
+        color: var(--text);
+        background: var(--canvas);
         -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
     }
-
-    body {
-        @apply text-sm leading-relaxed;
-    }
-
-    h1, h2, h3 {
-        font-family: 'DM Sans', system-ui, sans-serif;
-        @apply font-semibold tracking-tight;
+    body { @apply text-sm leading-relaxed; }
+    h1, h2, h3, .font-display { font-family: 'DM Sans', system-ui, sans-serif; letter-spacing: -0.015em; }
+    .tnum { font-variant-numeric: tabular-nums; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+    ::selection { background: #c7d7fb; }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
     }
 }
 
 @layer components {
     .btn {
-        @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm
-               transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-1
-               disabled:opacity-50 disabled:cursor-not-allowed;
+        @apply inline-flex min-h-[2.5rem] items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+        border-radius: var(--radius);
     }
-
-    .btn-primary {
-        @apply btn bg-blue-700 text-white hover:bg-blue-800 focus:ring-blue-500;
-    }
-
-    .btn-secondary {
-        @apply btn bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 focus:ring-slate-300;
-    }
-
-    .btn-danger {
-        @apply btn bg-red-600 text-white hover:bg-red-700 focus:ring-red-500;
-    }
-
-    .btn-ghost {
-        @apply btn text-slate-600 hover:bg-slate-100 focus:ring-slate-300;
-    }
+    .btn-primary { @apply btn text-white; background: var(--brand); }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-secondary { @apply btn bg-white border; color: var(--text); border-color: var(--line); }
+    .btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-danger { @apply btn text-white; background: var(--danger); }
+    .btn-danger:hover { background: #991b1b; }
+    .btn-ghost { @apply btn; color: var(--muted); }
+    .btn-ghost:hover { background: #eef2f6; color: var(--text); }
+    .btn-sm { @apply min-h-[2.25rem] px-3 py-1.5 text-[13px]; }
 
     .input {
-        @apply w-full px-3 py-2 text-sm rounded-lg border border-slate-200
-               bg-white placeholder-slate-400
-               focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
-               disabled:bg-slate-50 disabled:text-slate-500
-               transition-shadow duration-150;
+        @apply w-full min-h-[2.5rem] px-3 py-2 text-sm bg-white transition-shadow duration-150;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        color: var(--text);
     }
+    .input::placeholder { color: var(--faint); }
+    .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgb(29 78 216 / 0.15); }
+    .input-error { border-color: #f87171; }
+    .input-error:focus { box-shadow: 0 0 0 3px rgb(185 28 28 / 0.14); }
+    .label { @apply block text-[13px] font-medium mb-1.5; color: #33475c; }
+    .form-error { @apply text-xs mt-1.5; color: var(--danger); }
 
-    .input-error {
-        @apply border-red-400 focus:ring-red-400;
+    .card, .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-panel);
     }
+    .panel-head { @apply flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-3; }
+    .panel-title { @apply text-[15px] font-semibold; color: var(--text); }
+    .panel-sub { @apply text-xs mt-0.5; color: var(--muted); }
+    .panel-body { @apply px-5 pb-5; }
+    .panel-link { @apply text-[13px] font-medium whitespace-nowrap; color: var(--brand); }
+    .panel-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-    .label {
-        @apply block text-sm font-medium text-slate-700 mb-1;
+    .kpi-strip {
+        @apply grid overflow-hidden;
+        gap: 1px;
+        background: var(--line-soft);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-panel);
     }
-
-    .card {
-        @apply bg-white rounded-xl border border-slate-200 shadow-sm;
+    .kpi { @apply min-w-0 px-5 py-4; background: var(--surface); }
+    .kpi-label { @apply text-[11px] font-semibold uppercase; letter-spacing: 0.08em; color: var(--faint); }
+    .kpi-value {
+        @apply mt-1 text-[26px] leading-none font-semibold;
+        font-family: 'DM Sans', system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        color: var(--text);
     }
+    .kpi-sub { @apply mt-1.5 text-xs truncate; color: var(--muted); }
+    a.kpi:hover { background: #f8fafc; }
+    a.kpi:hover .kpi-value { color: var(--brand-dark); }
 
-    .badge {
-        @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium;
-    }
+    .eyebrow { @apply text-[11px] font-semibold uppercase; letter-spacing: 0.1em; color: var(--muted); }
 
-    .badge-green  { @apply badge bg-green-100 text-green-800; }
-    .badge-red    { @apply badge bg-red-100 text-red-800; }
-    .badge-blue   { @apply badge bg-blue-100 text-blue-800; }
-    .badge-gray   { @apply badge bg-slate-100 text-slate-700; }
-    .badge-orange { @apply badge bg-orange-100 text-orange-800; }
-    .badge-purple { @apply badge bg-purple-100 text-purple-800; }
+    .badge { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap; }
+    .badge-green  { @apply badge; background: #e7f6ec; color: #166534; }
+    .badge-red    { @apply badge; background: #fdecec; color: #991b1b; }
+    .badge-blue   { @apply badge; background: var(--brand-soft); color: var(--brand-dark); }
+    .badge-gray   { @apply badge; background: #eef2f6; color: #47596b; }
+    .badge-orange { @apply badge; background: #fdf1e0; color: #92400e; }
+    .badge-purple { @apply badge; background: #f1eafd; color: #5b21b6; }
+    .badge-gold   { @apply badge; background: #faf3e3; color: #7c5514; }
 
     .table-wrapper {
-        @apply overflow-x-auto rounded-xl border border-slate-200;
+        @apply overflow-x-auto;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        -webkit-overflow-scrolling: touch;
     }
-
-    .table {
-        @apply w-full text-sm text-left;
-    }
-
+    .table { @apply w-full text-sm text-left; font-variant-numeric: tabular-nums; }
     .table thead {
-        @apply bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-200;
+        @apply text-[11px] font-semibold uppercase;
+        letter-spacing: 0.07em;
+        color: var(--faint);
+        background: #f8fafc;
+        border-bottom: 1px solid var(--line);
     }
+    .table th { @apply px-4 py-2.5 font-semibold whitespace-nowrap; }
+    .table td { @apply px-4 py-3 align-middle; border-bottom: 1px solid var(--line-soft); }
+    .table tbody tr:last-child td { border-bottom: 0; }
+    .table tbody tr { @apply transition-colors; }
+    .table tbody tr:hover { background: #f8fafc; }
 
-    .table th {
-        @apply px-4 py-3;
-    }
-
-    .table td {
-        @apply px-4 py-3 border-b border-slate-100;
-    }
-
-    .table tbody tr:last-child td {
-        @apply border-b-0;
-    }
-
-    .table tbody tr {
-        @apply hover:bg-slate-50 transition-colors;
-    }
-
-    .form-error {
-        @apply text-xs text-red-600 mt-1;
-    }
-
-    .page-header {
-        @apply flex items-center justify-between mb-6;
-    }
-
-    .page-title {
-        @apply text-xl font-semibold text-slate-900;
-    }
-
-    .page-subtitle {
-        @apply text-sm text-slate-500 mt-0.5;
-    }
+    .page-header { @apply flex flex-wrap items-start justify-between gap-3 mb-5; }
+    .page-title { @apply text-xl font-semibold; color: var(--text); }
+    .page-subtitle { @apply text-sm mt-0.5; color: var(--muted); }
 
     .sidebar-link {
-        @apply flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium
-               text-slate-600 hover:bg-slate-100 hover:text-slate-900
-               transition-colors duration-100;
+        @apply relative flex min-h-[2.5rem] items-center gap-2.5 px-3 py-2 text-[13.5px] font-medium transition-colors duration-100;
+        border-radius: 0.5rem;
+        color: #b8c7d9;
+    }
+    .sidebar-link:hover { background: rgb(255 255 255 / 0.06); color: #fff; }
+    .sidebar-link.active { background: rgb(255 255 255 / 0.1); color: #fff; }
+    .sidebar-link.active::before {
+        content: '';
+        position: absolute;
+        left: -12px; top: 8px; bottom: 8px;
+        width: 3px;
+        border-radius: 999px;
+        background: var(--gold);
+    }
+    .sidebar-group-label {
+        @apply px-3 mb-1.5 text-[10.5px] font-semibold uppercase;
+        letter-spacing: 0.12em;
+        color: #6f87a0;
     }
 
-    .sidebar-link.active {
-        @apply bg-blue-50 text-blue-700;
+    .row-link {
+        @apply flex items-center justify-between gap-3 px-3 py-2.5 text-sm transition-colors;
+        border-radius: var(--radius);
+    }
+    .row-link:hover { background: #f4f7fa; }
+    .attention-dot { @apply mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full; background: var(--gold); }
+    .progress-track { @apply w-full overflow-hidden rounded-full; height: 6px; background: #e8edf2; }
+    .progress-fill { @apply h-full rounded-full transition-[width] duration-500; }
+    .skip-link {
+        @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium;
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-pop);
     }
 }

@@ -9,37 +9,43 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
             <AdminLayout title="My Dashboard">
                 <div className="space-y-5">
                     {/* Welcome */}
-                    <div className="card p-5 flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center shrink-0">
-                            <span className="text-green-700 font-bold text-lg">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: 'var(--ink-800)' }}>
                                 {teacher?.first_name?.[0]}{teacher?.last_name?.[0]}
-                            </span>
+                            </div>
+                            <div>
+                                <p className="eyebrow">Teacher workspace</p>
+                                <h2 className="mt-0.5 text-[22px] font-semibold leading-tight text-slate-900">{teacher?.full_name ?? 'Teacher'}</h2>
+                                <p className="text-[13px] text-slate-500">
+                                    {[teacher?.specialization, teacher?.employee_number].filter(Boolean).join(' · ')}
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h2 className="font-semibold text-slate-900">{teacher?.full_name ?? 'Teacher'}</h2>
-                            <p className="text-sm text-slate-500">
-                                {teacher?.specialization ?? ''} · {teacher?.employee_number}
-                            </p>
-                        </div>
+                        {pending_attendance?.length > 0 && (
+                            <Link href="/teacher/attendance" className="btn-primary btn-sm">
+                                Mark attendance ({pending_attendance.length} class{pending_attendance.length === 1 ? '' : 'es'}) →
+                            </Link>
+                        )}
                     </div>
 
-                    <section className="card p-5">
+                    <section className="panel px-5 py-5">
                         <div className="mb-4 flex items-center justify-between gap-3">
                             <div>
-                                <h3 className="font-semibold text-slate-800">My Current Teaching Assignments</h3>
+                                <h3 className="panel-title">My Current Teaching Assignments</h3>
                                 <p className="mt-1 text-xs text-slate-500">{current_session?.name ?? 'No current academic session'}</p>
                             </div>
                         </div>
                         {current_assignments.length ? (
                             <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead><tr className="border-b text-left text-slate-500"><th className="py-2 pr-4">Class</th><th className="py-2 pr-4">Role / Subject</th><th className="py-2 pr-4">Stream</th><th className="py-2">Period</th></tr></thead>
+                                <table className="table">
+                                    <thead><tr><th>Class</th><th>Role / Subject</th><th>Stream</th><th>Period</th></tr></thead>
                                     <tbody>
-                                        {current_assignments.map(item => <tr key={item.id} className="border-b last:border-0">
-                                            <td className="py-3 pr-4">{item.school_class?.name}{item.school_class?.section && item.school_class.section !== 'general' ? ' · ' + item.school_class.section : ''}</td>
-                                            <td className="py-3 pr-4">{item.assignment_type === 'class_teacher' ? 'Class Teacher' : item.subject?.name}</td>
-                                            <td className="py-3 pr-4">{item.stream?.name ?? 'Whole class'}</td>
-                                            <td className="py-3">{item.term?.name ?? 'Full session'}</td>
+                                        {current_assignments.map(item => <tr key={item.id} >
+                                            <td >{item.school_class?.name}{item.school_class?.section && item.school_class.section !== 'general' ? ' · ' + item.school_class.section : ''}</td>
+                                            <td >{item.assignment_type === 'class_teacher' ? 'Class Teacher' : item.subject?.name}</td>
+                                            <td >{item.stream?.name ?? 'Whole class'}</td>
+                                            <td >{item.term?.name ?? 'Full session'}</td>
                                         </tr>)}
                                     </tbody>
                                 </table>
@@ -49,10 +55,10 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         {/* Pending attendance */}
-                        <div className="card p-5">
+                        <div className="panel px-5 py-5">
                             <div className="flex items-center justify-between mb-4">
-                                <h3 className="font-semibold text-slate-800">Attendance Pending Today</h3>
-                                <Link href="/teacher/attendance" className="text-xs text-blue-700 hover:underline">
+                                <h3 className="panel-title">Attendance Pending Today</h3>
+                                <Link href="/teacher/attendance" className="panel-link">
                                     Go to register →
                                 </Link>
                             </div>
@@ -80,14 +86,14 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                         </div>
 
                         {/* My classes */}
-                        <div className="card p-5">
-                            <h3 className="font-semibold text-slate-800 mb-4">My Classes</h3>
+                        <div className="panel px-5 py-5">
+                            <h3 className="panel-title mb-4">My Classes</h3>
                             {classes?.length === 0 ? (
                                 <p className="text-sm text-slate-500">No classes assigned yet.</p>
                             ) : (
                                 <div className="space-y-2">
                                     {classes.map(cls => (
-                                        <div key={cls.id} className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg">
+                                        <div key={cls.id} className="flex items-center justify-between px-3 py-2 rounded-[10px]">
                                             <div>
                                                 <p className="text-sm font-medium text-slate-800">{cls.name}</p>
                                                 {cls.streams?.length > 0 && (
@@ -108,10 +114,10 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
 
                     {/* Recent sessions */}
                     {recent_sessions?.length > 0 && (
-                        <div className="card p-5">
+                        <div className="panel px-5 py-5">
                             <div className="flex items-center justify-between mb-4">
-                                <h3 className="font-semibold text-slate-800">Recent Exam Sessions</h3>
-                                <Link href="/teacher/results" className="text-xs text-blue-700 hover:underline">
+                                <h3 className="panel-title">Recent Exam Sessions</h3>
+                                <Link href="/teacher/results" className="panel-link">
                                     All sessions →
                                 </Link>
                             </div>
@@ -120,7 +126,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                     <Link
                                         key={s.id}
                                         href="/teacher/results"
-                                        className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
+                                        className="flex items-center justify-between px-3 py-2 rounded-[10px] hover:bg-slate-50 transition-colors"
                                     >
                                         <div>
                                             <p className="text-sm font-medium text-slate-800">{s.name}</p>
@@ -139,8 +145,8 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                         <>
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                                 <ActionCenter items={metrics.action_center} />
-                                <section className="card p-5">
-                                    <h3 className="font-semibold text-slate-800 mb-3">My students &amp; rosters</h3>
+                                <section className="panel px-5 py-5">
+                                    <h3 className="panel-title mb-3">My students &amp; rosters</h3>
                                     <p className="text-sm text-slate-600 mb-3">
                                         {metrics.my_students.count} active student(s) across your classes
                                         {metrics.context?.term?.name ? ` · ${metrics.context.term.name}` : ''}
@@ -149,7 +155,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                     <div className="space-y-2">
                                         {metrics.my_students.rosters.map(r => (
                                             <Link key={r.class_id} href={r.href}
-                                                className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg hover:bg-slate-100 text-sm">
+                                                className="flex items-center justify-between px-3 py-2 rounded-[10px] hover:bg-slate-50 text-sm">
                                                 <span className="font-medium text-slate-800">{r.class_name}</span>
                                                 <span className="text-slate-500">{r.students} student(s) · roster →</span>
                                             </Link>
@@ -159,8 +165,8 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                             </div>
 
                             {metrics.attendance_today?.length > 0 && (
-                                <section className="card p-5">
-                                    <h3 className="font-semibold text-slate-800 mb-3">Today&apos;s attendance — my classes</h3>
+                                <section className="panel px-5 py-5">
+                                    <h3 className="panel-title mb-3">Today&apos;s attendance — my classes</h3>
                                     <div className="space-y-3">
                                         {metrics.attendance_today.map(row => (
                                             <div key={row.class_id}>
@@ -178,10 +184,10 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                 </section>
                             )}
 
-                            <section className="card p-5">
+                            <section className="panel px-5 py-5">
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                    <h3 className="font-semibold text-slate-800">Assessment progress — current term</h3>
-                                    <Link href="/teacher/results" className="text-xs text-blue-700 hover:underline">Enter / resume marks →</Link>
+                                    <h3 className="panel-title">Assessment progress — current term</h3>
+                                    <Link href="/teacher/results" className="panel-link">Enter / resume marks →</Link>
                                 </div>
                                 <p className="text-xs text-slate-500 mb-3">
                                     One score per student per exam session (no separate CA/exam split).
@@ -215,10 +221,10 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                             </section>
 
                             {metrics.report_prep?.length > 0 && (
-                                <section className="card p-5">
+                                <section className="panel px-5 py-5">
                                     <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                        <h3 className="font-semibold text-slate-800">Report-card preparation</h3>
-                                        <Link href="/teacher/report-cards" className="text-xs text-blue-700 hover:underline">Open workspace →</Link>
+                                        <h3 className="panel-title">Report-card preparation</h3>
+                                        <Link href="/teacher/report-cards" className="panel-link">Open workspace →</Link>
                                     </div>
                                     <div className="space-y-3">
                                         {metrics.report_prep.map(row => (
@@ -237,8 +243,8 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                             )}
 
                             {metrics.class_teacher_extras?.length > 0 && (
-                                <section className="card p-5">
-                                    <h3 className="font-semibold text-slate-800 mb-3">Class teacher overview</h3>
+                                <section className="panel px-5 py-5">
+                                    <h3 className="panel-title mb-3">Class teacher overview</h3>
                                     <div className="space-y-4">
                                         {metrics.class_teacher_extras.map(row => (
                                             <div key={row.class_id} className="border-b border-slate-100 pb-4 last:border-0 last:pb-0">

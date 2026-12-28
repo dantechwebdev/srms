@@ -46,10 +46,10 @@ export function Alert({ type = 'info', children, onDismiss }) {
     }
 
     return (
-        <div className={`flex items-start gap-3 px-4 py-3 rounded-lg border text-sm ${styles[type]}`}>
+        <div role={type === 'error' ? 'alert' : 'status'} className={`flex items-start gap-3 px-4 py-3 rounded-[10px] border text-sm ${styles[type]}`}>
             <span className="flex-1">{children}</span>
             {onDismiss && (
-                <button onClick={onDismiss} className="opacity-60 hover:opacity-100 text-lg leading-none">
+                <button onClick={onDismiss} aria-label="Dismiss" className="flex h-8 w-8 items-center justify-center rounded-lg opacity-60 hover:opacity-100 text-lg leading-none">
                     ×
                 </button>
             )}
@@ -90,14 +90,14 @@ export function Spinner({ size = 'md' }) {
 export function EmptyState({ title, description, action }) {
     return (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-4">
-                <svg className="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full" style={{ background: 'var(--brand-soft)' }}>
+                <svg className="h-6 w-6 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                         d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                 </svg>
             </div>
-            <p className="font-medium text-slate-700 mb-1">{title}</p>
-            {description && <p className="text-sm text-slate-500 mb-4">{description}</p>}
+            <p className="mb-1 font-semibold text-slate-800">{title}</p>
+            {description && <p className="mb-5 max-w-sm text-sm leading-relaxed text-slate-500">{description}</p>}
             {action}
         </div>
     )
@@ -108,7 +108,7 @@ export function Pagination({ meta, onPageChange }) {
     if (!meta || meta.last_page <= 1) return null
 
     return (
-        <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-sm text-slate-600">
+        <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-slate-600" style={{ borderTop: '1px solid var(--line-soft)' }}>
             <span>
                 Showing {meta.from}–{meta.to} of {meta.total} records
             </span>
@@ -117,7 +117,9 @@ export function Pagination({ meta, onPageChange }) {
                     <button
                         key={page}
                         onClick={() => onPageChange(page)}
-                        className={`w-8 h-8 rounded-lg text-xs font-medium transition-colors
+                        aria-current={page === meta.current_page ? 'page' : undefined}
+                        aria-label={`Page ${page}`}
+                        className={`h-9 min-w-9 rounded-lg px-2 text-xs font-medium transition-colors tnum
                             ${page === meta.current_page
                                 ? 'bg-blue-700 text-white'
                                 : 'hover:bg-slate-100 text-slate-600'
@@ -127,7 +129,7 @@ export function Pagination({ meta, onPageChange }) {
                     </button>
                 ))}
             </div>
-        </div>
+        </nav>
     )
 }
 
@@ -135,8 +137,9 @@ export function Pagination({ meta, onPageChange }) {
 export function ConfirmModal({ open, title, message, confirmLabel = 'Confirm', onConfirm, onCancel, dangerous }) {
     if (!open) return null
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="card w-full max-w-md p-6 shadow-lg">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="presentation" onClick={onCancel}>
+            <div role="alertdialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+                className="panel w-full max-w-md p-6" style={{ boxShadow: 'var(--shadow-pop)' }}>
                 <h3 className="text-base font-semibold text-slate-900 mb-2">{title}</h3>
                 <p className="text-sm text-slate-600 mb-6">{message}</p>
                 <div className="flex gap-3 justify-end">

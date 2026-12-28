@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
+import { Panel, Ring } from '../../components/dashboard/MetricSections'
 
 export default function StudentDashboard({ student, report_cards, attendance }) {
     const attColor = attendance?.percentage >= 90
@@ -12,14 +13,12 @@ export default function StudentDashboard({ student, report_cards, attendance }) 
         <>
             <Head title="My Portal" />
             <AdminLayout title="My Portal">
-                <div className="max-w-2xl space-y-5">
+                <div className="max-w-3xl space-y-5">
                     {/* Profile card */}
                     {student ? (
-                        <div className="card p-5 flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-                                <span className="text-blue-700 font-bold text-lg">
-                                    {student.first_name?.[0]}{student.last_name?.[0]}
-                                </span>
+                        <div className="panel flex items-center gap-4 px-5 py-5">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold text-white" style={{ background: 'var(--ink-800)' }}>
+                                {student.first_name?.[0]}{student.last_name?.[0]}
                             </div>
                             <div>
                                 <h2 className="font-semibold text-slate-900">{student.full_name}</h2>
@@ -38,34 +37,22 @@ export default function StudentDashboard({ student, report_cards, attendance }) 
 
                     {/* Attendance summary */}
                     {attendance && (
-                        <div className="card p-5">
-                            <h3 className="font-semibold text-slate-800 mb-4">Attendance (Last 90 Days)</h3>
-                            <div className="grid grid-cols-4 gap-4 text-center">
-                                <div>
-                                    <p className={`text-2xl font-bold ${attColor}`}>
-                                        {attendance.percentage !== null ? `${attendance.percentage}%` : '—'}
-                                    </p>
-                                    <p className="text-xs text-slate-500 mt-1">Attendance Rate</p>
-                                </div>
-                                <div>
-                                    <p className="text-2xl font-bold text-green-700">{attendance.present}</p>
-                                    <p className="text-xs text-slate-500 mt-1">Days Present</p>
-                                </div>
-                                <div>
-                                    <p className="text-2xl font-bold text-red-600">{attendance.absent}</p>
-                                    <p className="text-xs text-slate-500 mt-1">Days Absent</p>
-                                </div>
-                                <div>
-                                    <p className="text-2xl font-bold text-slate-700">{attendance.total}</p>
-                                    <p className="text-xs text-slate-500 mt-1">Total Days</p>
-                                </div>
+                        <div className="panel px-5 py-5">
+                            <h3 className="panel-title mb-4">Attendance</h3>
+                            <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
+                                <Ring percent={attendance.percentage} label="Attendance rate" sub="Last 90 days" />
+                                <dl className="grid flex-1 grid-cols-3 gap-4">
+                                    <div><dt className="kpi-label">Days present</dt><dd className="kpi-value !text-xl text-green-700">{attendance.present}</dd></div>
+                                    <div><dt className="kpi-label">Days absent</dt><dd className="kpi-value !text-xl text-red-700">{attendance.absent}</dd></div>
+                                    <div><dt className="kpi-label">Total days</dt><dd className="kpi-value !text-xl">{attendance.total}</dd></div>
+                                </dl>
                             </div>
                         </div>
                     )}
 
                     {/* Report cards */}
-                    <div className="card p-5">
-                        <h3 className="font-semibold text-slate-800 mb-4">My Report Cards</h3>
+                    <div className="panel px-5 py-5">
+                        <h3 className="panel-title mb-4">My Report Cards</h3>
 
                         {!report_cards?.length ? (
                             <p className="text-sm text-slate-500">
@@ -75,7 +62,7 @@ export default function StudentDashboard({ student, report_cards, attendance }) 
                             <div className="space-y-3">
                                 {report_cards.map(card => (
                                     <div key={card.id}
-                                        className="flex items-center justify-between px-4 py-3 bg-slate-50 rounded-lg border border-slate-100">
+                                        className="flex items-center justify-between px-4 py-3 rounded-[10px] border border-slate-100">
                                         <div>
                                             <p className="text-sm font-medium text-slate-800">
                                                 {card.exam_session?.name}
@@ -102,7 +89,7 @@ export default function StudentDashboard({ student, report_cards, attendance }) 
                             <p className="text-xs text-slate-500 mb-2">
                                 To view a report card, use the PIN provided by your school.
                             </p>
-                            <Link href="/portal/pin" className="btn-secondary text-sm">
+                            <Link href="/portal/pin" className="btn-primary btn-sm">
                                 Enter PIN to View Report Card →
                             </Link>
                         </div>
