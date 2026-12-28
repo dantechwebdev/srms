@@ -17,8 +17,9 @@ export default function NurseryObservations({ classes = [], students = [], obser
     })
 
     const changeClass = (value) => {
+        setEditingId(null)
+        form.reset()
         form.setData('class_id', value)
-        form.setData('student_id', '')
         router.get(urls.index, { class_id: value }, { preserveState: true, preserveScroll: true })
     }
     const clearForm = () => {
