@@ -16,7 +16,16 @@ export default function NurseryObservations({ classes = [], students = [], obser
         public_summary: '',
     })
 
-    const changeClass = (value) => router.get(urls.index, { class_id: value }, { preserveState: true, preserveScroll: true })
+    const changeClass = (value) => {
+        form.setData('class_id', value)
+        form.setData('student_id', '')
+        router.get(urls.index, { class_id: value }, { preserveState: true, preserveScroll: true })
+    }
+    const clearForm = () => {
+        setEditingId(null)
+        form.reset()
+        form.setData('class_id', selected_class_id ?? '')
+    }
     const startEditing = (item) => {
         setEditingId(item.id)
         form.setData({
@@ -33,7 +42,7 @@ export default function NurseryObservations({ classes = [], students = [], obser
     }
     const save = (event) => {
         event.preventDefault()
-        const options = { preserveScroll: true, onSuccess: () => { setEditingId(null); form.reset('student_id', 'learning_area', 'observation', 'strengths', 'next_steps', 'private_notes', 'public_summary') } }
+        const options = { preserveScroll: true, onSuccess: () => { setEditingId(null); form.reset('student_id', 'learning_area', 'observation', 'strengths', 'next_steps', 'private_notes', 'public_summary'); form.setData('class_id', selected_class_id ?? '') } }
         if (editingId) form.put(`/teacher/nursery-observations/${editingId}`, options)
         else form.post(urls.store, options)
     }
@@ -103,7 +112,7 @@ export default function NurseryObservations({ classes = [], students = [], obser
                             </label>
                             <div className="flex flex-wrap items-center gap-3">
                                 <button type="submit" disabled={form.processing} className="btn-primary">{form.processing ? 'Saving…' : editingId ? 'Save revision as private draft' : 'Save private draft'}</button>
-                                <button type="button" onClick={() => { setEditingId(null); form.reset() }} className="btn-secondary">{editingId ? 'Cancel revision' : 'Clear form'}</button>
+                                <button type="button" onClick={clearForm} className="btn-secondary">{editingId ? 'Cancel revision' : 'Clear form'}</button>
                             </div>
                         </form>
                     )}
