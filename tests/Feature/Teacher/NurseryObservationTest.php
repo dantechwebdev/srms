@@ -124,8 +124,8 @@ class NurseryObservationTest extends TestCase
                 ->has('developmental_reports', 1)
                 ->where('developmental_reports.0.public_summary', $payload['public_summary'])
                 ->where('developmental_reports.0', fn ($report) =>
-                    ! array_key_exists('private_notes', $report)
-                    && ! array_key_exists('observation', $report)
+                    ! collect($report)->has('private_notes')
+                    && ! collect($report)->has('observation')
                 ));
     }
 
