@@ -25,7 +25,7 @@ class TeacherDashboardController extends Controller
         $currentSession = AcademicSession::current()->first();
         $currentAssignments = $teacher && $currentSession
             ? TeacherAssignment::query()
-                ->with(['schoolClass:id,name,section', 'subject:id,name,code', 'term:id,name', 'stream:id,name'])
+                ->with(['schoolClass:id,name,section,school_level_id', 'schoolClass.schoolLevel:id,code,name', 'subject:id,name,code', 'term:id,name', 'stream:id,name'])
                 ->where('teacher_id', $teacher->id)
                 ->where('academic_session_id', $currentSession->id)
                 ->where('is_active', true)
@@ -35,8 +35,33 @@ class TeacherDashboardController extends Controller
             : collect();
 
         $classes = $teacher
-            ? $teacher->classes()->with('streams')->get()
+            ? $teacher->classes()->with(['streams', 'schoolLevel:id,code,name'])->get()
             : collect();
+
+        // The teacher workspace adapts to the levels represented in the
+        // teacher's actual class assignments. A teacher assigned across
+        // levels keeps one account, with the level context made explicit.
+        $schoolLevels = $classes->pluck('schoolLevel')
+            ->filter()
+            ->unique('id')
+            ->values();
+        $levelCodes = $schoolLevels->pluck('code')->map(fn ($code) => strtolower((string) $code));
+        $singleLevelCode = $levelCodes->count() === 1 ? $levelCodes->first() : null;
+        $portalContext = [
+            'levels' => $schoolLevels->map(fn ($level) => [
+                'id' => $level->id,
+                'code' => strtolower((string) $level->code),
+                'name' => $level->name,
+            ])->all(),
+            'level_code' => $singleLevelCode,
+            'workspace_label' => match ($singleLevelCode) {
+                'nursery' => 'Early Years Teacher Workspace',
+                'primary' => 'Primary Teacher Workspace',
+                'secondary' => 'Secondary Teacher Workspace',
+                default => 'Teaching Workspace',
+            },
+            'learner_term' => in_array($singleLevelCode, ['nursery', 'primary'], true) ? 'pupil' : 'student',
+        ];
 
         // Only class teachers may take attendance. Do not advertise
         // attendance actions for ordinary subject-teacher assignments.
@@ -61,6 +86,7 @@ class TeacherDashboardController extends Controller
 
         return Inertia::render('Teacher/Dashboard', [
             'teacher' => $teacher,
+            'portal_context' => $portalContext,
             'current_session' => $currentSession?->only(['id', 'name']),
             'current_assignments' => $currentAssignments,
             'classes' => $classes,
