@@ -19,6 +19,7 @@ class StudentDashboardController extends Controller
         if (! $student) {
             return Inertia::render('Student/Dashboard', [
                 'student'      => null,
+                'portal_context' => ['level_code' => null, 'level_name' => null, 'learner_term' => 'student'],
                 'report_cards' => [],
                 'attendance'   => null,
                 'sessions'     => [],
@@ -52,7 +53,12 @@ class StudentDashboardController extends Controller
         ];
 
         return Inertia::render('Student/Dashboard', [
-            'student'      => $student->load(['class', 'stream']),
+            'student'      => $student->load(['schoolLevel', 'class.schoolLevel', 'stream']),
+            'portal_context' => [
+                'level_code' => strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? '')),
+                'level_name' => $student->schoolLevel?->name ?? $student->class?->schoolLevel?->name,
+                'learner_term' => in_array(strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? '')), ['nursery', 'primary'], true) ? 'pupil' : 'student',
+            ],
             'report_cards' => $reportCards,
             'attendance'   => $attendance,
         ]);
