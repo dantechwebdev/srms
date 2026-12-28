@@ -41,7 +41,8 @@ class TeacherDashboardController extends Controller
         // The teacher workspace adapts to the levels represented in the
         // teacher's actual class assignments. A teacher assigned across
         // levels keeps one account, with the level context made explicit.
-        $schoolLevels = $classes->pluck('schoolLevel')
+        $assignedClasses = $classes->concat($currentAssignments->pluck('schoolClass'))->filter();
+        $schoolLevels = $assignedClasses->pluck('schoolLevel')
             ->filter()
             ->unique('id')
             ->values();
