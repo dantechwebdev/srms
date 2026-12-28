@@ -159,6 +159,160 @@ class LevelModuleService
         );
     }
 
+
+    /**
+     * Issue the ONE initial bootstrap login credential: an administrator
+     * account with no level yet. The system does not know which level it
+     * will administer; the holder chooses exactly one level at first
+     * login and it locks to the account until deletion.
+     *
+     * Rules: refused while another bootstrap credential is pending, and
+     * refused once any module administrator exists, unless $force (server
+     * operator recovery). Returns [user, temporaryPassword|null] — the
+     * password is generated (and returned for one-time display) only
+     * when the caller did not supply one; existing passwords are never
+     * read back.
+     *
+     * @return array{0: User, 1: ?string}
+     */
+    public function issueBootstrapAdministrator(
+        string $name,
+        string $email,
+        ?string $password = null,
+        bool $force = false,
+    ): array {
+        $email = Str::lower(trim($email));
+
+        if (! $force) {
+            if (User::whereNotNull('bootstrap_pending_at')->exists()) {
+                throw ValidationException::withMessages([
+                    'email' => 'A bootstrap administrator credential is already pending first-login level selection.',
+                ]);
+            }
+            if (User::where('role', UserRole::LevelAdmin)->whereNotNull('school_level_id')->exists()) {
+                throw ValidationException::withMessages([
+                    'email' => 'Module administrators already exist; provision further administrators inside their module, or use operator recovery (--force).',
+                ]);
+            }
+        }
+
+        if (User::where('email', $email)->exists()) {
+            throw ValidationException::withMessages([
+                'email' => "An account already exists for {$email}.",
+            ]);
+        }
+
+        $temporaryPassword = $password === null ? Str::random(24) : null;
+
+        $user = User::create([
+            'name' => trim($name),
+            'email' => $email,
+            'login_id' => $this->generateBootstrapLoginId(),
+            'school_level_id' => null,
+            'bootstrap_pending_at' => now(),
+            'password' => Hash::make($password ?? $temporaryPassword),
+            'role' => UserRole::LevelAdmin,
+            'is_active' => true,
+            'force_password_change' => true,
+        ]);
+
+        app(SharedSettingsService::class)->audit('bootstrap.credential_issued', $user, [
+            'email' => $email,
+            'forced' => $force,
+        ]);
+
+        return [$user, $temporaryPassword];
+    }
+
+    /**
+     * First-login level selection. Locks exactly one level to the
+     * bootstrap account permanently: initializes the module if needed,
+     * otherwise joins it as an additional administrator. A second call
+     * (tampering, replay) is refused — there is no switch path; only
+     * deleting the account removes the lock.
+     */
+    public function chooseLevelForBootstrap(User $user, string $levelCode): User
+    {
+        if (! LevelModule::isValidCode($levelCode)) {
+            throw ValidationException::withMessages([
+                'level_code' => 'Choose exactly one school level: Nursery, Primary or Secondary.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($user, $levelCode): User {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if (! $user->isBootstrapAdministrator()) {
+                throw ValidationException::withMessages([
+                    'level_code' => 'Your school level is already set and cannot be changed.',
+                ]);
+            }
+
+            $level = $this->levelRow($levelCode);
+            $wasInitialized = $level->isInitialized();
+
+            $user->forceFill([
+                'school_level_id' => $level->id,
+                'bootstrap_pending_at' => null,
+                'login_id' => $this->generateLoginId($level),
+                'account_activated_at' => $user->account_activated_at ?? now(),
+            ])->save();
+
+            // Idempotent: initializes an untouched module, leaves an
+            // existing module (and its other administrators) intact.
+            $this->initialize($level, $user);
+
+            app(SharedSettingsService::class)->audit('bootstrap.level_chosen', $user, [
+                'level' => $level->code,
+                'joined_existing_module' => $wasInitialized,
+            ]);
+
+            return $user->refresh();
+        });
+    }
+
+    /**
+     * Operator recovery: return an existing administrator account to
+     * bootstrap state so its holder re-experiences first-login level
+     * selection. Clears the level lock; the account holds no workspace
+     * until a level is chosen again. Password is kept unless a new
+     * temporary one is requested (returned for one-time display).
+     */
+    public function resetToBootstrap(User $user, bool $forcePasswordChange = true, bool $resetPassword = false): ?string
+    {
+        if ($user->role !== UserRole::LevelAdmin && $user->role !== UserRole::Admin) {
+            throw ValidationException::withMessages([
+                'account' => 'Only an administrator account can be reset to bootstrap state.',
+            ]);
+        }
+
+        $temporaryPassword = $resetPassword ? Str::random(24) : null;
+
+        $user->forceFill([
+            'role' => UserRole::LevelAdmin,
+            'school_level_id' => null,
+            'bootstrap_pending_at' => now(),
+            'is_active' => true,
+            'force_password_change' => $forcePasswordChange || $resetPassword,
+            ...($resetPassword ? ['password' => Hash::make($temporaryPassword)] : []),
+        ])->save();
+
+        app(SharedSettingsService::class)->audit('bootstrap.account_reset', $user, [
+            'email' => $user->email,
+        ]);
+
+        return $temporaryPassword;
+    }
+
+    private function generateBootstrapLoginId(): string
+    {
+        do {
+            $loginId = 'SRM-ADMIN-'.Str::upper(Str::random(8));
+        } while (User::where('login_id', $loginId)->exists());
+
+        return $loginId;
+    }
+
     public function levelRow(string $code): SchoolLevel
     {
         return SchoolLevel::query()->lockForUpdate()->firstOrCreate(

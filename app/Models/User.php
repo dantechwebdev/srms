@@ -35,6 +35,7 @@ class User extends Authenticatable
         'last_login_at',
         'force_password_change',
         'setup_prompt_dismissed_at',
+        'bootstrap_pending_at',
     ];
 
     protected $hidden = [
@@ -50,6 +51,7 @@ class User extends Authenticatable
             'account_activated_at' => 'datetime',
             'last_login_at'     => 'datetime',
             'setup_prompt_dismissed_at' => 'datetime',
+            'bootstrap_pending_at' => 'datetime',
             'password'          => 'hashed',
             'is_active'         => 'boolean',
             'force_password_change' => 'boolean',
@@ -119,6 +121,19 @@ class User extends Authenticatable
     public function getIsAdminAttribute(): bool
     {
         return $this->role === UserRole::LevelAdmin && $this->school_level_id !== null;
+    }
+
+    /**
+     * Bootstrap administrator: the system issued this login credential
+     * before knowing its level. Until first-login level selection the
+     * account has no workspace; afterwards school_level_id is locked
+     * for the life of the account.
+     */
+    public function isBootstrapAdministrator(): bool
+    {
+        return $this->role === UserRole::LevelAdmin
+            && $this->school_level_id === null
+            && $this->bootstrap_pending_at !== null;
     }
 
     public function getIsLevelAdminAttribute(): bool

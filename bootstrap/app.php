@@ -4,6 +4,7 @@ use App\Http\Middleware\AuthenticateProvider;
 use App\Http\Middleware\AuthenticatePublicApiKey;
 use App\Http\Middleware\EnforceServiceStatus;
 use App\Http\Middleware\EnsureActiveUser;
+use App\Http\Middleware\EnsureBootstrapLevelChosen;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\SecurityHeaders;
@@ -37,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SecurityHeaders::class,
             EnsureActiveUser::class,
+            EnsureBootstrapLevelChosen::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
 

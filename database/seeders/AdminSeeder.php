@@ -2,17 +2,22 @@
 
 namespace Database\Seeders;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\LevelModuleService;
-use App\Support\LevelModule;
 use Illuminate\Database\Seeder;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
- * Seeds the first administrator of ONE level module (SRMS_ADMIN_LEVEL,
- * default primary) and initializes that module. There is no central
- * Super Admin seed: other levels are registered separately by their
- * own administrators.
+ * Seeds the ONE initial bootstrap administrator credential.
+ *
+ * The system does not know which level this account will administer:
+ * SRMS_ADMIN_EMAIL / SRMS_ADMIN_PASSWORD issue the login credential,
+ * and at first login the holder changes the password and chooses
+ * exactly one level (Nursery, Primary or Secondary), which locks to
+ * the account until deletion. No central Super Admin is seeded and no
+ * level is pre-assigned. Skipped when any administrator already exists.
  */
 class AdminSeeder extends Seeder
 {
@@ -20,31 +25,31 @@ class AdminSeeder extends Seeder
     {
         $email = env('SRMS_ADMIN_EMAIL', 'admin@example.com');
         $password = env('SRMS_ADMIN_PASSWORD');
-        $levelCode = env('SRMS_ADMIN_LEVEL', 'primary');
 
-        if (! LevelModule::isValidCode($levelCode)) {
-            throw new RuntimeException('SRMS_ADMIN_LEVEL must be nursery, primary or secondary.');
-        }
-
-        if (User::where('email', $email)->exists()) {
-            $this->command?->info("Module administrator already exists: {$email}");
+        if (User::where('role', UserRole::LevelAdmin)->exists()) {
+            $this->command?->info('An administrator already exists; bootstrap credential not issued.');
             return;
         }
 
         if (app()->environment('production') && blank($password)) {
             throw new RuntimeException(
-                'Set SRMS_ADMIN_PASSWORD in the production environment before creating the initial module administrator.'
+                'Set SRMS_ADMIN_PASSWORD in the production environment before issuing the initial bootstrap administrator credential.'
             );
         }
 
-        $user = app(LevelModuleService::class)->registerAdministrator(
-            name: 'Module Administrator',
-            email: $email,
-            password: filled($password) ? $password : 'Admin@12345',
-            levelCode: $levelCode,
-        );
+        try {
+            [$user] = app(LevelModuleService::class)->issueBootstrapAdministrator(
+                name: 'Administrator',
+                email: $email,
+                password: $password ?: 'Admin@12345',
+            );
+        } catch (ValidationException $e) {
+            $this->command?->warn(collect($e->errors())->flatten()->first());
+            return;
+        }
 
-        $this->command?->info("{$user->schoolLevel->name} module administrator created: {$email}");
+        $this->command?->info("Bootstrap administrator credential issued: {$user->email} (login ID {$user->login_id}).");
+        $this->command?->info('First login: change the password, then choose exactly one school level.');
 
         if (! app()->environment('production')) {
             $this->command?->warn('Local development password: Admin@12345. Change it before using real school data.');

@@ -48,6 +48,7 @@ use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\ChooseLevelController;
 use App\Http\Middleware\EnforceServiceStatus;
 use App\Http\Middleware\EnsureLevelModule;
 use App\Http\Middleware\ForcePasswordChange;
@@ -92,6 +93,14 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
+
+    // First-login level selection for a bootstrap administrator: the
+    // one place a level is chosen for an issued credential. Locked
+    // server-side afterwards; no switch route exists.
+    Route::get('/choose-level', [ChooseLevelController::class, 'create'])->name('auth.level.choose');
+    Route::post('/choose-level', [ChooseLevelController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('auth.level.choose.submit');
 
     Route::get('/change-password', [AuthController::class, 'showChangePassword'])->name('auth.password.change');
     Route::post('/change-password', [AuthController::class, 'changePassword'])->name('auth.password.change.submit');

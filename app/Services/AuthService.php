@@ -72,7 +72,9 @@ class AuthService
     {
         return match ($user->role) {
             UserRole::Admin => route('auth.login'),
-            UserRole::LevelAdmin => route('level-admin.dashboard'),
+            UserRole::LevelAdmin => $user->isBootstrapAdministrator()
+                ? route('auth.level.choose')
+                : route('level-admin.dashboard'),
             UserRole::Teacher => route('teacher.dashboard'),
             UserRole::Student => route('student.dashboard'),
             UserRole::Parent => route('auth.login'),

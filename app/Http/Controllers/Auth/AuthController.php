@@ -71,6 +71,11 @@ class AuthController extends Controller
             $data['recovery_contact'] ?? null,
         );
 
+        if ($request->user()->isBootstrapAdministrator()) {
+            return redirect()->route('auth.level.choose')
+                ->with('success', 'Password updated. Now choose your school level — it will be locked to your account.');
+        }
+
         return redirect()->intended($this->authService->redirectRoute($request->user()))
             ->with('success', 'Account activated. Password updated and recovery contact saved. The recovery contact is not verified yet.');
     }

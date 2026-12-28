@@ -119,6 +119,44 @@ installation/database. Existing modules and records are untouched, and the
 new module receives no access to them. Shared school identity/branding may
 be reused; records and authority remain level-scoped.
 
+
+### Bootstrap credential and first-login level selection
+
+The system can issue ONE initial login credential without knowing which
+level it will administer. A bootstrap account is a `level_admin` with
+`school_level_id = null` and `bootstrap_pending_at` set
+(`User::isBootstrapAdministrator()`).
+
+- Issuance: `AdminSeeder` (`SRMS_ADMIN_EMAIL` / `SRMS_ADMIN_PASSWORD`,
+  no level pre-assigned) or `php artisan srms:issue-bootstrap-admin`
+  (generated temporary password shown once). Issuance is refused while
+  another bootstrap credential is pending or any module administrator
+  exists, unless `--force` (server-operator recovery). Audited
+  (`bootstrap.credential_issued`); existing passwords are never read back.
+- First login order: forced password change first, then the level-choice
+  screen (`/choose-level`). `EnsureBootstrapLevelChosen` middleware
+  confines the account to password change, level choice and logout —
+  no dashboard or operational route is reachable before choosing.
+- Selection: exactly one of Nursery/Primary/Secondary; multi-level
+  payloads are rejected in any shape. Choosing an uninitialized level
+  initializes that module (idempotent calendar/settings); choosing an
+  initialized level joins it as an additional administrator. The level
+  is written to `school_level_id`, `bootstrap_pending_at` is cleared,
+  a level-scoped login ID is issued, and the account routes to the
+  module Setup Wizard (optional/skippable). Audited
+  (`bootstrap.level_chosen`).
+- Lock: the chosen level persists for the life of the account. There is
+  no switch UI or endpoint; replaying the choice endpoint returns 403
+  and the service refuses a second selection. Only deleting the account
+  removes the lock. The one exception is operator recovery:
+  `php artisan srms:reset-to-bootstrap {email-or-id}` returns an
+  administrator to bootstrap state (level cleared, forced password
+  change unless `--keep-password`, optional `--reset-password` shown
+  once) so first-login selection runs again. Audited
+  (`bootstrap.account_reset`).
+- Assigned administrators never see the choice screen; public
+  registration is unchanged.
+
 ### Additional administrators
 
 Multiple administrators per module are supported. An existing module
