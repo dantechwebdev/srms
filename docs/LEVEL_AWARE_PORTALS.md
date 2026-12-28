@@ -22,7 +22,7 @@ Pupil experience:
 - Published progress information only where the backend supports it.
 - Avoid exposing secondary-school concepts such as subject periods, CA and examination entry as the primary experience.
 
-Important gap: SRMS must not label ordinary exam marks as developmental observations. Nursery observation and milestone records require their own explicit data model and workflow before those features can be presented as implemented.
+Important boundary: SRMS must not label ordinary exam marks as developmental observations. A dedicated observation workflow now exists; standardized milestone frameworks, school review/approval and term-level progress compilation remain future work.
 
 ### Primary
 
@@ -67,14 +67,18 @@ Student experience:
 - Teacher workspace headings and learner terminology adapt to the assigned level; cross-level teachers use neutral learner terminology.
 - Student dashboard receives the student's authoritative school-level context and uses pupil-facing or student-facing portal language.
 - Student portal orientation and published-report headings adapt to Nursery, Primary or Secondary.
-- Nursery pupil portals do not display exam-session report cards under a developmental-progress label; the PIN-based academic report-card action is also withheld until a dedicated Nursery reporting workflow exists.
+- Nursery teachers can record dated observations with a learning area, narrative, strengths, next steps, private teacher notes and a separate pupil-facing summary.
+- Observation access is restricted server-side to the teacher's assigned Nursery class-teacher classes. Primary and Secondary assignments cannot use the Nursery workflow.
+- Observations are saved as private drafts. A separate publish action is required before a pupil-facing summary appears in the pupil portal.
+- The pupil portal selects only published summaries and does not serialize private notes or the full teacher observation narrative.
+- Revising a published observation returns it to draft until the teacher republishes the updated summary.
+- Nursery pupil portals do not display exam-session report cards under a developmental-progress label; the academic report-card PIN action remains hidden for Nursery.
 - Class and assignment queries load the relevant SchoolLevel relation for these experiences.
-- These changes reuse existing data and workflows. They do not claim that Nursery developmental observations or milestones have been implemented.
 
 ## Next implementation phases
 
 1. Map every existing teacher/student route and page to Nursery, Primary and Secondary; identify generic workflows that are unsafe or confusing at each level.
-2. Define and implement Nursery learning observations, developmental milestones and progress reporting as explicit domain workflows, including permissions and tests.
+2. Extend Nursery observations with configurable developmental domains, milestone frameworks, term-level progress compilation and an appropriate school review/approval process.
 3. Refine Primary class-teacher and subject-assessment workflows without assuming all primary teachers have identical assignments.
 4. Refine Secondary subject-teacher, class-teacher, timetable and assessment workflows.
 5. Make dashboard metrics and action-centre items level-aware rather than combining unrelated responsibilities for cross-level teachers.
