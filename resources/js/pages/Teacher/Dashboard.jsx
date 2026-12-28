@@ -6,6 +6,19 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
     const learnerTerm = portal_context.learner_term ?? 'student'
     const learnerPlural = learnerTerm === 'pupil' ? 'pupils' : learnerTerm === 'learner' ? 'learners' : 'students'
     const levelNames = portal_context.levels?.map(level => level.name).filter(Boolean) ?? []
+    const groupByLevel = (items, getClass = item => item.school_class ?? item) => {
+        const groups = new Map()
+        ;(items ?? []).forEach(item => {
+            const schoolClass = getClass(item)
+            const level = schoolClass?.school_level
+            const key = level?.id ?? level?.code ?? 'unassigned'
+            if (!groups.has(key)) groups.set(key, { key, name: level?.name ?? 'Assigned classes', code: level?.code ?? null, items: [] })
+            groups.get(key).items.push(item)
+        })
+        return Array.from(groups.values())
+    }
+    const assignmentGroups = groupByLevel(current_assignments)
+    const classGroups = groupByLevel(classes)
     return (
         <>
             <Head title="Teacher Dashboard" />
@@ -45,18 +58,30 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                             </div>
                         </div>
                         {current_assignments.length ? (
-                            <div className="overflow-x-auto">
-                                <table className="table">
-                                    <thead><tr><th>Class</th><th>{portal_context.level_code === "nursery" ? "Class responsibility" : portal_context.level_code === "primary" ? "Teaching role" : "Role / Subject"}</th><th>Stream</th><th>Period</th></tr></thead>
-                                    <tbody>
-                                        {current_assignments.map(item => <tr key={item.id} >
-                                            <td >{item.school_class?.name}{item.school_class?.section && item.school_class.section !== 'general' ? ' · ' + item.school_class.section : ''}</td>
-                                            <td >{item.assignment_type === 'class_teacher' ? 'Class Teacher' : item.subject?.name}</td>
-                                            <td >{item.stream?.name ?? 'Whole class'}</td>
-                                            <td >{item.term?.name ?? 'Full session'}</td>
-                                        </tr>)}
-                                    </tbody>
-                                </table>
+                            <div className="space-y-5">
+                                {assignmentGroups.map(group => (
+                                    <div key={group.key}>
+                                        <div className="mb-2 flex items-center justify-between gap-2">
+                                            <h4 className="text-sm font-semibold text-slate-800">{group.name}</h4>
+                                            <span className="text-xs text-slate-400">{group.items.length} assignment{group.items.length === 1 ? '' : 's'}</span>
+                                        </div>
+                                        <div className="overflow-x-auto">
+                                            <table className="table">
+                                                <thead><tr><th>Class</th><th>{group.code === 'nursery' ? 'Class responsibility' : group.code === 'primary' ? 'Teaching responsibility' : 'Role / Subject'}</th><th>Stream</th><th>Period</th></tr></thead>
+                                                <tbody>
+                                                    {group.items.map(item => (
+                                                        <tr key={item.id}>
+                                                            <td>{item.school_class?.name}{item.school_class?.section && item.school_class.section !== 'general' ? ' · ' + item.school_class.section : ''}</td>
+                                                            <td>{item.assignment_type === 'class_teacher' ? 'Class Teacher' : item.subject?.name}</td>
+                                                            <td>{item.stream?.name ?? 'Whole class'}</td>
+                                                            <td>{item.term?.name ?? 'Full session'}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         ) : <p className="text-sm text-slate-500">No session-specific allocations have been recorded yet. Older class allocations may still appear under My Classes; ask your Level Admin to record your current-session assignments.</p>}
                     </section>
@@ -99,20 +124,21 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                             {classes?.length === 0 ? (
                                 <p className="text-sm text-slate-500">No classes assigned yet.</p>
                             ) : (
-                                <div className="space-y-2">
-                                    {classes.map(cls => (
-                                        <div key={cls.id} className="flex items-center justify-between px-3 py-2 rounded-[10px]">
-                                            <div>
-                                                <p className="text-sm font-medium text-slate-800">{cls.name}</p>
-                                                {cls.streams?.length > 0 && (
-                                                    <p className="text-xs text-slate-400">
-                                                        {cls.streams.map(s => s.name).join(', ')}
-                                                    </p>
-                                                )}
+                                <div className="space-y-4">
+                                    {classGroups.map(group => (
+                                        <div key={group.key}>
+                                            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{group.name}</p>
+                                            <div className="space-y-2">
+                                                {group.items.map(cls => (
+                                                    <div key={cls.id} className="flex items-center justify-between gap-3 rounded-[10px] px-3 py-2">
+                                                        <div>
+                                                            <p className="text-sm font-medium text-slate-800">{cls.name}</p>
+                                                            {cls.streams?.length > 0 && <p className="text-xs text-slate-400">{cls.streams.map(stream => stream.name).join(', ')}</p>}
+                                                        </div>
+                                                        {cls.pivot?.is_class_teacher && <span className="badge-blue text-xs">Class Teacher</span>}
+                                                    </div>
+                                                ))}
                                             </div>
-                                            {cls.pivot?.is_class_teacher && (
-                                                <span className="badge-blue text-xs">Class Teacher</span>
-                                            )}
                                         </div>
                                     ))}
                                 </div>
@@ -194,11 +220,11 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
 
                             <section className="panel px-5 py-5">
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                    <h3 className="panel-title">{portal_context.level_code === "secondary" ? "Subject assessment progress — current term" : "Learning assessment progress — current term"}</h3>
+                                    <h3 className="panel-title">{portal_context.level_code === "secondary" ? "Subject assessment progress — current term" : "Recorded assessment progress — current term"}</h3>
                                     <Link href="/teacher/results" className="panel-link">Enter / resume marks →</Link>
                                 </div>
                                 <p className="text-xs text-slate-500 mb-3">
-                                    One score per {learnerTerm} per exam session (no separate CA/exam split).
+                                    One recorded score per learner per exam session (no separate CA/exam split).
                                     Draft marks save as you go and can be resumed; submitting locks them for review.
                                     {' '}{metrics.assessment_totals.entered}/{metrics.assessment_totals.expected} entered
                                     · {metrics.assessment_totals.missing} missing.
