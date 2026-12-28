@@ -6,6 +6,12 @@ export default function StudentDashboard({ student, report_cards, attendance, po
     const learnerTerm = portal_context.learner_term ?? 'student'
     const learnerLabel = learnerTerm === 'pupil' ? 'Pupil Portal' : 'Student Portal'
     const levelCode = portal_context.level_code
+    const learnerProfileLabel = learnerTerm === 'pupil' ? 'Pupil profile' : 'Student profile'
+    const reportHeading = levelCode === 'nursery'
+        ? 'Published progress reports'
+        : levelCode === 'primary'
+            ? 'My school reports'
+            : 'My report cards'
     const attColor = attendance?.percentage >= 90
         ? 'text-green-700'
         : attendance?.percentage >= 75
@@ -17,6 +23,7 @@ export default function StudentDashboard({ student, report_cards, attendance, po
             <Head title={learnerLabel} />
             <AdminLayout title={learnerLabel}>
                 <div className="max-w-3xl space-y-5">
+                    <p className="eyebrow">{portal_context.level_name ?? (levelCode === 'nursery' ? 'Nursery' : levelCode === 'primary' ? 'Primary' : levelCode === 'secondary' ? 'Secondary' : 'School')} · {learnerProfileLabel}</p>
                     {/* Profile card */}
                     {student ? (
                         <div className="panel flex items-center gap-4 px-5 py-5">
@@ -58,11 +65,11 @@ export default function StudentDashboard({ student, report_cards, attendance, po
 
                     {/* Report cards */}
                     <div className="panel px-5 py-5">
-                        <h3 className="panel-title mb-4">{levelCode === "nursery" ? "My Learning Progress" : "My Report Cards"}</h3>
+                        <h3 className="panel-title mb-4">{reportHeading}</h3>
 
                         {!report_cards?.length ? (
                             <p className="text-sm text-slate-500">
-                                No published academic reports yet. Check back when your school has published your progress report.
+                                No published reports are available yet. Your school will display them here when they are released.
                             </p>
                         ) : (
                             <div className="space-y-3">
@@ -93,7 +100,7 @@ export default function StudentDashboard({ student, report_cards, attendance, po
 
                         <div className="mt-4 pt-4 border-t border-slate-100">
                             <p className="text-xs text-slate-500 mb-2">
-                                To view a report card, use the PIN provided by your school.
+                                Use the report PIN provided by your school to open a published report.
                             </p>
                             <Link href="/portal/pin" className="btn-primary btn-sm">
                                 Enter PIN to View Report Card →
