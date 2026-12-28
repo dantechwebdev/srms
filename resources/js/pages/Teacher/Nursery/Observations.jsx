@@ -30,7 +30,6 @@ export default function NurseryObservations({ classes = [], students = [], obser
             private_notes: item.private_notes ?? '',
             public_summary: item.public_summary ?? '',
         })
-        window.scrollTo?.({ top: 0, behavior: 'smooth' })
     }
     const save = (event) => {
         event.preventDefault()
