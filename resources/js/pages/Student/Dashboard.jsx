@@ -2,7 +2,10 @@ import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { Panel, Ring } from '../../components/dashboard/MetricSections'
 
-export default function StudentDashboard({ student, report_cards, attendance }) {
+export default function StudentDashboard({ student, report_cards, attendance, portal_context = {} }) {
+    const learnerTerm = portal_context.learner_term ?? 'student'
+    const learnerLabel = learnerTerm === 'pupil' ? 'Pupil Portal' : 'Student Portal'
+    const levelCode = portal_context.level_code
     const attColor = attendance?.percentage >= 90
         ? 'text-green-700'
         : attendance?.percentage >= 75
@@ -11,8 +14,8 @@ export default function StudentDashboard({ student, report_cards, attendance }) 
 
     return (
         <>
-            <Head title="My Portal" />
-            <AdminLayout title="My Portal">
+            <Head title={learnerLabel} />
+            <AdminLayout title={learnerLabel}>
                 <div className="max-w-3xl space-y-5">
                     {/* Profile card */}
                     {student ? (
@@ -21,7 +24,10 @@ export default function StudentDashboard({ student, report_cards, attendance }) 
                                 {student.first_name?.[0]}{student.last_name?.[0]}
                             </div>
                             <div>
-                                <h2 className="font-semibold text-slate-900">{student.full_name}</h2>
+                                <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{portal_context.level_name ?? (levelCode === 'nursery' ? 'Nursery' : levelCode === 'primary' ? 'Primary' : levelCode === 'secondary' ? 'Secondary' : 'School')}</p>
+                                    <h2 className="font-semibold text-slate-900">{student.full_name}</h2>
+                                </div>
                                 <p className="text-sm text-slate-500 font-mono">{student.admission_number}</p>
                                 <p className="text-sm text-slate-500">
                                     {student.class?.name ?? '—'}
@@ -52,11 +58,11 @@ export default function StudentDashboard({ student, report_cards, attendance }) 
 
                     {/* Report cards */}
                     <div className="panel px-5 py-5">
-                        <h3 className="panel-title mb-4">My Report Cards</h3>
+                        <h3 className="panel-title mb-4">{levelCode === "nursery" ? "My Learning Progress" : "My Report Cards"}</h3>
 
                         {!report_cards?.length ? (
                             <p className="text-sm text-slate-500">
-                                No published report cards yet. Check back after your exams are processed.
+                                No published academic reports yet. Check back when your school has published your progress report.
                             </p>
                         ) : (
                             <div className="space-y-3">
