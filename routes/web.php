@@ -28,6 +28,7 @@ use App\Http\Controllers\LevelAdmin\SetupController as LevelAdminSetupController
 use App\Http\Controllers\OpsReviewController;
 use App\Http\Controllers\Teacher\OpsController as TeacherOpsController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
+use App\Http\Controllers\Teacher\NurseryObservationController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\AcademicCalendarController;
@@ -354,6 +355,12 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
     ->name('teacher.')
     ->group(function () {
         Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
+
+        // Nursery learning observations: class-teacher-only and Nursery-only.
+        Route::get('/nursery-observations', [NurseryObservationController::class, 'index'])->name('nursery-observations.index');
+        Route::post('/nursery-observations', [NurseryObservationController::class, 'store'])->name('nursery-observations.store');
+        Route::put('/nursery-observations/{observation}', [NurseryObservationController::class, 'update'])->name('nursery-observations.update');
+        Route::post('/nursery-observations/{observation}/publish', [NurseryObservationController::class, 'publish'])->name('nursery-observations.publish');
 
         // Attendance — class teachers only, per class (TeacherAccessService).
         Route::prefix('attendance')->name('attendance.')->group(function () {
