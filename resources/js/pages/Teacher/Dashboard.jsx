@@ -110,8 +110,11 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                             href={`/teacher/attendance?class_id=${cls.id}&date=${new Date().toISOString().split('T')[0]}`}
                                             className="flex items-center justify-between px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors"
                                         >
-                                            <span className="text-sm font-medium text-amber-800">{cls.name}</span>
-                                            <span className="text-xs text-amber-600">Mark attendance →</span>
+                                            <span>
+                                                <span className="block text-sm font-medium text-amber-800">{cls.name}</span>
+                                                {cls.school_level?.name && <span className="block text-[11px] text-amber-700">{cls.school_level.name}</span>}
+                                            </span>
+                                            <span className="text-xs text-amber-600">Mark {['nursery', 'primary'].includes(cls.school_level?.code) ? 'pupil' : 'student'} attendance →</span>
                                         </Link>
                                     ))}
                                 </div>
