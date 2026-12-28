@@ -328,6 +328,36 @@ class DashboardScopeTest extends TestCase
                 ->where('student.school_level.code', 'primary'));
     }
 
+    public function test_nursery_student_portal_does_not_label_exam_report_cards_as_developmental_progress(): void
+    {
+        $nursery = SchoolLevel::where('code', 'nursery')->firstOrFail();
+        $nurseryClass = SchoolClass::factory()->create([
+            'name' => 'Nursery 2',
+            'school_level_id' => $nursery->id,
+            'section' => 'general',
+        ]);
+        $student = Student::factory()->create([
+            'class_id' => $nurseryClass->id,
+            'school_level_id' => $nursery->id,
+            'status' => 'active',
+            'admission_date' => today()->subDays(30),
+        ]);
+        $studentUser = User::factory()->create([
+            'role' => UserRole::Student,
+            'is_active' => true,
+            'force_password_change' => false,
+        ]);
+        $student->update(['user_id' => $studentUser->id]);
+
+        $this->actingAs($studentUser)->get('/portal/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Student/Dashboard')
+                ->where('portal_context.level_code', 'nursery')
+                ->where('portal_context.learner_term', 'pupil')
+                ->where('report_cards', []));
+    }
+
     public function test_dashboards_reject_other_roles(): void
     {
         $this->actingAs($this->teacherUser)->get('/admin/dashboard')->assertForbidden();
