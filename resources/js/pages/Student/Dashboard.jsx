@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { Panel, Ring } from '../../components/dashboard/MetricSections'
 
-export default function StudentDashboard({ student, report_cards, attendance, portal_context = {} }) {
+export default function StudentDashboard({ student, report_cards, developmental_reports = [], attendance, portal_context = {} }) {
     const learnerTerm = portal_context.learner_term ?? 'student'
     const learnerLabel = learnerTerm === 'pupil' ? 'Pupil Portal' : 'Student Portal'
     const levelCode = portal_context.level_code
@@ -71,54 +71,56 @@ export default function StudentDashboard({ student, report_cards, attendance, po
                         </div>
                     )}
 
-                    {/* Report cards */}
-                    <div className="panel px-5 py-5">
-                        <h3 className="panel-title mb-4">{reportHeading}</h3>
-
-                        {!report_cards?.length ? (
-                            <p className="text-sm text-slate-500">
-                                {levelCode === 'nursery'
-                                    ? 'Developmental observations and progress reports will appear here when your school records and publishes them.'
-                                    : 'No published reports are available yet. Your school will display them here when they are released.'}
-                            </p>
-                        ) : (
-                            <div className="space-y-3">
-                                {report_cards.map(card => (
-                                    <div key={card.id}
-                                        className="flex items-center justify-between px-4 py-3 rounded-[10px] border border-slate-100">
-                                        <div>
-                                            <p className="text-sm font-medium text-slate-800">
-                                                {card.exam_session?.name}
-                                            </p>
-                                            <p className="text-xs text-slate-400">
-                                                {card.exam_session?.term?.replace('_', ' ')} · {card.exam_session?.year}
-                                                {card.published_at && ` · Published ${new Date(card.published_at).toLocaleDateString()}`}
-                                            </p>
+                    {levelCode === 'nursery' ? (
+                        <div className="panel px-5 py-5">
+                            <h3 className="panel-title mb-4">My developmental progress</h3>
+                            {!developmental_reports.length ? (
+                                <p className="text-sm text-slate-500">Your teacher has not published a progress summary yet.</p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {developmental_reports.map(report => (
+                                        <article key={report.id} className="rounded-xl border border-slate-100 px-4 py-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <p className="text-sm font-semibold text-slate-800">{report.learning_area}</p>
+                                                <span className="text-xs text-slate-400">{report.observed_on ? new Date(report.observed_on).toLocaleDateString() : ''}</span>
+                                            </div>
+                                            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{report.public_summary}</p>
+                                            {report.published_at && <p className="mt-2 text-[11px] text-slate-400">Published {new Date(report.published_at).toLocaleDateString()}</p>}
+                                        </article>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="panel px-5 py-5">
+                            <h3 className="panel-title mb-4">{reportHeading}</h3>
+                            {!report_cards?.length ? (
+                                <p className="text-sm text-slate-500">No published reports are available yet. Your school will display them here when they are released.</p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {report_cards.map(card => (
+                                        <div key={card.id} className="flex items-center justify-between px-4 py-3 rounded-[10px] border border-slate-100">
+                                            <div>
+                                                <p className="text-sm font-medium text-slate-800">{card.exam_session?.name}</p>
+                                                <p className="text-xs text-slate-400">
+                                                    {card.exam_session?.term?.replace('_', ' ')} · {card.exam_session?.year}
+                                                    {card.published_at && ` · Published ${new Date(card.published_at).toLocaleDateString()}`}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                                {card.snapshot?.results?.mean_grade && <span className="text-lg font-bold text-blue-700">{card.snapshot.results.mean_grade}</span>}
+                                                <span className="badge-green">Published</span>
+                                            </div>
                                         </div>
-                                        <div className="flex items-center gap-3">
-                                            {card.snapshot?.results?.mean_grade && (
-                                                <span className="text-lg font-bold text-blue-700">
-                                                    {card.snapshot.results.mean_grade}
-                                                </span>
-                                            )}
-                                            <span className="badge-green">Published</span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        {levelCode !== 'nursery' && (
+                                    ))}
+                                </div>
+                            )}
                             <div className="mt-4 pt-4 border-t border-slate-100">
-                                <p className="text-xs text-slate-500 mb-2">
-                                    Use the report PIN provided by your school to open a published report.
-                                </p>
-                                <Link href="/portal/pin" className="btn-primary btn-sm">
-                                    Enter PIN to View Report Card →
-                                </Link>
+                                <p className="text-xs text-slate-500 mb-2">Use the report PIN provided by your school to open a published report.</p>
+                                <Link href="/portal/pin" className="btn-primary btn-sm">Enter PIN to View Report Card →</Link>
                             </div>
-                        )}
-                    </div>
+                        </div>
+                    )}
                 </div>
             </AdminLayout>
         </>
