@@ -26,8 +26,18 @@ class StudentDashboardController extends Controller
             ]);
         }
 
-        // Published report cards for this student
-        $reportCards = ReportCard::with('examSession')
+        // Resolve the authoritative level before choosing the learner's
+        // portal data. Nursery developmental reporting is not the same
+        // domain as exam-session report cards, so never present exam marks
+        // as early-years progress.
+        $student->load(['schoolLevel', 'class.schoolLevel', 'stream']);
+        $levelCode = strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? ''));
+        $isNursery = $levelCode === 'nursery';
+
+        // Nursery progress reporting will be connected when its dedicated
+        // observation/reporting workflow exists. Other levels use the
+        // existing published academic report-card model.
+        $reportCards = $isNursery ? collect() : ReportCard::with('examSession')
             ->forStudent($student->id)
             ->published()
             ->orderByDesc('published_at')
@@ -53,7 +63,7 @@ class StudentDashboardController extends Controller
         ];
 
         return Inertia::render('Student/Dashboard', [
-            'student'      => $student->load(['schoolLevel', 'class.schoolLevel', 'stream']),
+            'student'      => $student,
             'portal_context' => [
                 'level_code' => strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? '')),
                 'level_name' => $student->schoolLevel?->name ?? $student->class?->schoolLevel?->name,
