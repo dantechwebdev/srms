@@ -365,7 +365,7 @@ class NurseryObservationController extends Controller
 
     private function assertNurseryClassTeacher(Request $request, int $classId): Teacher
     {
-        abort_unless($this->access->canRecordAttendance($request->user(), $classId), 403);
+        abort_unless($this->access->isClassTeacherOfClass($request->user(), $classId), 403);
 
         $classIsNursery = SchoolClass::query()
             ->whereKey($classId)

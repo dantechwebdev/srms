@@ -23,12 +23,15 @@ class SubjectManagementTest extends TestCase
 
     private User $admin;
     private SchoolLevel $primary;
+    private SchoolLevel $secondary;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->primary = SchoolLevel::where('code', 'primary')->firstOrFail();
         $this->primary->update(['is_active' => true, 'initialized_at' => now()]);
+        $this->secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $this->secondary->update(['is_active' => true, 'initialized_at' => now()]);
         $this->admin = User::factory()->create([
             'role'                  => UserRole::LevelAdmin,
             'is_active'             => true,
@@ -38,11 +41,13 @@ class SubjectManagementTest extends TestCase
 
     private function qualifyTeacherForSubject(Teacher $teacher, SchoolClass $class, Subject $subject): void
     {
-        $class->update(['school_level_id' => $this->primary->id, 'section' => 'general']);
-        $subject->update(['school_level_id' => $this->primary->id, 'section' => 'general']);
+        // Subject-teacher allocation is Secondary-only.
+        $class->update(['school_level_id' => $this->secondary->id, 'section' => 'junior']);
+        $subject->update(['school_level_id' => $this->secondary->id, 'section' => 'junior']);
+        $teacher->update(['school_level_id' => $this->secondary->id]);
         $class->subjects()->syncWithoutDetaching([$subject->id]);
         DB::table('teacher_level_eligibilities')->insert([
-            'teacher_id' => $teacher->id, 'school_level_id' => $this->primary->id, 'section' => 'general',
+            'teacher_id' => $teacher->id, 'school_level_id' => $this->secondary->id, 'section' => 'junior',
             'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('teacher_subject_eligibilities')->insert([
@@ -188,6 +193,8 @@ class SubjectManagementTest extends TestCase
         $class   = SchoolClass::factory()->create();
         $teacher = Teacher::factory()->create();
         $this->qualifyTeacherForSubject($teacher, $class, $subject);
+        // Subject-teacher allocation lives in Secondary; act as its admin.
+        $this->admin->update(['school_level_id' => $this->secondary->id]);
 
         $response = $this->actingAs($this->admin)->post(
             "/admin/subjects/teachers/{$teacher->id}/assign",

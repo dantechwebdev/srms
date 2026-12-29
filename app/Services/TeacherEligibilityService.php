@@ -206,6 +206,14 @@ class TeacherEligibilityService
         ?int $streamId = null,
         ?int $termId = null,
     ): TeacherAssignment {
+        // Primary correction: one class teacher per stream teaches ALL
+        // configured subjects. Subject-teacher allocation is
+        // Secondary-only; Primary admins appoint class teachers instead.
+        if ($class->schoolLevel?->code === \App\Models\SchoolLevel::PRIMARY) {
+            throw ValidationException::withMessages([
+                'subject_id' => 'Primary has no subject-teacher allocation: the class teacher of the stream teaches every subject configured for the class.',
+            ]);
+        }
         $this->assertEligibleForClass($teacher, $class, $subject);
         $this->assertPeriodBelongsToSession($session, $termId);
         $this->assertStreamBelongsToClass($class, $streamId);

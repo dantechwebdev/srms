@@ -38,6 +38,7 @@ class StudentDashboardController extends Controller
         $student->load(['schoolLevel', 'class.schoolLevel', 'stream']);
         $levelCode = strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? ''));
         $isNursery = $levelCode === 'nursery';
+        $isPrimary = $levelCode === 'primary';
 
         // Nursery uses its dedicated published observation summaries below.
         // Other levels continue to use the existing academic report-card model.
@@ -45,7 +46,9 @@ class StudentDashboardController extends Controller
             ->forStudent($student->id)
             ->published()
             ->orderByDesc('published_at')
-            ->get(['id', 'exam_session_id', 'state', 'published_at',
+            ->get($isPrimary
+                ? ['id', 'exam_session_id', 'state', 'published_at']
+                : ['id', 'exam_session_id', 'state', 'published_at',
                    'snapshot->results->mean_grade as mean_grade']);
 
         // Only published pupil-facing summaries are selected. Private
@@ -103,7 +106,10 @@ class StudentDashboardController extends Controller
             'pupil_home'   => $isNursery
                 ? app(\App\Services\NurseryWorkspaceService::class)
                     ->pupilHome($student, $student->schoolLevel ?? $student->class->schoolLevel)
-                : null,
+                : ($isPrimary
+                    ? app(\App\Services\PrimaryWorkspaceService::class)
+                        ->pupilHome($student, $student->schoolLevel ?? $student->class->schoolLevel)
+                    : null),
             'portal_context' => [
                 'level_code' => strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? '')),
                 'level_name' => $student->schoolLevel?->name ?? $student->class?->schoolLevel?->name,
@@ -114,5 +120,21 @@ class StudentDashboardController extends Controller
             'nursery_term_summaries' => $termSummaries,
             'attendance'   => $attendance,
         ]);
+    }
+
+    /** Download a homework/activity attachment for the pupil's own stream. */
+    public function activityAttachment(\App\Models\ClassroomActivity $activity)
+    {
+        $student = request()->user()->student;
+        abort_unless($student && $student->class_id, 403);
+        abort_unless((int) $activity->class_id === (int) $student->class_id
+            && (int) $activity->school_level_id === (int) $student->school_level_id
+            && (($activity->stream_id ?? null) === null
+                || (int) $activity->stream_id === (int) $student->stream_id), 403);
+        abort_unless($activity->attachment_path
+            && \Illuminate\Support\Facades\Storage::disk('local')->exists($activity->attachment_path), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('local')
+            ->download($activity->attachment_path, $activity->attachment_name);
     }
 }

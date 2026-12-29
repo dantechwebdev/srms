@@ -23,6 +23,7 @@ final readonly class SaveResultsDTO
                 'ca_score'  => isset($row['ca_score']) && $row['ca_score'] !== '' ? (float) $row['ca_score'] : null,
                 'exam_score' => isset($row['exam_score']) && $row['exam_score'] !== '' ? (float) $row['exam_score'] : null,
                 'is_absent' => (bool) ($row['is_absent'] ?? false),
+                'score_state' => $row['score_state'] ?? null,
                 'remarks'   => $row['remarks'] ?? null,
                 'components' => collect($row['components'] ?? [])->mapWithKeys(fn ($c, $id) => [
                     (int) $id => [

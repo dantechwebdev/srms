@@ -10,7 +10,7 @@ class CurriculumTopic extends Model
 {
     use LevelScoped;
 
-    protected $fillable = ['school_level_id', 'subject_id', 'term_id', 'title', 'objectives', 'resources', 'sequence', 'is_active'];
+    protected $fillable = ['school_level_id', 'subject_id', 'class_id', 'parent_id', 'term_id', 'title', 'objectives', 'resources', 'sequence', 'is_active'];
 
     protected function casts(): array
     {
@@ -18,4 +18,7 @@ class CurriculumTopic extends Model
     }
 
     public function subject(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(Subject::class); }
+    public function schoolClass(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(SchoolClass::class, 'class_id'); }
+    public function parent(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(self::class, 'parent_id'); }
+    public function subtopics(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(self::class, 'parent_id')->orderBy('sequence'); }
 }

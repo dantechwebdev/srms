@@ -25,6 +25,9 @@ class SaveResultsRequest extends FormRequest
             'entries.*.ca_score'   => ['nullable', 'numeric', 'min:0'],
             'entries.*.exam_score' => ['nullable', 'numeric', 'min:0'],
             'entries.*.is_absent'  => ['boolean'],
+            // scored|absent|exempt|not_applicable|missing — a genuine
+            // zero is 'scored' with score 0 (Primary Phase A).
+            'entries.*.score_state' => ['nullable', 'in:scored,absent,exempt,not_applicable,missing'],
             'entries.*.remarks'    => ['nullable', 'string', 'max:255'],
             // Component-level entry (Nursery configured components);
             // maxima + ownership enforced in ResultService.

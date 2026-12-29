@@ -90,8 +90,8 @@ class ReportCardService
         return $students->map(function ($student) use ($session, $generatedBy) {
             try {
                 return $this->generate($student, $session, $generatedBy);
-            } catch (ReportCardException) {
-                return null; // skip cards that can't be re-generated (published)
+            } catch (ReportCardException|\App\Exceptions\GradingException) {
+                return null; // skip cards that can't be generated yet
             }
         })->filter();
     }

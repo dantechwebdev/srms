@@ -8,6 +8,8 @@ enum PromotionStatus: string
     case Repeated  = 'repeated';
     case Graduated = 'graduated';
     case Withdrawn = 'withdrawn';
+    // Promoted with conditions (Primary hardening Phase A).
+    case Conditional = 'conditional';
 
     public function label(): string
     {
@@ -16,6 +18,7 @@ enum PromotionStatus: string
             self::Repeated  => 'Repeated',
             self::Graduated => 'Graduated',
             self::Withdrawn => 'Withdrawn',
+            self::Conditional => 'Conditional Promotion',
         };
     }
 
@@ -26,6 +29,7 @@ enum PromotionStatus: string
             self::Repeated  => 'orange',
             self::Graduated => 'purple',
             self::Withdrawn => 'red',
+            self::Conditional => 'amber',
         };
     }
 }

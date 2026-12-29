@@ -146,7 +146,19 @@ export default function SubjectsShow({ subject, classes = [], teachers = [] }) {
                         </form>
                     </div>
 
-                    {/* Teacher allocations */}
+                    {/* Teacher allocations: Secondary only. In Primary the
+                        class teacher of each stream teaches this subject
+                        wherever it is configured for the class. */}
+                    {subject.school_level?.code === 'primary' ? (
+                    <div className="card p-6">
+                        <h3 className="font-semibold text-slate-800 mb-2">Taught by the class teacher</h3>
+                        <p className="text-sm text-slate-500">
+                            Primary has no subject-teacher allocation. Where this subject is configured
+                            for a class, that stream's class teacher teaches it and enters its scores.
+                            Configure it per class in <Link href="/admin/primary" className="font-medium text-blue-700 hover:underline">Primary Management</Link>.
+                        </p>
+                    </div>
+                    ) : (
                     <div className="card p-6">
                         <h3 className="font-semibold text-slate-800 mb-4">Teacher Allocations</h3>
 
@@ -235,6 +247,7 @@ export default function SubjectsShow({ subject, classes = [], teachers = [] }) {
                             </button>
                         </form>
                     </div>
+                    )}
 
                     {/* Danger zone */}
                     <div className="card p-6 border-red-100">

@@ -32,12 +32,20 @@ class NurseryFoundationService
 {
     public const NURSERY_CLASSES = ['Nursery 1', 'Nursery 2', 'Nursery 3'];
 
+    /**
+     * Module audit row: actor + role, action, record, IP and (Primary
+     * Phase A) previous/new values when the caller supplies them in
+     * $details under '_previous' / '_new'.
+     */
     public function audit(?User $user, string $action, ?object $entity = null, array $details = []): void
     {
         if (! \Illuminate\Support\Facades\Schema::hasTable('module_audit_logs')) {
             return;
         }
-        ModuleAuditLog::withoutGlobalScope('level_module')->create([
+        $previous = $details['_previous'] ?? null;
+        $new = $details['_new'] ?? null;
+        unset($details['_previous'], $details['_new']);
+        $row = [
             'school_level_id' => $user?->school_level_id,
             'user_id' => $user?->id,
             'action' => $action,
@@ -45,7 +53,13 @@ class NurseryFoundationService
             'entity_id' => $entity?->id ?? null,
             'details' => $details ?: null,
             'ip_address' => request()?->ip(),
-        ]);
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('module_audit_logs', 'actor_role')) {
+            $row['actor_role'] = $user?->role?->value;
+            $row['previous_values'] = $previous;
+            $row['new_values'] = $new;
+        }
+        ModuleAuditLog::withoutGlobalScope('level_module')->create($row);
     }
 
     // ── Sessions ────────────────────────────────────────────────────────
@@ -335,9 +349,11 @@ class NurseryFoundationService
             $format = app(SettingsService::class)->get('admission_number_format', null, $level->id);
         }
         if (! $format) {
-            $format = $level?->code === SchoolLevel::NURSERY
-                ? 'NUR/{YYYY}/{SEQ:3}'
-                : 'ADM-{YYYY}-{SEQ:4}';
+            $format = match ($level?->code) {
+                SchoolLevel::NURSERY => 'NUR/{YYYY}/{SEQ:3}',
+                SchoolLevel::PRIMARY => 'PRI/{YYYY}/{SEQ:3}',
+                default => 'ADM-{YYYY}-{SEQ:4}',
+            };
         }
         if (! $level || ! \Illuminate\Support\Facades\Schema::hasTable('admission_sequences')) {
             // Legacy path (no module context): keep global ADM sequence.

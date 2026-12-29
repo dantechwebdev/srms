@@ -5,6 +5,7 @@ namespace Tests\Feature\Authorization;
 use App\Enums\UserRole;
 use App\Models\Guardian;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
 use App\Models\Subject;
@@ -45,7 +46,13 @@ class StudentPolicyAuthorizationTest extends TestCase
 
     public function test_stream_specific_subject_teacher_cannot_view_another_streams_students(): void
     {
-        $class = SchoolClass::factory()->create();
+        // Subject-teacher stream scoping is a Secondary model; Primary
+        // pupils follow their stream's class teacher instead.
+        $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $secondary->id, 
+        ]);
         $science = Stream::create([
             'class_id' => $class->id,
             'name' => 'Science',
@@ -63,15 +70,22 @@ class StudentPolicyAuthorizationTest extends TestCase
             'role' => UserRole::Teacher,
             'is_active' => true,
         ]);
-        $teacher = Teacher::factory()->create(['user_id' => $teacherUser->id]);
-        $subject = Subject::factory()->create();
+        $teacher = Teacher::factory()->create([
+            'user_id' => $teacherUser->id,
+            'school_level_id' => $secondary->id, 
+        ]);
+        $subject = Subject::factory()->create([
+            'school_level_id' => $secondary->id, 
+        ]);
         $scienceStudent = Student::factory()->create([
             'class_id' => $class->id,
             'stream_id' => $science->id,
+            'school_level_id' => $secondary->id, 
         ]);
         $artsStudent = Student::factory()->create([
             'class_id' => $class->id,
             'stream_id' => $arts->id,
+            'school_level_id' => $secondary->id, 
         ]);
 
         DB::table('teacher_subjects')->insert([

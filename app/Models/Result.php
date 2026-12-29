@@ -34,6 +34,8 @@ class Result extends Model
         'remarks',
         'entered_by',
         'is_absent',
+        // scored|absent|exempt|not_applicable|missing (Primary Phase A)
+        'score_state',
     ];
 
     protected function casts(): array

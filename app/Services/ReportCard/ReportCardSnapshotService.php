@@ -29,8 +29,19 @@ class ReportCardSnapshotService
             ->where('student_id', $student->id)
             ->get();
 
+        // Per-class subject configuration: report order + max/pass
+        // overrides (Primary Phase A; harmless elsewhere).
+        $config = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
+            ? \Illuminate\Support\Facades\DB::table('class_subjects')
+                ->where('class_id', $session->class_id)->get()->keyBy('subject_id')
+            : collect();
+        $results = $results->sortBy(fn ($r) => [
+            (int) ($config->get($r->subject_id)->report_order ?? 0),
+            $r->subject?->name ?? '',
+        ])->values();
+
         // Build subject rows
-        $subjectRows = $results->map(function ($result) {
+        $subjectRows = $results->map(function ($result) use ($config) {
             $subject = $result->subject;
             $pct     = null;
             $grade   = null;
@@ -38,8 +49,11 @@ class ReportCardSnapshotService
             $remark  = null;
             $isPass  = null;
 
-            if (! $result->is_absent && $result->score !== null && $subject) {
-                $pct    = $this->grading->normalise((float) $result->score, $subject->max_mark);
+            $state = $result->score_state ?? ($result->is_absent ? 'absent' : 'scored');
+            $maxMark = (float) ($config->get($result->subject_id)->max_score ?? $subject?->max_mark ?? 100);
+            $passMark = (float) ($config->get($result->subject_id)->pass_mark ?? $subject?->pass_mark ?? 40);
+            if ($state === 'scored' && $result->score !== null && $subject) {
+                $pct    = $this->grading->normalise((float) $result->score, $maxMark);
                 $grade  = $this->grading->grade($pct);
                 $points = $this->grading->points($pct);
                 $remark = $this->grading->remark($pct);
@@ -50,8 +64,9 @@ class ReportCardSnapshotService
                 'subject_id'   => $subject?->id,
                 'subject_name' => $subject?->name ?? 'Unknown',
                 'subject_code' => $subject?->code ?? '—',
-                'max_mark'     => $subject?->max_mark ?? 100,
-                'pass_mark'    => $subject?->pass_mark ?? 40,
+                'max_mark'     => $maxMark,
+                'pass_mark'    => $passMark,
+                'score_state'  => $state,
                 'raw_score'    => $result->score,
                 'ca_score'     => $result->ca_score,
                 'exam_score'   => $result->exam_score,
@@ -66,10 +81,14 @@ class ReportCardSnapshotService
         })->values()->toArray();
 
         // Aggregate totals
-        $gradedRows  = collect($subjectRows)->filter(fn($r) => !$r['is_absent'] && $r['points'] !== null);
+        $gradedRows  = collect($subjectRows)->filter(fn($r) => ($r['score_state'] ?? 'scored') === 'scored' && $r['points'] !== null);
+        $totalScore  = $gradedRows->sum(fn ($r) => (float) $r['raw_score']);
         $totalPoints = $gradedRows->sum('points');
         $allPoints   = $gradedRows->pluck('points')->all();
-        $meanGrade   = $this->grading->meanGrade($allPoints);
+        // A pupil with no scored subjects yet (all absent/exempt, or
+        // marks not entered) still gets a card: mean grade is null,
+        // never a crash that blocks the whole class generation.
+        $meanGrade   = $allPoints === [] ? null : $this->grading->meanGrade($allPoints);
         $avgScore    = $gradedRows->avg('percentage');
 
         // Attendance summary for the session period
@@ -111,8 +130,11 @@ class ReportCardSnapshotService
                 ->where('exam_session_id', $session->id)
                 ->where('class_id', $session->class_id)->first();
             if ($prep) {
+                $pupilComments = is_array($prep->pupil_comments ?? null) ? $prep->pupil_comments : [];
                 $remarks = [
-                    'teacher' => $prep->class_teacher_comment,
+                    'teacher' => $pupilComments[$student->id]
+                        ?? $pupilComments[(string) $student->id]
+                        ?? $prep->class_teacher_comment,
                     'admin' => $prep->admin_remark ?? null,
                     'progression' => $prep->progression ?? null,
                 ];
@@ -128,6 +150,40 @@ class ReportCardSnapshotService
             }
         }
         $termModel = $session->term_id ? \App\Models\Term::withoutGlobalScope('level_module')->find($session->term_id) : null;
+
+        // Primary completeness: affective ratings + promotion decision
+        // from the preparation, next-term resumption from the term, and
+        // position/class size from the documented ranking rule
+        // (ResultService::sessionReport). Nursery: never ranked.
+        $affective = null;
+        if (\Illuminate\Support\Facades\Schema::hasTable('report_card_preparations')) {
+            $prepRow = \App\Models\ReportCardPreparation::withoutGlobalScope('level_module')
+                ->where('exam_session_id', $session->id)
+                ->where('class_id', $session->class_id)->first();
+            $allAffective = $prepRow?->affective_ratings ?? null;
+            // Per-pupil map {student_id: {trait: rating}}; a flat
+            // {trait: rating} map (older rows) still applies as-is.
+            $affective = is_array($allAffective)
+                ? ($allAffective[$student->id] ?? $allAffective[(string) $student->id]
+                    ?? (collect($allAffective)->every(fn ($v) => is_string($v)) ? $allAffective : null))
+                : null;
+        }
+        $position = null;
+        $classSize = null;
+        $positionScope = null;
+        if (! $isNursery) {
+            $report = app(\App\Services\ResultService::class)->sessionReport($session);
+            $mine = collect($report['rows'])->firstWhere(fn ($row) => $row['student']->id === $student->id);
+            $position = $mine['position'] ?? null;
+            $classSize = $mine['class_size'] ?? null;
+            $positionScope = $report['position_scope'] ?? null;
+        }
+        $nextTerm = $termModel
+            ? \App\Models\Term::withoutGlobalScope('level_module')
+                ->where('academic_session_id', $termModel->academic_session_id)
+                ->where('sequence', '>', $termModel->sequence)
+                ->orderBy('sequence')->first()
+            : null;
 
         return [
             'generated_at' => now()->toIso8601String(),
@@ -165,10 +221,19 @@ class ReportCardSnapshotService
             'results' => [
                 'subjects'     => $subjectRows,
                 'total_points' => $totalPoints,
+                'total_score'  => round($totalScore, 2),
                 'mean_grade'   => $meanGrade,
                 'avg_score'    => round($avgScore ?? 0, 1),
                 'subject_count' => count($allPoints),
+                'position'     => $position,
+                'class_size'   => $classSize,
+                'position_scope' => $positionScope,
             ],
+            'affective_ratings' => $affective,
+            'promotion' => $remarks['progression'] ?? null,
+            'next_term_resumption' => $nextTerm?->resumption_date?->toDateString()
+                ?? $nextTerm?->start_date?->toDateString()
+                ?? $termModel?->resumption_date?->toDateString(),
             'attendance' => $attendanceSummary,
         ];
     }

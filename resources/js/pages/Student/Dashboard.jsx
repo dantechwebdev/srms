@@ -155,6 +155,99 @@ export default function StudentDashboard({ student, report_cards, developmental_
                         </>
                     )}
 
+                    {levelCode === 'primary' && pupil_home && (
+                        <>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <Link href="/portal/pin" className="btn-primary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">
+                                    My Results (PIN)
+                                </Link>
+                                <a href="#my-homework" className="btn-secondary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">My Homework</a>
+                                <a href="#my-timetable" className="btn-secondary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">My Timetable</a>
+                            </div>
+
+                            <div id="my-homework" className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">Homework & activities</h3>
+                                {pupil_home.activities.length ? pupil_home.activities.map(a => (
+                                    <article key={a.id} className="mb-2 rounded-xl border border-slate-100 px-4 py-3">
+                                        <p className="font-medium text-slate-800">{a.title} <span className="badge-gray">{a.kind}</span>
+                                            {a.subject && <span className="ml-1 badge-gray">{a.subject}</span>}</p>
+                                        <p className="mt-1 text-slate-600">{a.instructions}</p>
+                                        <p className="text-xs text-slate-400">Set {a.assigned_on}{a.due_on ? ` · due ${a.due_on}` : ''}</p>
+                                        {a.attachment_name && <a className="text-sm underline" href={`/portal/activities/${a.id}/attachment`}>{a.attachment_name}</a>}
+                                    </article>
+                                )) : <p className="text-sm text-slate-500">No homework right now.</p>}
+                            </div>
+
+                            <div id="my-timetable" className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">My timetable</h3>
+                                {pupil_home.class_timetable.length ? (
+                                    <div className="overflow-x-auto"><table className="table">
+                                        <thead><tr><th>Day</th><th>Time</th><th>Subject</th></tr></thead>
+                                        <tbody>{pupil_home.class_timetable.map(e => (
+                                            <tr key={e.id}><td>{e.day}</td><td>{e.start_time}–{e.end_time}</td><td><strong>{e.subject}</strong>{e.period_label ? ` · ${e.period_label}` : ''}</td></tr>
+                                        ))}</tbody>
+                                    </table></div>
+                                ) : <p className="text-sm text-slate-500">Your class timetable has not been published yet.</p>}
+                                {!!pupil_home.exam_timetable.length && (<>
+                                    <h4 className="mb-2 mt-4 font-semibold text-slate-800">Exam timetable</h4>
+                                    <ul className="space-y-1 text-sm">{pupil_home.exam_timetable.map(e => (
+                                        <li key={e.id}><strong>{e.subject}</strong> · {e.exam_date}
+                                            {e.starts_at ? ` · ${String(e.starts_at).slice(0, 5)}` : ''}{e.venue ? ` · ${e.venue}` : ''}</li>
+                                    ))}</ul>
+                                </>)}
+                            </div>
+
+                            <div className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">School news & events</h3>
+                                {pupil_home.announcements.length ? pupil_home.announcements.map(a => (
+                                    <article key={a.id} className="mb-3 rounded-xl border border-slate-200 px-4 py-3">
+                                        <p className="font-semibold text-slate-800">{a.title}{a.targeted && <span className="ml-2 badge-blue">my stream</span>}</p>
+                                        <p className="mt-1 whitespace-pre-wrap text-slate-600">{a.body}</p>
+                                    </article>
+                                )) : <p className="text-sm text-slate-500">No news right now.</p>}
+                                {!!pupil_home.events.length && (
+                                    <ul className="mt-3 space-y-2 text-sm">{pupil_home.events.map(e => (
+                                        <li key={e.id}><strong>{e.title}</strong> <span className="badge-gray">{e.category}</span>
+                                            {e.is_school_closed && <span className="ml-1 badge-red">school closed</span>}
+                                            <span className="block text-slate-500">{e.starts_on}{e.ends_on !== e.starts_on ? ` – ${e.ends_on}` : ''}</span></li>
+                                    ))}</ul>
+                                )}
+                            </div>
+
+                            <div className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">My calendar</h3>
+                                <ul className="space-y-2 text-sm">
+                                    {pupil_home.calendar_terms.map(t => (
+                                        <li key={t.id}><strong>{t.name}</strong>{t.is_current && <span className="ml-2 badge-green">now</span>}
+                                            <span className="block text-slate-500">
+                                                {t.resumption_date ? `School resumes ${t.resumption_date} · ` : ''}
+                                                {t.start_date} – {t.end_date}
+                                                {t.result_publication_date ? ` · Results ${t.result_publication_date}` : ''}
+                                            </span></li>
+                                    ))}
+                                </ul>
+                                {!pupil_home.calendar_terms.length && <p className="text-sm text-slate-500">No calendar dates published yet.</p>}
+                            </div>
+
+                            <div className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">My published results</h3>
+                                {pupil_home.published_results.length ? pupil_home.published_results.map(r => (
+                                    <p key={r.id} className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                                        <span>{r.session_name} · {String(r.term ?? '').replace('_', ' ')} {r.year}</span>
+                                        <Link href="/portal/pin" className="btn-secondary btn-sm min-h-11">Open with PIN</Link>
+                                    </p>
+                                )) : <p className="text-sm text-slate-500">No published results yet. Your teacher will tell you when they are ready.</p>}
+                                {!!pupil_home.history.length && (
+                                    <ul className="mt-3 space-y-1 text-sm text-slate-600">
+                                        {pupil_home.history.map(h => (
+                                            <li key={h.id}>{h.session_name ?? 'Session'} · {h.class_name ?? 'Class'}{h.stream_name ? ` ${h.stream_name}` : ''} · {h.status}</li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        </>
+                    )}
+
                     {levelCode === 'nursery' ? (
                         <div className="panel px-5 py-5">
                             <h3 className="panel-title mb-4">My developmental progress</h3>

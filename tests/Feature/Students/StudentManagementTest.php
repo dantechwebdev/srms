@@ -60,7 +60,7 @@ class StudentManagementTest extends TestCase
         ]);
 
         $student = Student::where('first_name', 'Alice')->first();
-        $this->assertStringStartsWith('ADM-', $student->admission_number);
+        $this->assertStringStartsWith('PRI/', $student->admission_number);
         $this->assertNull($student->user_id, 'Portal access is provisioned later by the Level Admin.');
     }
 

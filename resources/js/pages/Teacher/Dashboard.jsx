@@ -48,6 +48,11 @@ export default function TeacherDashboard({ teacher, classes, has_attendance_clas
                                 Mark attendance ({pending_attendance.length} class{pending_attendance.length === 1 ? '' : 'es'}) →
                             </Link>
                         )}
+                        {portal_context.level_code === 'primary' && (
+                            <Link href="/teacher/primary" className="btn-primary btn-sm">
+                                Primary workspace →
+                            </Link>
+                        )}
                         {portal_context.can_record_nursery_observations && (<>
                             <Link href="/teacher/nursery" className="btn-primary btn-sm">
                                 Nursery workspace →

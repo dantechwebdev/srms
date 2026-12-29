@@ -124,20 +124,26 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
     public function test_level_admin_can_assign_subject_teacher_for_offered_subject(): void
     {
+        // Subject-teacher allocation is Secondary-only; Primary uses one
+        // class teacher per stream for all configured subjects.
         $this->currentAcademicSession();
+        $secondaryAdmin = User::factory()->create([
+            'role' => UserRole::LevelAdmin, 'school_level_id' => $this->secondary->id,
+            'is_active' => true, 'force_password_change' => false,
+        ]);
         $class = SchoolClass::factory()->create([
-            'school_level_id' => $this->primary->id,
-            'section' => 'general',
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
         ]);
         $subject = Subject::factory()->create([
-            'school_level_id' => $this->primary->id,
-            'section' => 'general',
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
             'is_active' => true,
         ]);
         $class->subjects()->attach($subject->id);
         $teacher = $this->eligibleTeacher($class, $subject);
 
-        $this->actingAs($this->levelAdmin)->post('/level-admin/teachers/subject', [
+        $this->actingAs($secondaryAdmin)->post('/level-admin/teachers/subject', [
             'teacher_id' => $teacher->id,
             'class_id' => $class->id,
             'subject_id' => $subject->id,
@@ -225,14 +231,19 @@ class TeacherAssignmentWorkspaceTest extends TestCase
 
     public function test_reassigning_ended_subject_allocation_reactivates_existing_record(): void
     {
+        // Secondary-only allocation (Primary correction, see above).
         $session = $this->currentAcademicSession();
+        $secondaryAdmin = User::factory()->create([
+            'role' => UserRole::LevelAdmin, 'school_level_id' => $this->secondary->id,
+            'is_active' => true, 'force_password_change' => false,
+        ]);
         $class = SchoolClass::factory()->create([
-            'school_level_id' => $this->primary->id,
-            'section' => 'general',
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
         ]);
         $subject = Subject::factory()->create([
-            'school_level_id' => $this->primary->id,
-            'section' => 'general',
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
             'is_active' => true,
         ]);
         $class->subjects()->attach($subject->id);
@@ -240,7 +251,7 @@ class TeacherAssignmentWorkspaceTest extends TestCase
         $service = app(TeacherEligibilityService::class);
         $assignment = $service->assignSubject($teacher, $class, $subject, $session);
 
-        $this->actingAs($this->levelAdmin)->delete('/level-admin/teachers/assignments/'.$assignment->id)
+        $this->actingAs($secondaryAdmin)->delete('/level-admin/teachers/assignments/'.$assignment->id)
             ->assertRedirect();
 
         $reactivated = $service->assignSubject($teacher, $class, $subject, $session);

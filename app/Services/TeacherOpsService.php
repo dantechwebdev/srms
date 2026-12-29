@@ -57,8 +57,10 @@ class TeacherOpsService
         ?string $newRemarks,
         string $reason,
     ): AttendanceCorrection {
+        $pupilStream = $attendance->stream_id !== null ? (int) $attendance->stream_id
+            : ($attendance->student?->stream_id !== null ? (int) $attendance->student->stream_id : null);
         abort_unless(
-            $this->access->canRecordAttendance($user, (int) $attendance->class_id),
+            $this->access->canRecordAttendance($user, (int) $attendance->class_id, $pupilStream),
             403,
             'You may only request corrections for classes you are class teacher of.'
         );
@@ -183,12 +185,19 @@ class TeacherOpsService
             ->keyBy('student_id');
 
         $subject = Subject::find($subjectId);
-        $missing = $students->reject(fn ($s) => $results->has($s->id))->values();
-        $scored  = $results->filter(fn ($r) => ! $r->is_absent && $r->score !== null);
+        // Entered = scored (including a genuine zero), absent, exempt or
+        // not-applicable. An explicit 'missing' row is still missing and
+        // blocks submission.
+        $enteredIds = $results->filter(fn ($r) =>
+            ($r->score_state ?? ($r->is_absent ? 'absent' : 'scored')) !== 'missing')
+            ->keys();
+        $missing = $students->reject(fn ($s) => $enteredIds->contains($s->id))->values();
+        $scored  = $results->filter(fn ($r) =>
+            ($r->score_state ?? 'scored') === 'scored' && $r->score !== null);
 
         return [
             'expected'      => $students->count(),
-            'entered'       => $results->count(),
+            'entered'       => $enteredIds->count(),
             'missing'       => $missing->count(),
             'missing_students' => $missing->map(fn ($s) => [
                 'id' => $s->id,
@@ -203,7 +212,7 @@ class TeacherOpsService
                 : null,
             // Null when no learners are expected — empty is not complete.
             'percent_complete' => $students->count() > 0
-                ? (int) round($results->count() / $students->count() * 100)
+                ? (int) round($enteredIds->count() / $students->count() * 100)
                 : null,
         ];
     }
@@ -481,7 +490,7 @@ class TeacherOpsService
     private function assertClassTeacher(User $user, int $classId): void
     {
         abort_unless(
-            $this->access->canRecordAttendance($user, $classId),
+            $this->access->isClassTeacherOfClass($user, $classId),
             403,
             'Only the class teacher of this class may do this.'
         );

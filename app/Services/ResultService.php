@@ -102,11 +102,34 @@ class ResultService
 
         $components = $this->componentsForSession($session);
         $componentById = $components->keyBy('id');
+        // Per-class subject configuration (Primary Phase A): max/pass
+        // overrides win over the shared catalogue values.
+        $classSubject = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'max_score')
+            ? DB::table('class_subjects')->where('class_id', $session->class_id)
+                ->where('subject_id', $dto->subjectId)->first()
+            : null;
+        $effectiveMax = (float) ($classSubject->max_score ?? $subject->max_mark);
 
-        DB::transaction(function () use ($dto, $session, $subject, $components, $componentById): void {
+        DB::transaction(function () use ($dto, $session, $subject, $components, $componentById, $effectiveMax): void {
             foreach ($dto->entries as $studentId => $row) {
-                $isAbsent = $row['is_absent'];
-                $componentScores = $isAbsent ? [] : ($row['components'] ?? []);
+                // Score state: absent/exempt/not-applicable carry no
+                // score; missing is an explicit empty; a genuine zero
+                // is 'scored' with score 0.
+                $scoreState = $row['score_state'] ?? null;
+                if ($scoreState === null) {
+                    $scoreState = $row['is_absent'] ? 'absent'
+                        : (($row['score'] ?? null) === null
+                            && ($row['ca_score'] ?? null) === null
+                            && empty($row['components']) ? 'missing' : 'scored');
+                }
+                $isAbsent = $scoreState === 'absent';
+                $noScore = in_array($scoreState, ['absent', 'exempt', 'not_applicable', 'missing'], true);
+                if ($noScore) {
+                    $row['score'] = null;
+                    $row['ca_score'] = null;
+                    $row['exam_score'] = null;
+                }
+                $componentScores = $noScore ? [] : ($row['components'] ?? []);
                 $hasComponents = collect($componentScores)
                     ->contains(fn ($c) => ($c['score'] ?? null) !== null || ! empty($c['rating']));
 
@@ -154,7 +177,7 @@ class ResultService
                     if (! $hasExamComponent) {
                         $row['ca_score'] = null; $row['exam_score'] = null;
                     }
-                } elseif ($components->isNotEmpty() && ! $isAbsent) {
+                } elseif ($components->isNotEmpty() && ! $noScore) {
                     // Configured maxima also bound CA/exam-split entry.
                     $caMax = $components->reject(fn ($c) => $this->isExamComponent($c))->sum(fn ($c) => (float) $c->max_score);
                     $examMax = $components->filter(fn ($c) => $this->isExamComponent($c))->sum(fn ($c) => (float) $c->max_score);
@@ -180,8 +203,8 @@ class ResultService
                 // column, so the split is purely additive. A submitted
                 // total that disagrees with the components is rejected
                 // rather than silently overwritten.
-                $caScore = $isAbsent ? null : ($row['ca_score'] ?? null);
-                $examScore = $isAbsent ? null : ($row['exam_score'] ?? null);
+                $caScore = $noScore ? null : ($row['ca_score'] ?? null);
+                $examScore = $noScore ? null : ($row['exam_score'] ?? null);
                 if (($caScore === null) !== ($examScore === null)) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         "entries.{$studentId}.ca_score" => 'Enter both the CA and exam scores, or leave both blank and enter a single total score.',
@@ -201,16 +224,25 @@ class ResultService
                     }
                     $rawScore = $total;
                 } else {
-                    $rawScore = $isAbsent ? null : $row['score'];
+                    $rawScore = $noScore ? null : $row['score'];
                 }
 
-                if ($rawScore !== null && $rawScore > $subject->max_mark) {
-                    throw ResultException::scoreExceedsMax($rawScore, $subject->max_mark);
+                if ($rawScore !== null && $rawScore > $effectiveMax) {
+                    throw ResultException::scoreExceedsMax($rawScore, $effectiveMax);
+                }
+                if ($scoreState === 'scored' && $rawScore === null) {
+                    $scoreState = 'missing';
                 }
 
-                $pct     = $rawScore !== null ? $this->grading->normalise($rawScore, $subject->max_mark) : null;
-                $grade   = ($pct !== null && !$isAbsent) ? $this->grading->grade($pct) : null;
-                $remarks = $row['remarks'] ?? ($pct !== null ? $this->grading->remark($pct) : null);
+                $pct     = $rawScore !== null ? $this->grading->normalise($rawScore, $effectiveMax) : null;
+                $grade   = ($pct !== null && !$noScore) ? $this->grading->grade($pct) : null;
+                $remarks = $row['remarks'] ?? ($pct !== null ? $this->grading->remark($pct)
+                    : match ($scoreState) {
+                        'absent' => 'Absent',
+                        'exempt' => 'Exempt',
+                        'not_applicable' => 'Not applicable',
+                        default => null,
+                    });
 
                 $existing = Result::where('exam_session_id', $dto->examSessionId)
                     ->where('student_id', $studentId)->where('subject_id', $dto->subjectId)->first();
@@ -229,13 +261,14 @@ class ResultService
                         'grade'      => $grade,
                         'remarks'    => $remarks,
                         'is_absent'  => $isAbsent,
+                        'score_state' => $scoreState,
                         'entered_by' => $dto->enteredBy,
                     ]
                 );
                 // Persist component scores/ratings (draft or final —
                 // submission locking is enforced by callers).
                 if (\Illuminate\Support\Facades\Schema::hasTable('result_component_scores')) {
-                    if ($isAbsent) {
+                    if ($noScore) {
                         \App\Models\ResultComponentScore::withoutGlobalScope('level_module')
                             ->where('result_id', $result->id)->delete();
                     } elseif ($hasComponents) {
@@ -251,7 +284,7 @@ class ResultService
                 // Amendment audit: any change to an existing mark is
                 // recorded (old/new/by) — history is never silently lost.
                 if ($existing && \Illuminate\Support\Facades\Schema::hasTable('result_amendments')) {
-                    foreach (['score', 'ca_score', 'exam_score', 'remarks', 'is_absent'] as $field) {
+                    foreach (['score', 'ca_score', 'exam_score', 'remarks', 'is_absent', 'score_state'] as $field) {
                         $old = $existing->{$field};
                         $new = $result->{$field};
                         if ((string) $old !== (string) $new) {
@@ -276,6 +309,19 @@ class ResultService
     /**
      * Full result sheet for a session: all students × all subjects with positions.
      */
+    /**
+     * Full result sheet for a session: all students x all subjects.
+     *
+     * Position rule (documented, Primary Phase A): competition ranking
+     * ("1224") on average percentage across scored subjects — equal
+     * averages share a position and the next position skips. Scope is
+     * the module setting `position_scope`: `stream` ranks within the
+     * pupil's stream/arm (streamless pupils among themselves),
+     * `combined` (default) ranks the whole class. Absent/exempt/
+     * not-applicable subjects are excluded from totals and averages;
+     * missing subjects are simply not counted yet. Nursery pupils are
+     * never ranked.
+     */
     public function sessionReport(ExamSession $session): array
     {
         $results = Result::with(['student', 'subject'])
@@ -289,63 +335,106 @@ class ResultService
 
         $subjects = \App\Models\Subject::whereIn('id', $results->pluck('subject_id')->unique())->get()->keyBy('id');
 
-        // Build student → subject → result map
+        // Per-class subject configuration (report order, max/pass).
+        $config = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
+            ? DB::table('class_subjects')->where('class_id', $session->class_id)
+                ->get()->keyBy('subject_id')
+            : collect();
+        $subjects = $subjects->sortBy(fn ($subject) => [
+            (int) ($config->get($subject->id)->report_order ?? 0), $subject->name,
+        ]);
+
         $matrix = [];
         foreach ($results as $r) {
             $matrix[$r->student_id][$r->subject_id] = $r;
         }
 
-        // Calculate totals, mean grades, positions
-        $rows = $students->map(function ($student) use ($matrix, $subjects) {
+        $rows = $students->map(function ($student) use ($matrix, $subjects, $config) {
             $studentResults = $matrix[$student->id] ?? [];
-            $scores         = [];
-            $points         = [];
+            $scores = [];
+            $points = [];
+            $totalScore = 0.0;
 
             foreach ($studentResults as $subjectId => $result) {
-                if (!$result->is_absent && $result->score !== null) {
+                $state = $result->score_state ?? ($result->is_absent ? 'absent' : 'scored');
+                if ($state === 'scored' && $result->score !== null) {
                     $subject = $subjects[$subjectId] ?? null;
                     if ($subject) {
-                        $pct      = $this->grading->normalise((float) $result->score, $subject->max_mark);
+                        $max = (float) ($config->get($subjectId)->max_score ?? $subject->max_mark);
+                        $pct = $this->grading->normalise((float) $result->score, $max);
                         $scores[] = $pct;
                         $points[] = $this->grading->points($pct);
+                        $totalScore += (float) $result->score;
                     }
                 }
             }
 
-            $totalPoints = array_sum($points);
-            $meanGrade   = $this->grading->meanGrade($points);
-            $avgScore    = count($scores) > 0 ? round(array_sum($scores) / count($scores), 1) : null;
-
             return [
-                'student'      => $student,
-                'results'      => $studentResults,
-                'total_points' => $totalPoints,
-                'mean_grade'   => $meanGrade,
-                'avg_score'    => $avgScore,
+                'student' => $student,
+                'results' => $studentResults,
+                'total_points' => array_sum($points),
+                'total_score' => round($totalScore, 2),
+                // No scored subjects yet: null mean grade, never a crash.
+                'mean_grade' => $points === [] ? null : $this->grading->meanGrade($points),
+                'avg_score' => count($scores) > 0 ? round(array_sum($scores) / count($scores), 1) : null,
                 'subject_count' => count($scores),
             ];
         });
 
-        // Assign class positions by total points descending
-        $sorted    = $rows->sortByDesc('total_points')->values();
-        $positions = [];
-        $rank      = 1;
-        foreach ($sorted as $i => $row) {
-            if ($i > 0 && $row['total_points'] === $sorted[$i - 1]['total_points']) {
-                $positions[$row['student']->id] = $positions[$sorted[$i - 1]['student']->id];
-            } else {
-                $positions[$row['student']->id] = $rank;
-            }
-            $rank++;
+        // Per-subject highest / lowest / average (scored rows only).
+        $subjectStats = [];
+        foreach ($subjects as $subject) {
+            $scored = $results->where('subject_id', $subject->id)
+                ->filter(fn ($r) => ($r->score_state ?? 'scored') === 'scored' && $r->score !== null)
+                ->map(fn ($r) => (float) $r->score);
+            $subjectStats[$subject->id] = [
+                'highest' => $scored->isNotEmpty() ? $scored->max() : null,
+                'lowest' => $scored->isNotEmpty() ? $scored->min() : null,
+                'average' => $scored->isNotEmpty() ? round($scored->avg(), 1) : null,
+                'scored' => $scored->count(),
+            ];
         }
 
         $isNursery = $session->class?->schoolLevel?->code === \App\Models\SchoolLevel::NURSERY;
+        $levelId = $session->class?->school_level_id;
+        $scope = $levelId
+            ? (string) (app(SettingsService::class)->get('position_scope', 'combined', (int) $levelId) ?: 'combined')
+            : 'combined';
+
+        $positions = [];
+        $groupSizes = [];
+        if (! $isNursery) {
+            $groups = $scope === 'stream'
+                ? $rows->groupBy(fn ($row) => $row['student']->stream_id ?? 'none')
+                : collect(['all' => $rows]);
+            foreach ($groups as $group) {
+                $sortedGroup = $group->sortByDesc(fn ($row) => $row['avg_score'] ?? -1)->values();
+                $rank = 1;
+                foreach ($sortedGroup as $i => $row) {
+                    if ($row['avg_score'] === null) {
+                        $positions[$row['student']->id] = null;
+                    } elseif ($i > 0 && $row['avg_score'] === $sortedGroup[$i - 1]['avg_score']) {
+                        $positions[$row['student']->id] = $positions[$sortedGroup[$i - 1]['student']->id];
+                    } else {
+                        $positions[$row['student']->id] = $rank;
+                    }
+                    $groupSizes[$row['student']->id] = $group->count();
+                    $rank++;
+                }
+            }
+        }
+
+        $sorted = $rows->sortByDesc(fn ($row) => $row['avg_score'] ?? -1)->values();
+
         return [
-            'session'   => $session->load('class'),
-            'subjects'  => $subjects->values(),
+            'session' => $session->load('class'),
+            'subjects' => $subjects->values(),
+            'subject_stats' => $subjectStats,
+            'position_scope' => $isNursery ? null : $scope,
             // Nursery pupils are never ranked.
-            'rows'      => $sorted->map(fn($row) => array_merge($row, [
+            'rows' => $sorted->map(fn ($row) => array_merge($row, [
                 'position' => $isNursery ? null : ($positions[$row['student']->id] ?? null),
+                'class_size' => $groupSizes[$row['student']->id] ?? $rows->count(),
             ])),
         ];
     }
@@ -370,16 +459,19 @@ class ResultService
 
     // ── Configured components (Nursery) ─────────────────────────────────
 
-    /** Active assessment components for a Nursery exam session. */
+    /** Active assessment components for a Nursery/Primary exam session. */
     public function componentsForSession(ExamSession $session): \Illuminate\Support\Collection
     {
         $levelId = $session->class?->school_level_id;
         if (! $levelId || ! \Illuminate\Support\Facades\Schema::hasTable('assessment_components')) {
             return collect();
         }
-        $isNursery = \App\Models\SchoolLevel::whereKey($levelId)
-            ->where('code', \App\Models\SchoolLevel::NURSERY)->exists();
-        if (! $isNursery) {
+        // Configurable components serve Nursery and Primary; Secondary
+        // keeps its CA/exam entry unchanged in this phase.
+        $usesComponents = \App\Models\SchoolLevel::whereKey($levelId)
+            ->whereIn('code', [\App\Models\SchoolLevel::NURSERY, \App\Models\SchoolLevel::PRIMARY])
+            ->exists();
+        if (! $usesComponents) {
             return collect();
         }
 

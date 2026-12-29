@@ -10,6 +10,10 @@ enum TeacherStatus: string
     case Suspended = 'suspended';
     case Resigned  = 'resigned';
     case Retired   = 'retired';
+    // Primary hardening Phase A lifecycle additions. `leave` is the
+    // current spelling; `on_leave` remains readable for legacy rows.
+    case Leave       = 'leave';
+    case Transferred = 'transferred';
 
     public function label(): string
     {
@@ -20,6 +24,8 @@ enum TeacherStatus: string
             TeacherStatus::Suspended => 'Suspended',
             TeacherStatus::Resigned  => 'Resigned',
             TeacherStatus::Retired   => 'Retired',
+            TeacherStatus::Leave       => 'On Leave',
+            TeacherStatus::Transferred => 'Transferred',
         };
     }
 
@@ -32,6 +38,14 @@ enum TeacherStatus: string
             TeacherStatus::Suspended => 'orange',
             TeacherStatus::Resigned  => 'red',
             TeacherStatus::Retired   => 'purple',
+            TeacherStatus::Leave       => 'blue',
+            TeacherStatus::Transferred => 'gray',
         };
+    }
+
+    /** Only an active teacher may log in / be allocated a class. */
+    public function canLogin(): bool
+    {
+        return $this === self::Active;
     }
 }

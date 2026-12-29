@@ -10,7 +10,7 @@ class TeacherClassAllocation extends Model
 {
     use LevelScoped;
 
-    protected $fillable = ['school_level_id', 'class_id', 'teacher_id', 'previous_teacher_id', 'academic_session_id', 'is_primary', 'effective_from', 'effective_to', 'reason', 'allocated_by'];
+    protected $fillable = ['school_level_id', 'class_id', 'stream_id', 'teacher_id', 'previous_teacher_id', 'academic_session_id', 'is_primary', 'effective_from', 'effective_to', 'reason', 'allocated_by'];
 
     protected function casts(): array
     {
@@ -19,5 +19,6 @@ class TeacherClassAllocation extends Model
 
     public function teacher(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(Teacher::class); }
     public function previousTeacher(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(Teacher::class, 'previous_teacher_id'); }
+    public function stream(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(Stream::class); }
     public function schoolClass(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(SchoolClass::class, 'class_id'); }
 }

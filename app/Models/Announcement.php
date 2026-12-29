@@ -33,6 +33,7 @@ class Announcement extends Model
         'attachment_path',
         'attachment_name',
         'target_class_id',
+        'target_stream_id',
     ];
 
     protected function casts(): array

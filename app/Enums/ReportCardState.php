@@ -40,7 +40,10 @@ enum ReportCardState: string
             self::Generated => [self::Locked, self::Draft],
             self::Locked    => [self::Published, self::Generated],
             self::Published => [self::Revoked],
-            self::Revoked   => [],
+            // Revoked (unpublished) cards may be corrected and
+            // re-generated as a new version; the published version
+            // stays in the audit trail, never silently edited.
+            self::Revoked   => [self::Generated],
         };
     }
 
@@ -56,6 +59,6 @@ enum ReportCardState: string
 
     public function isEditable(): bool
     {
-        return in_array($this, [self::Draft, self::Generated], true);
+        return in_array($this, [self::Draft, self::Generated, self::Revoked], true);
     }
 }

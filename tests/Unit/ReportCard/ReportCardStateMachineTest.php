@@ -92,10 +92,20 @@ class ReportCardStateMachineTest extends TestCase
         $this->machine->transition($card, ReportCardState::Generated);
     }
 
-    public function test_revoked_has_no_valid_transitions(): void
+    public function test_revoked_only_regenerates_for_correction(): void
     {
+        // Primary Phase B: a revoked (unpublished) card may be corrected
+        // and re-generated as a new version; every other transition out
+        // of Revoked stays invalid.
+        $card = $this->makeCard(ReportCardState::Revoked);
+        $this->machine->transition($card, ReportCardState::Generated);
+        $this->assertSame(ReportCardState::Generated, $card->fresh()->state);
+
         $card = $this->makeCard(ReportCardState::Revoked);
         foreach (ReportCardState::cases() as $state) {
+            if ($state === ReportCardState::Generated) {
+                continue;
+            }
             try {
                 $this->machine->transition($card->fresh(), $state);
                 $this->fail("Expected exception transitioning from revoked to {$state->value}");

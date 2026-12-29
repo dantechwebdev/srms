@@ -83,7 +83,19 @@ class TeacherAssignmentController extends Controller
             ->limit(100)
             ->get();
 
+        // Subject-teacher allocation is Secondary-only. Primary (and
+        // Nursery) appoint one class teacher per stream who teaches
+        // every configured subject; subject rows are hidden here and
+        // grant nothing.
+        $subjectTeacherAllocation = $request->user()->schoolLevel?->code
+            === \App\Models\SchoolLevel::SECONDARY;
+        if (! $subjectTeacherAllocation) {
+            $assignments = $assignments->where('assignment_type', 'class_teacher')->values();
+            $history = $history->where('assignment_type', 'class_teacher')->values();
+        }
+
         return Inertia::render('LevelAdmin/Teachers/Assignments', [
+            'subjectTeacherAllocation' => $subjectTeacherAllocation,
             'schoolLevel' => $request->user()->schoolLevel?->only(['id', 'code', 'name']),
             'session' => $session?->only(['id', 'name']),
             'terms' => $session ? $session->terms()->orderBy('sequence')->get(['id', 'name', 'sequence']) : collect(),

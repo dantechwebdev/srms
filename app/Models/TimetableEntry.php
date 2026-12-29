@@ -26,7 +26,7 @@ class TimetableEntry extends Model
     ];
 
     protected $fillable = [
-        'school_level_id', 'class_id', 'subject_id', 'teacher_id',
+        'school_level_id', 'class_id', 'stream_id', 'subject_id', 'teacher_id',
         'day_of_week', 'period_label', 'start_time', 'end_time',
     ];
 

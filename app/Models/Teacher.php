@@ -46,6 +46,8 @@ class Teacher extends Model
         'next_of_kin',
         'years_of_experience',
         'employment_type',
+        'status_reason',
+        'status_changed_at',
     ];
 
     protected function casts(): array

@@ -245,6 +245,12 @@ class SettingsService
             ['key' => 'pass_mark',        'value' => '40',                 'label' => 'Default Pass Mark',     'group' => 'academic'],
             ['key' => 'admission_number_format', 'value' => '',            'label' => 'Admission Number Format ({YYYY} {SEQ:3})', 'group' => 'academic'],
             ['key' => 'pin_expiry_days',  'value' => '90',                 'label' => 'Report PIN Expiry (days)', 'group' => 'report_cards'],
+            // Primary hardening Phase A (module-owned copies)
+            ['key' => 'assessment_total', 'value' => '100',                'label' => 'Assessment Components Total', 'group' => 'academic'],
+            ['key' => 'position_scope',   'value' => 'combined',           'label' => 'Position Scope (stream|combined)', 'group' => 'academic'],
+            ['key' => 'promotion_min_average', 'value' => '40',            'label' => 'Promotion Minimum Average', 'group' => 'academic'],
+            ['key' => 'promotion_conditional_min_average', 'value' => '35','label' => 'Conditional Promotion Minimum Average', 'group' => 'academic'],
+            ['key' => 'promotion_min_subjects_passed', 'value' => '0',     'label' => 'Promotion Minimum Subjects Passed', 'group' => 'academic'],
             // Terminology / presentation labels (mandate Section 12)
             ['key' => 'label_class',      'value' => 'Class',              'label' => 'Label: Class',        'group' => 'terminology'],
             ['key' => 'label_stream',     'value' => 'Arm',                'label' => 'Label: Arm/Stream',   'group' => 'terminology'],

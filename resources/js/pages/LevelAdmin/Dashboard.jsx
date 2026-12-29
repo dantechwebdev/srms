@@ -8,7 +8,7 @@ import { Kpi, Panel } from '../../components/dashboard/MetricSections'
 import { useLearnerTerms } from '../../hooks/useLabels'
 
 const STAGE_BANNER = {
-    beginning: 'Beginning of term — focus on readiness: classes, class teachers, subject allocations and enrolment.',
+    beginning: 'Beginning of term — focus on readiness: classes, class teachers, configured subjects and enrolment.',
     mid: 'Mid-term — focus on attendance, teaching coverage and catching missing marks early.',
     end: 'End of term — focus on completing marks, report-card preparation and publication deadlines.',
     unknown: 'Term dates are not fully configured — set them in the academic calendar so stage guidance works.',
@@ -46,7 +46,7 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                     <div><dt className="text-slate-500 text-xs">Assigned teachers</dt><dd className="font-semibold">{stats.teachers}</dd></div>
                     <div><dt className="text-slate-500 text-xs">Class-teacher assignments</dt><dd className="font-semibold">{stats.class_teacher_assignments}</dd></div>
                     <div><dt className="text-slate-500 text-xs">Subjects (this level)</dt><dd className="font-semibold">{stats.subjects}</dd></div>
-                    <div><dt className="text-slate-500 text-xs">Subject allocations</dt><dd className="font-semibold">{stats.subject_allocations}</dd></div>
+                    <div><dt className="text-slate-500 text-xs">{schoolLevel?.code === 'secondary' ? 'Subject allocations' : 'Configured class subjects'}</dt><dd className="font-semibold">{stats.subject_allocations}</dd></div>
                 </dl>
                 <Link href="/level-admin/teachers/assignments" className="btn-secondary btn-sm mt-4 inline-flex">Manage teacher assignments</Link>
             </section>
@@ -109,7 +109,7 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                         <Kpi label="Classes" value={stats.classes_active} sub={`${stats.streams} stream(s)`} />
                         <Kpi label="Assigned teachers" value={stats.teachers} href="/level-admin/teachers/assignments"
                             sub={`${stats.class_teacher_assignments} class-teacher role(s)`} />
-                        <Kpi label="Subjects" value={stats.subjects} sub={`${stats.subject_allocations} allocation(s)`} />
+                        <Kpi label="Subjects" value={stats.subjects} sub={schoolLevel?.code === 'secondary' ? `${stats.subject_allocations} allocation(s)` : `${stats.subject_allocations} configured for classes`} />
                     </div>
 
                     {/* Section order follows term stage (beginning/mid/end). */}
@@ -149,6 +149,54 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                             {metrics.nursery.recent_activity?.length > 0 && (
                                 <p className="mt-2 text-xs text-slate-400">Recent: {metrics.nursery.recent_activity.map(a => a.action).join(' · ')}</p>
                             )}
+                        </section>
+                    )}
+
+                    {metrics?.primary && (
+                        <section className="panel px-5 py-5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <h3 className="font-semibold text-slate-800">Primary overview</h3>
+                                <Link href="/admin/primary" className="btn-primary btn-sm">Primary management →</Link>
+                            </div>
+                            <p className="text-sm text-slate-600 mb-3">
+                                One class teacher per stream teaches every subject configured for that stream — there is no subject-teacher allocation in Primary.
+                            </p>
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                {metrics.primary.classes.map(c => (
+                                    <div key={c.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                                        <p className="font-semibold">{c.name}</p>
+                                        <p className="text-slate-600">{c.pupils} pupil(s){c.capacity ? ` / ${c.capacity}` : ''} · {c.subjects_configured} subject(s) configured</p>
+                                        <p className={c.class_teachers.length ? 'text-slate-500 text-xs' : 'text-amber-700 text-xs font-medium'}>
+                                            {c.class_teachers.length
+                                                ? `Class teacher: ${c.class_teachers.map(t => t.name).join(', ')}`
+                                                : 'No class teacher assigned'}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                            <ul className="mt-3 space-y-1 text-sm text-slate-600">
+                                {metrics.primary.indicators.classes_without_class_teacher.length > 0 && (
+                                    <li className="text-amber-700">Classes/streams without a class teacher: {metrics.primary.indicators.classes_without_class_teacher.join(', ')}</li>
+                                )}
+                                {metrics.primary.indicators.classes_without_configured_subjects.length > 0 && (
+                                    <li className="text-amber-700">Classes without configured subjects: {metrics.primary.indicators.classes_without_configured_subjects.join(', ')}</li>
+                                )}
+                                {metrics.primary.indicators.subjects_without_curriculum_topics.length > 0 && (
+                                    <li className="text-amber-700">Subjects without curriculum topics: {metrics.primary.indicators.subjects_without_curriculum_topics.slice(0, 4).join(', ')}</li>
+                                )}
+                                {metrics.primary.indicators.incomplete_lesson_plans > 0 && (
+                                    <li>{metrics.primary.indicators.incomplete_lesson_plans} incomplete lesson plan(s)</li>
+                                )}
+                                {metrics.primary.indicators.incomplete_attendance.length > 0 && (
+                                    <li>Attendance not marked today: {metrics.primary.indicators.incomplete_attendance.join(', ')}</li>
+                                )}
+                                {metrics.primary.indicators.incomplete_scores > 0 && (
+                                    <li>{metrics.primary.indicators.incomplete_scores} incomplete score(s) this term</li>
+                                )}
+                                {metrics.primary.indicators.results_awaiting_approval > 0 && (
+                                    <li>{metrics.primary.indicators.results_awaiting_approval} result submission(s) awaiting approval</li>
+                                )}
+                            </ul>
                         </section>
                     )}
 

@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\MailTestController;
 use App\Http\Controllers\Admin\NurseryFrameworkController;
 use App\Http\Controllers\Admin\NurseryAdminController;
+use App\Http\Controllers\Admin\PrimaryAdminController;
 use App\Http\Controllers\Admin\TimetableController;
 use App\Http\Controllers\Admin\SetupController;
 use App\Http\Controllers\Admin\ReportCardController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\Teacher\OpsController as TeacherOpsController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\NurseryObservationController;
 use App\Http\Controllers\Teacher\NurseryWorkspaceController;
+use App\Http\Controllers\Teacher\PrimaryWorkspaceController;
 use App\Http\Controllers\Teacher\TimetableController as TeacherTimetableController;
 use App\Http\Controllers\Portal\StudentTimetableController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
@@ -203,6 +205,57 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
             Route::post('/correction-requests/{correctionRequest}/decide', [NurseryAdminController::class, 'decideCorrectionRequest'])->name('correction-requests.decide');
             Route::post('/attendance/register-state', [NurseryAdminController::class, 'registerState'])->name('attendance.register-state');
             Route::get('/rollover/preview', [NurseryAdminController::class, 'rolloverPreview'])->name('rollover.preview');
+        });
+
+        // Primary admin hub (Phase A). Primary module only inside the
+        // controller (404 otherwise), except P6→Secondary transition
+        // decisions which belong to the Secondary administrator.
+        // Primary has ONE class teacher per stream teaching all
+        // configured subjects — no subject-teacher allocation routes.
+        Route::prefix('primary')->name('primary.')->group(function () {
+            Route::get('/', [PrimaryAdminController::class, 'index'])->name('index');
+            Route::post('/sessions', [PrimaryAdminController::class, 'storeSession'])->name('sessions.store');
+            Route::post('/sessions/{session}/activate', [PrimaryAdminController::class, 'activateSession'])->name('sessions.activate');
+            Route::post('/sessions/{session}/close', [PrimaryAdminController::class, 'closeSession'])->name('sessions.close');
+            Route::post('/terms', [PrimaryAdminController::class, 'storeTerm'])->name('terms.store');
+            Route::put('/terms/{term}', [PrimaryAdminController::class, 'updateTerm'])->name('terms.update');
+            Route::post('/terms/{term}/activate', [PrimaryAdminController::class, 'activateTerm'])->name('terms.activate');
+            Route::post('/terms/{term}/close', [PrimaryAdminController::class, 'closeTerm'])->name('terms.close');
+            Route::post('/events', [PrimaryAdminController::class, 'storeEvent'])->name('events.store');
+            Route::put('/events/{event}', [PrimaryAdminController::class, 'updateEvent'])->name('events.update');
+            Route::delete('/events/{event}', [PrimaryAdminController::class, 'destroyEvent'])->name('events.destroy');
+            Route::post('/classes/ensure', [PrimaryAdminController::class, 'ensureClasses'])->name('classes.ensure');
+            Route::post('/classes', [PrimaryAdminController::class, 'storeClass'])->name('classes.store');
+            Route::put('/classes/{class}', [PrimaryAdminController::class, 'updateClass'])->name('classes.update');
+            Route::post('/classes/{class}/streams', [PrimaryAdminController::class, 'storeStream'])->name('classes.streams.store');
+            Route::post('/classes/{class}/availability', [PrimaryAdminController::class, 'classAvailability'])->name('classes.availability');
+            Route::post('/classes/{class}/allocate-class-teacher', [PrimaryAdminController::class, 'allocateClassTeacher'])->name('classes.allocate-class-teacher');
+            Route::post('/classes/{class}/subject-config', [PrimaryAdminController::class, 'configureClassSubject'])->name('classes.subject-config');
+            Route::post('/curriculum', [PrimaryAdminController::class, 'storeCurriculum'])->name('curriculum.store');
+            Route::put('/curriculum/{topic}', [PrimaryAdminController::class, 'updateCurriculum'])->name('curriculum.update');
+            Route::delete('/curriculum/{topic}', [PrimaryAdminController::class, 'destroyCurriculum'])->name('curriculum.destroy');
+            Route::post('/assessment-components', [PrimaryAdminController::class, 'storeComponent'])->name('components.store');
+            Route::delete('/assessment-components/{component}', [PrimaryAdminController::class, 'destroyComponent'])->name('components.destroy');
+            Route::post('/teachers/{teacher}/status', [PrimaryAdminController::class, 'teacherStatus'])->name('teachers.status');
+            Route::post('/pupils/{student}/status', [PrimaryAdminController::class, 'pupilStatus'])->name('pupils.status');
+            Route::post('/pupils/{student}/transfer', [PrimaryAdminController::class, 'pupilTransfer'])->name('pupils.transfer');
+            Route::post('/pupils/{student}/return', [PrimaryAdminController::class, 'pupilReturn'])->name('pupils.return');
+            Route::post('/rollover', [PrimaryAdminController::class, 'rollover'])->name('rollover');
+            Route::post('/exam-timetable', [PrimaryAdminController::class, 'storeExamTimetable'])->name('exam-timetable.store');
+            Route::put('/exam-timetable/{entry}', [PrimaryAdminController::class, 'updateExamTimetable'])->name('exam-timetable.update');
+            Route::delete('/exam-timetable/{entry}', [PrimaryAdminController::class, 'destroyExamTimetable'])->name('exam-timetable.destroy');
+            Route::get('/classes/{class}/promotion-preview', [PrimaryAdminController::class, 'promotionPreview'])->name('promotion.preview');
+            Route::post('/classes/{class}/promotion', [PrimaryAdminController::class, 'applyPromotion'])->name('promotion.apply');
+            Route::post('/pupils/{student}/transition', [PrimaryAdminController::class, 'requestTransition'])->name('pupils.transition');
+            Route::post('/transitions/{transition}/decide', [PrimaryAdminController::class, 'decideTransition'])->name('transitions.decide');
+            Route::post('/announcements', [PrimaryAdminController::class, 'storeAnnouncement'])->name('announcements.store');
+            Route::get('/exam-sessions/{session}/report-cards/pdf', [PrimaryAdminController::class, 'wholeClassReportCards'])->name('report-cards.whole-class');
+            Route::post('/exam-sessions/{session}/report-cards/publish', [PrimaryAdminController::class, 'publishReportCards'])->name('report-cards.publish');
+            Route::post('/report-cards/affective', [PrimaryAdminController::class, 'saveAffectiveRatings'])->name('report-cards.affective');
+            Route::post('/correction-requests/{correctionRequest}/decide', [PrimaryAdminController::class, 'decideCorrectionRequest'])->name('correction-requests.decide');
+            Route::post('/attendance/register-state', [PrimaryAdminController::class, 'registerState'])->name('attendance.register-state');
+            Route::post('/settings', [PrimaryAdminController::class, 'updateSettings'])->name('settings.update');
+            Route::get('/report', [PrimaryAdminController::class, 'report'])->name('report');
         });
 
         Route::prefix('nursery-framework')->name('nursery-framework.')->group(function () {
@@ -491,7 +544,8 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
             Route::put('/{attendance}',  [TeacherAttendanceController::class, 'update'])->name('update');
         });
 
-        // Result entry — subject teachers only, per subject/class/stream.
+        // Result entry — Primary: class teacher of the stream, all configured
+        // subjects. Secondary/Nursery: subject assignment. (TeacherAccessService.)
         Route::prefix('results')->name('results.')->group(function () {
             Route::get('/',                          [TeacherResultEntryController::class, 'index'])->name('index');
             Route::get('/sessions/{session}/entry',  [TeacherResultEntryController::class, 'entrySheet'])->name('entry');
@@ -515,6 +569,26 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
             Route::put('/profile', [NurseryWorkspaceController::class, 'updateProfile'])->name('profile.update');
             Route::post('/profile/password', [NurseryWorkspaceController::class, 'updatePassword'])->name('profile.password');
             Route::put('/profile/recovery', [NurseryWorkspaceController::class, 'updateRecovery'])->name('profile.recovery');
+        });
+        // Primary class-teacher workspace (Phase B): one class teacher
+        // per stream, all configured subjects auto-available.
+        Route::prefix('primary')->name('primary.')->group(function () {
+            Route::get('/', [PrimaryWorkspaceController::class, 'index'])->name('index');
+            Route::get('/pupils/{student}', [PrimaryWorkspaceController::class, 'pupilProfile'])->name('pupils.show');
+            Route::post('/pupils/{student}/correction-requests', [PrimaryWorkspaceController::class, 'storeCorrectionRequest'])->name('pupils.correction-requests.store');
+            Route::post('/lessons', [PrimaryWorkspaceController::class, 'storeLesson'])->name('lessons.store');
+            Route::put('/lessons/{lesson}', [PrimaryWorkspaceController::class, 'updateLesson'])->name('lessons.update');
+            Route::delete('/lessons/{lesson}', [PrimaryWorkspaceController::class, 'destroyLesson'])->name('lessons.destroy');
+            Route::post('/curriculum-progress', [PrimaryWorkspaceController::class, 'storeCurriculumProgress'])->name('curriculum-progress.store');
+            Route::post('/activities', [PrimaryWorkspaceController::class, 'storeActivity'])->name('activities.store');
+            Route::delete('/activities/{activity}', [PrimaryWorkspaceController::class, 'destroyActivity'])->name('activities.destroy');
+            Route::get('/activities/{activity}/attachment', [PrimaryWorkspaceController::class, 'downloadActivityAttachment'])->name('activities.attachment');
+            Route::post('/timetable', [PrimaryWorkspaceController::class, 'storeTimetable'])->name('timetable.store');
+            Route::delete('/timetable/{entry}', [PrimaryWorkspaceController::class, 'destroyTimetable'])->name('timetable.destroy');
+            Route::post('/report-prep/pupil', [PrimaryWorkspaceController::class, 'savePupilReportPrep'])->name('report-prep.pupil');
+            Route::put('/profile', [PrimaryWorkspaceController::class, 'updateProfile'])->name('profile.update');
+            Route::post('/profile/password', [PrimaryWorkspaceController::class, 'updatePassword'])->name('profile.password');
+            Route::put('/profile/recovery', [PrimaryWorkspaceController::class, 'updateRecovery'])->name('profile.recovery');
         });
         Route::get('/report-cards', [TeacherOpsController::class, 'reportCards'])->name('report-cards.index');
         Route::post('/report-cards/draft', [TeacherOpsController::class, 'savePreparation'])->name('report-cards.draft');
@@ -568,6 +642,8 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':st
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
         // Own class timetable (Secondary students only; 404 otherwise).
         Route::get('/timetable', [StudentTimetableController::class, 'index'])->name('timetable.index');
+        // Own stream homework attachment (Primary/Nursery activities).
+        Route::get('/activities/{activity}/attachment', [StudentDashboardController::class, 'activityAttachment'])->name('activities.attachment');
     });
 
 // No parent portal routes: guardians remain student contact records only.

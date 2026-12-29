@@ -11,7 +11,7 @@ class ClassroomActivity extends Model
 {
     use LevelScoped;
 
-    protected $fillable = ['school_level_id','class_id','teacher_id','subject_id','kind','title','instructions','assigned_on','due_on','attachment_path','attachment_name'];
+    protected $fillable = ['school_level_id','class_id','stream_id','teacher_id','subject_id','kind','title','instructions','assigned_on','due_on','attachment_path','attachment_name'];
 
     protected function casts(): array
     {

@@ -7,6 +7,7 @@ use App\Http\Middleware\EnforceServiceStatus;
 use App\Models\ExamSession;
 use App\Models\Result;
 use App\Models\SchoolClass;
+use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
 use App\Models\Subject;
@@ -25,7 +26,11 @@ class TeacherResultEntryDataIsolationTest extends TestCase
     {
         $this->withoutMiddleware(EnforceServiceStatus::class);
 
-        $class = SchoolClass::factory()->create();
+        $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
+        $class = SchoolClass::factory()->create([
+            'school_level_id' => $secondary->id, 
+        ]);
         $science = Stream::create([
             'class_id' => $class->id,
             'name' => 'Science',
@@ -43,17 +48,25 @@ class TeacherResultEntryDataIsolationTest extends TestCase
             'role' => UserRole::Teacher,
             'is_active' => true,
             'force_password_change' => false,
+            'school_level_id' => $secondary->id,
         ]);
-        $teacher = Teacher::factory()->create(['user_id' => $user->id]);
-        $subject = Subject::factory()->create();
+        $teacher = Teacher::factory()->create([
+            'user_id' => $user->id,
+            'school_level_id' => $secondary->id, 
+        ]);
+        $subject = Subject::factory()->create([
+            'school_level_id' => $secondary->id, 
+        ]);
 
         $scienceStudent = Student::factory()->create([
             'class_id' => $class->id,
             'stream_id' => $science->id,
+            'school_level_id' => $secondary->id, 
         ]);
         $artsStudent = Student::factory()->create([
             'class_id' => $class->id,
             'stream_id' => $arts->id,
+            'school_level_id' => $secondary->id, 
         ]);
 
         $session = ExamSession::create([

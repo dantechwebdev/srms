@@ -15,12 +15,12 @@ class ReportCardPreparation extends Model
     protected $fillable = [
         'exam_session_id', 'class_id', 'teacher_id', 'status',
         'class_teacher_comment', 'submitted_at', 'returned_at',
-        'return_reason', 'reviewed_by', 'admin_remark', 'progression',
+        'return_reason', 'reviewed_by', 'admin_remark', 'progression', 'affective_ratings', 'pupil_comments',
     ];
 
     protected function casts(): array
     {
-        return ['submitted_at' => 'datetime', 'returned_at' => 'datetime'];
+        return ['submitted_at' => 'datetime', 'returned_at' => 'datetime', 'affective_ratings' => 'array', 'pupil_comments' => 'array'];
     }
 
     public function examSession(): BelongsTo

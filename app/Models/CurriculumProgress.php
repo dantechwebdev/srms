@@ -11,7 +11,7 @@ class CurriculumProgress extends Model
 {
     use LevelScoped;
 
-    protected $fillable = ['school_level_id','class_id','teacher_id','curriculum_topic_id','status','notes','taught_on'];
+    protected $fillable = ['school_level_id','class_id','stream_id','teacher_id','curriculum_topic_id','status','notes','taught_on'];
 
     protected function casts(): array
     {

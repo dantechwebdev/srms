@@ -51,6 +51,8 @@ class Student extends Model
         'emergency_contact_phone',
         'authorized_pickup_persons',
         'previous_school',
+        'status_reason',
+        'status_changed_at',
     ];
 
     protected function casts(): array

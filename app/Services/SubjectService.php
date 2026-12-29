@@ -188,6 +188,14 @@ class SubjectService
             throw SubjectException::levelMismatch();
         }
 
+        // Primary correction: subject-teacher allocation is
+        // Secondary-only (see TeacherEligibilityService::assignSubject).
+        if ($class->schoolLevel?->code === \App\Models\SchoolLevel::PRIMARY) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'subject_id' => 'Primary has no subject-teacher allocation: the class teacher of the stream teaches every subject configured for the class.',
+            ]);
+        }
+
         app(TeacherEligibilityService::class)->assertEligibleForClass($teacher, $class, $subject);
 
         // Allow a teacher to teach same subject in different classes (unique: teacher+subject+class)

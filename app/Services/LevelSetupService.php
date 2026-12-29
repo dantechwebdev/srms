@@ -145,7 +145,11 @@ class LevelSetupService
                 'href' => '/level-admin/teachers/assignments',
                 'action' => 'Assign class teachers',
             ],
-            [
+            // Subject-teacher allocation is Secondary-only. In Primary
+            // one class teacher per stream teaches ALL subjects
+            // configured for the stream, so this step is class-teacher
+            // coverage instead — never a subject-teacher matrix.
+            $level->code === SchoolLevel::SECONDARY ? [
                 'key' => 'subject_teachers',
                 'label' => 'Teacher–class/subject assignments',
                 'description' => 'Assign subject teachers to classes (and streams) in your level for the current session, within your module eligibility.',
@@ -159,6 +163,21 @@ class LevelSetupService
                 'owner' => 'level',
                 'href' => '/level-admin/teachers/assignments',
                 'action' => 'Assign subject teachers',
+            ] : [
+                'key' => 'class_teacher_coverage',
+                'label' => 'Class teacher for every stream',
+                'description' => 'Appoint one class teacher per class/stream; they teach every subject configured for that stream. There is no subject-teacher allocation in this module.',
+                'done' => $counts['classes'] > 0
+                    && $counts['classes_with_class_teacher'] === $counts['classes'],
+                'count' => $counts['classes_with_class_teacher'],
+                'detail' => $counts['classes'] > 0
+                    ? $counts['classes_with_class_teacher'].'/'.$counts['classes'].' classes covered'
+                    : null,
+                'optional' => false,
+                'blocked_by' => 'subjects_allocated',
+                'owner' => 'level',
+                'href' => '/level-admin/teachers/assignments',
+                'action' => 'Appoint class teachers',
             ],
             [
                 'key' => 'local_calendar',

@@ -31,6 +31,7 @@ class Enrollment extends Model
         'enrolled_on',
         'left_on',
         'is_returning',
+        'ended_reason',
     ];
 
     protected function casts(): array

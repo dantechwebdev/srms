@@ -55,7 +55,7 @@ class SchoolClass extends Model
     public function teachers(): BelongsToMany
     {
         return $this->belongsToMany(Teacher::class, 'teacher_classes', 'class_id', 'teacher_id')
-            ->withPivot('is_class_teacher')
+            ->withPivot('is_class_teacher', 'stream_id')
             ->withTimestamps();
     }
 
@@ -68,7 +68,9 @@ class SchoolClass extends Model
 
     public function subjects(): BelongsToMany
     {
-        return $this->belongsToMany(Subject::class, 'class_subjects', 'class_id', 'subject_id')->withTimestamps();
+        return $this->belongsToMany(Subject::class, 'class_subjects', 'class_id', 'subject_id')
+            ->withPivot('is_offered', 'report_order', 'max_score', 'pass_mark', 'scheme_of_work')
+            ->withTimestamps();
     }
 
     // Scopes

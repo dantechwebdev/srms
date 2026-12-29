@@ -52,7 +52,7 @@ class StudentServiceTest extends TestCase
         $student = $this->service->create($this->makeDTO());
 
         $this->assertNotEmpty($student->admission_number);
-        $this->assertStringStartsWith('ADM-', $student->admission_number);
+        $this->assertStringStartsWith('PRI/', $student->admission_number);
     }
 
     public function test_create_two_students_get_sequential_numbers(): void

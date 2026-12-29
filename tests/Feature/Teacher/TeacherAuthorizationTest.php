@@ -57,12 +57,21 @@ class TeacherAuthorizationTest extends TestCase
         $this->teacherUser = User::factory()->create([
             'role' => UserRole::Teacher, 'is_active' => true, 'force_password_change' => false,
         ]);
-        $this->teacher = Teacher::factory()->create(['user_id' => $this->teacherUser->id]);
+        // JSS classes: Secondary junior, where subject-teacher
+        // allocation applies (Primary uses class teachers instead).
+        $secondary = SchoolLevel::where('code', 'secondary')->firstOrFail();
+        $secondary->update(['is_active' => true, 'initialized_at' => now()]);
+        $this->teacherUser->update(['school_level_id' => $secondary->id]);
+        $this->admin->update(['school_level_id' => $secondary->id]);
+        $this->teacher = Teacher::factory()->create([
+            'user_id' => $this->teacherUser->id,
+            'school_level_id' => $secondary->id, 
+        ]);
 
-        $this->classA = SchoolClass::factory()->create(['name' => 'JSS1']);
-        $this->classB = SchoolClass::factory()->create(['name' => 'JSS2']);
-        $this->maths   = Subject::factory()->create(['name' => 'Mathematics', 'code' => 'MTH', 'max_mark' => 100]);
-        $this->physics = Subject::factory()->create(['name' => 'Physics', 'code' => 'PHY', 'max_mark' => 100]);
+        $this->classA = SchoolClass::factory()->create(['name' => 'JSS1', 'school_level_id' => $secondary->id, 'section' => 'junior']);
+        $this->classB = SchoolClass::factory()->create(['name' => 'JSS2', 'school_level_id' => $secondary->id, 'section' => 'junior']);
+        $this->maths   = Subject::factory()->create(['name' => 'Mathematics', 'code' => 'MTH', 'max_mark' => 100, 'school_level_id' => $secondary->id, 'section' => 'junior']);
+        $this->physics = Subject::factory()->create(['name' => 'Physics', 'code' => 'PHY', 'max_mark' => 100, 'school_level_id' => $secondary->id, 'section' => 'junior']);
     }
 
     private function seedMinimalGradingScale(): void
@@ -111,6 +120,7 @@ class TeacherAuthorizationTest extends TestCase
     {
         return Student::factory()->create([
             'class_id' => $class->id, 'stream_id' => $stream?->id, 'status' => 'active',
+            'school_level_id' => $class->school_level_id,
         ]);
     }
 
@@ -395,10 +405,10 @@ class TeacherAuthorizationTest extends TestCase
 
     public function test_teacher_dashboard_shows_only_their_current_session_assignments(): void
     {
-        $level = SchoolLevel::where('code', 'primary')->firstOrFail();
+        $level = SchoolLevel::where('code', 'secondary')->firstOrFail();
         $level->update(['is_active' => true, 'initialized_at' => now()]);
-        $this->classA->update(['school_level_id' => $level->id, 'section' => 'general']);
-        $this->maths->update(['school_level_id' => $level->id, 'section' => 'general', 'is_active' => true]);
+        $this->classA->update(['school_level_id' => $level->id, 'section' => 'junior']);
+        $this->maths->update(['school_level_id' => $level->id, 'section' => 'junior', 'is_active' => true]);
         $this->classA->subjects()->attach($this->maths->id);
         $session = AcademicSession::create([
             'name' => '2095/2096',
@@ -408,7 +418,7 @@ class TeacherAuthorizationTest extends TestCase
         ]);
 
         app(TeacherEligibilityService::class)->syncEligibility($this->teacher, [
-            ['school_level_id' => $level->id, 'sections' => []],
+            ['school_level_id' => $level->id, 'sections' => ['junior']],
         ], [$this->maths->id]);
         app(TeacherEligibilityService::class)->assignSubject(
             $this->teacher,

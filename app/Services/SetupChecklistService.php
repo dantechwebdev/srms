@@ -80,7 +80,10 @@ class SetupChecklistService
         }
         $classesWithClassTeacher = $classTeacherClassIds->unique()->count();
 
-        $subjectAssignments = ($session && $classes > 0)
+        // Subject-teacher allocation is Secondary-only. Primary (and
+        // Nursery) readiness never depends on it: one class teacher per
+        // stream teaches every configured subject.
+        $subjectAssignments = ($level->code === SchoolLevel::SECONDARY && $session && $classes > 0)
             ? DB::table('teacher_assignments')
                 ->where('academic_session_id', $session->id)
                 ->where('assignment_type', 'subject')
@@ -102,7 +105,9 @@ class SetupChecklistService
             'subjects_allocated' => $classes > 0 && $classesWithSubjects === $classes,
             'students_placed' => $students > 0 && $placed === $students,
             'class_teachers' => $classes > 0 && $classesWithClassTeacher === $classes,
-            'subject_teachers' => $subjectAssignments > 0,
+            'subject_teachers' => $level->code === SchoolLevel::SECONDARY
+                ? $subjectAssignments > 0
+                : ($classes > 0 && $classesWithClassTeacher === $classes),
             'calendar' => $calendarOverride || ($term !== null && $term->start_date !== null),
             'level_admin' => $levelAdmins > 0,
         ];

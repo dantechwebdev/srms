@@ -109,14 +109,14 @@ class TeacherEligibilityTest extends TestCase
 
     public function test_session_subject_assignment_also_updates_live_teacher_access(): void
     {
-        $teacher = Teacher::factory()->create();
+        $teacher = Teacher::factory()->create(['school_level_id' => $this->secondary->id]);
         $class = SchoolClass::factory()->create([
-            'school_level_id' => $this->primary->id,
-            'section' => 'general',
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
         ]);
         $subject = Subject::factory()->create([
-            'school_level_id' => $this->primary->id,
-            'section' => 'general',
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
             'is_active' => true,
         ]);
         $class->subjects()->attach($subject->id);
@@ -129,7 +129,7 @@ class TeacherEligibilityTest extends TestCase
 
         $service = app(TeacherEligibilityService::class);
         $service->syncEligibility($teacher, [
-            ['school_level_id' => $this->primary->id, 'sections' => []],
+            ['school_level_id' => $this->secondary->id, 'sections' => ['junior']],
         ], [$subject->id]);
 
         $assignment = $service->assignSubject($teacher, $class, $subject, $session);
@@ -228,14 +228,14 @@ class TeacherEligibilityTest extends TestCase
 
     public function test_active_subject_assignment_prevents_revoking_required_eligibility(): void
     {
-        $teacher = Teacher::factory()->create();
+        $teacher = Teacher::factory()->create(['school_level_id' => $this->secondary->id]);
         $class = SchoolClass::factory()->create([
-            'school_level_id' => $this->primary->id,
-            'section' => 'general',
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
         ]);
         $subject = Subject::factory()->create([
-            'school_level_id' => $this->primary->id,
-            'section' => 'general',
+            'school_level_id' => $this->secondary->id,
+            'section' => 'junior',
             'is_active' => true,
         ]);
         $class->subjects()->attach($subject->id);
@@ -247,13 +247,13 @@ class TeacherEligibilityTest extends TestCase
         ]);
         $service = app(TeacherEligibilityService::class);
         $service->syncEligibility($teacher, [
-            ['school_level_id' => $this->primary->id, 'sections' => []],
+            ['school_level_id' => $this->secondary->id, 'sections' => ['junior']],
         ], [$subject->id]);
         $service->assignSubject($teacher, $class, $subject, $session);
 
         try {
             $service->syncEligibility($teacher, [
-                ['school_level_id' => $this->primary->id, 'sections' => []],
+                ['school_level_id' => $this->secondary->id, 'sections' => ['junior']],
             ], []);
             $this->fail('Active subject assignments must not lose their required subject eligibility.');
         } catch (\Illuminate\Validation\ValidationException $exception) {

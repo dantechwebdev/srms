@@ -74,9 +74,23 @@ class DashboardMetricsService
             ->where('school_level_id', $level->id)
             ->whereNotIn('id', DB::table('class_subjects')->distinct()->pluck('class_id'))
             ->orderBy('name')->pluck('name')->all();
-        $subjectAllocations = DB::table('teacher_subjects')
-            ->join('school_classes', 'school_classes.id', '=', 'teacher_subjects.class_id')
-            ->where('school_classes.school_level_id', $level->id)->count();
+        // Subject-teacher allocation is Secondary-only. For Primary and
+        // Nursery this figure is configured class-subjects instead —
+        // there is no subject-teacher matrix to count.
+        $isSecondary = $level->code === SchoolLevel::SECONDARY;
+        $subjectAllocations = $isSecondary
+            ? DB::table('teacher_subjects')
+                ->join('school_classes', 'school_classes.id', '=', 'teacher_subjects.class_id')
+                ->where('school_classes.school_level_id', $level->id)->count()
+            : DB::table('class_subjects')
+                ->join('school_classes', 'school_classes.id', '=', 'class_subjects.class_id')
+                ->where('school_classes.school_level_id', $level->id)
+                ->when(Schema::hasColumn('class_subjects', 'is_offered'),
+                    fn ($q) => $q->where('class_subjects.is_offered', true))
+                ->count();
+        $primaryIndicators = $level->code === SchoolLevel::PRIMARY
+            ? app(PrimaryFoundationService::class)->indicators($level)
+            : null;
         $classTeacherAssignments = DB::table('teacher_classes')
             ->join('school_classes', 'school_classes.id', '=', 'teacher_classes.class_id')
             ->where('school_classes.school_level_id', $level->id)
@@ -88,7 +102,10 @@ class DashboardMetricsService
             ['key' => 'class_teachers', 'label' => 'Every class has a class teacher', 'done' => $activeClassIds->isNotEmpty() && $classesWithoutClassTeacher === [], 'detail' => $classesWithoutClassTeacher === [] ? 'All covered' : 'Missing: ' . implode(', ', array_slice($classesWithoutClassTeacher, 0, 4)), 'href' => '/level-admin/teachers/assignments'],
             ['key' => 'subjects', 'label' => 'Subjects defined for this level', 'done' => Subject::where('school_level_id', $level->id)->where('is_active', true)->exists(), 'detail' => Subject::where('school_level_id', $level->id)->where('is_active', true)->count() . ' active', 'href' => '/level-admin/setup'],
             ['key' => 'class_subjects', 'label' => 'Subjects allocated to classes', 'done' => $activeClassIds->isNotEmpty() && $classesWithoutSubjects === [], 'detail' => $classesWithoutSubjects === [] ? 'All classes covered' : 'Missing: ' . implode(', ', array_slice($classesWithoutSubjects, 0, 4)), 'href' => '/level-admin/setup'],
-            ['key' => 'subject_teachers', 'label' => 'Subject teachers assigned', 'done' => $subjectAllocations > 0, 'detail' => $subjectAllocations . ' allocation(s)', 'href' => '/level-admin/teachers/assignments'],
+            // Secondary only: Primary/Nursery have no subject teachers.
+            ...($isSecondary
+                ? [['key' => 'subject_teachers', 'label' => 'Subject teachers assigned', 'done' => $subjectAllocations > 0, 'detail' => $subjectAllocations . ' allocation(s)', 'href' => '/level-admin/teachers/assignments']]
+                : [['key' => 'curriculum_topics', 'label' => 'Subjects have curriculum topics', 'done' => ($primaryIndicators['subjects_without_curriculum_topics'] ?? []) === [], 'detail' => ($primaryIndicators['subjects_without_curriculum_topics'] ?? []) === [] ? 'All covered' : 'Missing: ' . implode(', ', array_slice($primaryIndicators['subjects_without_curriculum_topics'], 0, 4)), 'href' => $level->code === SchoolLevel::PRIMARY ? '/admin/primary' : '/admin/nursery']]),
             ['key' => 'calendar', 'label' => 'Term dates configured', 'done' => $term !== null && $term->start_date !== null && $term->end_date !== null, 'detail' => $term ? $term->name : 'No current term', 'href' => '/level-admin/calendar'],
             ['key' => 'exam_sessions', 'label' => 'Exam session created this term', 'done' => $report['exam_sessions'] > 0, 'detail' => $report['exam_sessions'] . ' session(s)', 'href' => '/level-admin/setup'],
         ];
@@ -107,6 +124,23 @@ class DashboardMetricsService
         }
         if ($report['missing_entries'] > 0) {
             $actions[] = ['text' => "{$report['missing_entries']} mark(s) still missing this term.", 'href' => '/level-admin/ops'];
+        }
+        if ($primaryIndicators !== null) {
+            if ($primaryIndicators['classes_without_class_teacher'] !== []) {
+                $actions[] = ['text' => 'No class teacher for: ' . implode(', ', $primaryIndicators['classes_without_class_teacher']) . '.', 'href' => '/admin/primary'];
+            }
+            if ($primaryIndicators['subjects_without_curriculum_topics'] !== []) {
+                $actions[] = ['text' => 'No curriculum topics for: ' . implode(', ', array_slice($primaryIndicators['subjects_without_curriculum_topics'], 0, 4)) . '.', 'href' => '/admin/primary'];
+            }
+            if ($primaryIndicators['incomplete_lesson_plans'] > 0) {
+                $actions[] = ['text' => "{$primaryIndicators['incomplete_lesson_plans']} lesson plan(s) incomplete.", 'href' => '/admin/primary'];
+            }
+            if ($primaryIndicators['incomplete_scores'] > 0) {
+                $actions[] = ['text' => "{$primaryIndicators['incomplete_scores']} score(s) still incomplete this term.", 'href' => '/admin/primary'];
+            }
+            if ($primaryIndicators['results_awaiting_approval'] > 0) {
+                $actions[] = ['text' => "{$primaryIndicators['results_awaiting_approval']} result submission(s) awaiting approval.", 'href' => '/level-admin/ops'];
+            }
         }
         foreach ($pending as $item) {
             if ($item['count'] > 0) {
@@ -149,6 +183,13 @@ class DashboardMetricsService
             'deadlines' => $this->deadlines($level->id, $term, $level),
             'announcements' => $this->announcements('teachers'),
             'nursery' => $level->code === 'nursery' ? $this->nurseryPanel($level, $session, $term) : null,
+            'primary' => $level->code === SchoolLevel::PRIMARY ? [
+                'indicators' => $primaryIndicators,
+                'classes' => app(PrimaryFoundationService::class)->classStats($level),
+                'pupils_total' => Student::active()->where('school_level_id', $level->id)->count(),
+                'teachers' => Teacher::active()->where('school_level_id', $level->id)->count(),
+                'href' => '/admin/primary',
+            ] : null,
             // Controlled N3→Primary acceptance inbox: Primary admin only.
             'nursery_transitions' => $level->code === 'primary' && Schema::hasTable('promotion_transitions')
                 ? DB::table('promotion_transitions')
@@ -272,7 +313,17 @@ class DashboardMetricsService
         }
 
         $classTeacherClassIds = $this->access->attendanceClassIds($user);
-        $subjectRows = DB::table('teacher_subjects')->where('teacher_id', $teacher->id)->get();
+        // Legacy subject rows surface classes only outside Primary:
+        // Primary access derives from class-teacher assignment +
+        // configured subjects (TeacherAccessService), never from
+        // teacher_subjects.
+        $legacySubjectRows = DB::table('teacher_subjects')
+            ->join('school_classes', 'school_classes.id', '=', 'teacher_subjects.class_id')
+            ->leftJoin('school_levels', 'school_levels.id', '=', 'school_classes.school_level_id')
+            ->where('teacher_subjects.teacher_id', $teacher->id)
+            ->where(fn ($q) => $q->whereNull('school_levels.code')
+                ->orWhere('school_levels.code', '!=', SchoolLevel::PRIMARY))
+            ->get(['teacher_subjects.class_id', 'teacher_subjects.subject_id', 'teacher_subjects.stream_id']);
         // Current-session TeacherAssignment rows are the teacher's real
         // allocations; include them so My Classes/rosters don't read
         // empty next to visible assignments when legacy rows are absent.
@@ -284,10 +335,23 @@ class DashboardMetricsService
                 ->get(['class_id', 'subject_id', 'stream_id'])
             : collect();
         $myClassIds = $classTeacherClassIds
-            ->merge($subjectRows->pluck('class_id'))
+            ->merge($legacySubjectRows->pluck('class_id'))
             ->merge(DB::table('teacher_classes')->where('teacher_id', $teacher->id)->pluck('class_id'))
             ->merge($assignmentRows->pluck('class_id'))
             ->unique()->values();
+        // Subjects this teacher may enter, per the authorization service:
+        // Primary = every configured subject of their stream; elsewhere
+        // subject assignments.
+        $subjectRows = collect();
+        foreach ($myClassIds as $myClassId) {
+            foreach ($this->access->resultAssignmentsForClass($user, (int) $myClassId) as $row) {
+                $subjectRows->push((object) [
+                    'class_id' => (int) $myClassId,
+                    'subject_id' => (int) $row->subject_id,
+                    'stream_id' => $row->stream_id !== null ? (int) $row->stream_id : null,
+                ]);
+            }
+        }
 
         $classes = SchoolClass::with('streams')->whereIn('id', $myClassIds)->orderBy('name')->get();
         $studentCounts = Student::active()->whereIn('class_id', $myClassIds)
@@ -783,12 +847,18 @@ class DashboardMetricsService
      * only reach viewers in that class: pass $classIds for teacher/pupil
      * surfaces; null (module admin) sees every targeted notice too.
      */
-    public function announcements(string $audience, ?array $classIds = null): array
+    public function announcements(string $audience, ?array $classIds = null, ?array $streamIds = null): array
     {
         return Announcement::published()->forAudience($audience)
             ->when($classIds !== null, fn ($q) => $q->where(fn ($w) => $w
                 ->whereNull('target_class_id')
                 ->orWhereIn('target_class_id', $classIds ?: [0])))
+            // Stream-targeted notices reach only that stream (admin
+            // callers pass null classIds and see everything).
+            ->when($classIds !== null && Schema::hasColumn('announcements', 'target_stream_id'),
+                fn ($q) => $q->where(fn ($w) => $w
+                    ->whereNull('target_stream_id')
+                    ->orWhereIn('target_stream_id', $streamIds ?: [0])))
             ->orderByDesc('published_at')->orderByDesc('id')->limit(5)
             ->get(['id', 'title', 'body', 'published_at', 'expires_at'])
             ->map(fn ($a) => [

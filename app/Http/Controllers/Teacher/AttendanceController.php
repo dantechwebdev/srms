@@ -47,7 +47,7 @@ class AttendanceController extends Controller
         $register = null;
         if ($classId) {
             // A class the teacher does not manage is a 403, not an empty page.
-            abort_unless($this->access->canRecordAttendance($request->user(), $classId), 403);
+            abort_unless($this->access->canRecordAttendance($request->user(), $classId, $streamId), 403);
             $register = $this->attendance->getRegister($classId, $date, $streamId);
         }
 

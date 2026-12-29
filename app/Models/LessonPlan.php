@@ -11,7 +11,7 @@ class LessonPlan extends Model
 {
     use LevelScoped;
 
-    protected $fillable = ['school_level_id','class_id','teacher_id','subject_id','curriculum_topic_id','term_id','topic','objectives','materials','activities','planned_on','notes','completion_status','completed_at'];
+    protected $fillable = ['school_level_id','class_id','stream_id','teacher_id','subject_id','curriculum_topic_id','term_id','topic','objectives','materials','activities','planned_on','notes','completion_status','completed_at'];
 
     protected function casts(): array
     {

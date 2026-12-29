@@ -12,6 +12,7 @@ class TeacherClass extends Pivot
     protected $fillable = [
         'teacher_id',
         'class_id',
+        'stream_id',
         'is_class_teacher',
     ];
 

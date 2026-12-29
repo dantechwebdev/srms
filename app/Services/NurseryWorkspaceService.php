@@ -111,13 +111,16 @@ class NurseryWorkspaceService
      * $audience: 'teachers'|'pupils'. Class targeting is enforced here:
      * a notice targeted at Nursery 2 never reaches Nursery 1.
      */
-    public function announcementsFor(string $audience, array $classIds, int $limit = 10): Collection
+    public function announcementsFor(string $audience, array $classIds, int $limit = 10, array $streamIds = []): Collection
     {
         return Announcement::query()
             ->published()
             ->forAudience($audience)
             ->where(fn ($q) => $q->whereNull('target_class_id')
                 ->orWhereIn('target_class_id', $classIds ?: [0]))
+            ->when(Schema::hasColumn('announcements', 'target_stream_id'),
+                fn ($q) => $q->where(fn ($w) => $w->whereNull('target_stream_id')
+                    ->orWhereIn('target_stream_id', $streamIds ?: [0])))
             ->orderByDesc('published_at')->orderByDesc('id')
             ->limit($limit)
             ->get(['id', 'title', 'body', 'audience', 'target_class_id',
@@ -125,7 +128,7 @@ class NurseryWorkspaceService
             ->map(fn ($a) => [
                 'id' => $a->id, 'title' => $a->title, 'body' => $a->body,
                 'audience' => $a->audience,
-                'targeted' => $a->target_class_id !== null,
+                'targeted' => $a->target_class_id !== null || ($a->target_stream_id ?? null) !== null,
                 'published_at' => $a->published_at?->toDateTimeString(),
                 'expires_at' => $a->expires_at?->toDateTimeString(),
                 'attachment_name' => $a->attachment_name,

@@ -14,7 +14,8 @@ class TeacherRecordAttendanceRequest extends RecordAttendanceRequest
 {
     public function authorize(): bool
     {
-        return app(TeacherAccessService::class)
-            ->canRecordAttendance($this->user(), (int) $this->input('class_id'));
+        return app(TeacherAccessService::class)->canRecordAttendance(
+            $this->user(), (int) $this->input('class_id'),
+            $this->input('stream_id') ? (int) $this->input('stream_id') : null);
     }
 }

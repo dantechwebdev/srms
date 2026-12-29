@@ -14,7 +14,7 @@ function classLabel(item) {
     return item.name + (item.section && item.section !== 'general' ? ' · ' + item.section : '')
 }
 
-export default function TeacherAssignments({ schoolLevel, session, terms = [], currentTermId, classes = [], teachers = [], subjects = [], streams = [], assignments = [], history = [] }) {
+export default function TeacherAssignments({ schoolLevel, subjectTeacherAllocation = false, session, terms = [], currentTermId, classes = [], teachers = [], subjects = [], streams = [], assignments = [], history = [] }) {
     const { flash } = usePage().props
     const classTeacherForm = useForm({ teacher_id: '', class_id: '', term_id: currentTermId ?? '', replace_existing: false })
     const subjectTeacherForm = useForm({ teacher_id: '', class_id: '', subject_id: '', stream_id: '', term_id: currentTermId ?? '' })
@@ -102,6 +102,7 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                             </form>
                         </section>
 
+                        {subjectTeacherAllocation ? (
                         <section className="card space-y-4 p-6">
                             <div>
                                 <h3 className="font-semibold text-slate-900">Assign a Subject Teacher</h3>
@@ -141,6 +142,22 @@ export default function TeacherAssignments({ schoolLevel, session, terms = [], c
                                 <button disabled={!session || !classes.length || subjectTeacherForm.processing} className="btn-primary w-full">{subjectTeacherForm.processing ? 'Saving…' : 'Assign Subject Teacher'}</button>
                             </form>
                         </section>
+                        ) : (
+                        <section className="card space-y-4 p-6">
+                            <div>
+                                <h3 className="font-semibold text-slate-900">One class teacher per stream</h3>
+                                <p className="mt-1 text-sm text-slate-500">
+                                    In {schoolLevel?.name ?? 'this module'} there is no subject-teacher allocation:
+                                    the class teacher of a stream teaches <strong>every subject configured for that class</strong>,
+                                    and automatically has access to all of them for attendance, lessons and scores.
+                                    Configure subjects per class and appoint class teachers per stream in{' '}
+                                    {schoolLevel?.code === 'primary'
+                                        ? <Link href="/admin/primary" className="font-medium text-blue-700 hover:underline">Primary Management</Link>
+                                        : 'module management'}.
+                                </p>
+                            </div>
+                        </section>
+                        )}
                     </div>
 
                     <section className="card p-6">

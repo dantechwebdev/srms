@@ -14,6 +14,7 @@ export default function ResultEntryForm({ session, subject, students, existing, 
             ca_score:  existing[s.id]?.ca_score ?? '',
             exam_score: existing[s.id]?.exam_score ?? '',
             is_absent: existing[s.id]?.is_absent ?? false,
+            score_state: existing[s.id]?.score_state ?? (existing[s.id]?.is_absent ? 'absent' : 'scored'),
             remarks:   existing[s.id]?.remarks ?? '',
             components: Object.fromEntries(components.map(c => [c.id, {
                 score: component_scores[s.id]?.[c.id]?.score ?? '',
@@ -41,10 +42,13 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                 ? String((Number(entry.ca_score) || 0) + (Number(entry.exam_score) || 0))
                 : ''
         }
-        if (field === 'is_absent' && value) {
-            entry.score = ''
-            entry.ca_score = ''
-            entry.exam_score = ''
+        if (field === 'is_absent') {
+            entry.score_state = value ? 'absent' : 'scored'
+            if (value) { entry.score = ''; entry.ca_score = ''; entry.exam_score = '' }
+        }
+        if (field === 'score_state') {
+            entry.is_absent = value === 'absent'
+            if (value !== 'scored') { entry.score = ''; entry.ca_score = ''; entry.exam_score = '' }
         }
         setData('entries', { ...data.entries, [studentId]: entry })
     }
@@ -119,7 +123,7 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                             <th className="w-28 text-center">Exam <span className="font-normal text-slate-400">(optional)</span></th>
                                         </>)}
                                         <th className="w-32 text-center">Total / {subject.max_mark}</th>
-                                        <th className="w-20 text-center">Absent</th>
+                                        <th className="w-36 text-center">Score state</th>
                                         <th>Remarks</th>
                                     </tr>
                                 </thead>
@@ -141,13 +145,13 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                     <td key={c.id} className="text-center">
                                                         <input type="number" min={0} max={c.max_score} step="0.5"
                                                             aria-label={`${c.name} score for ${student.full_name}`}
-                                                            disabled={entry.is_absent || locked}
+                                                            disabled={entry.is_absent || (entry.score_state && entry.score_state !== 'scored') || locked}
                                                             value={entry.components?.[c.id]?.score ?? ''}
                                                             onChange={e => setComponent(student.id, c.id, 'score', e.target.value)}
                                                             className="input min-h-11 w-20 text-center font-mono" />
                                                         {!!rating_options.length && (
                                                             <select aria-label={`${c.name} rating for ${student.full_name}`}
-                                                                disabled={entry.is_absent || locked}
+                                                                disabled={entry.is_absent || (entry.score_state && entry.score_state !== 'scored') || locked}
                                                                 value={entry.components?.[c.id]?.rating ?? ''}
                                                                 onChange={e => setComponent(student.id, c.id, 'rating', e.target.value)}
                                                                 className="input mt-1 min-h-11 w-24 text-xs">
@@ -163,7 +167,7 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                 <td className="text-center">
                                                     <input type="number" min={0} max={subject.max_mark} step="0.5"
                                                         aria-label={`CA score for ${student.full_name}`}
-                                                        disabled={entry.is_absent || locked}
+                                                        disabled={entry.is_absent || (entry.score_state && entry.score_state !== 'scored') || locked}
                                                         value={entry.ca_score ?? ''}
                                                         onChange={e => setEntry(student.id, 'ca_score', e.target.value)}
                                                         className="input w-20 text-center font-mono" />
@@ -174,7 +178,7 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                 <td className="text-center">
                                                     <input type="number" min={0} max={subject.max_mark} step="0.5"
                                                         aria-label={`Exam score for ${student.full_name}`}
-                                                        disabled={entry.is_absent || locked}
+                                                        disabled={entry.is_absent || (entry.score_state && entry.score_state !== 'scored') || locked}
                                                         value={entry.exam_score ?? ''}
                                                         onChange={e => setEntry(student.id, 'exam_score', e.target.value)}
                                                         className="input w-20 text-center font-mono" />
@@ -193,10 +197,17 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                     )}
                                                 </td>
                                                 <td className="text-center">
-                                                    <input type="checkbox" checked={!!entry.is_absent} disabled={locked}
-                                                        aria-label={`${student.full_name} absent`}
-                                                        onChange={e => setEntry(student.id, 'is_absent', e.target.checked)}
-                                                        className="w-4 h-4 rounded border-slate-300 text-blue-600" />
+                                                    <select disabled={locked}
+                                                        aria-label={`Score state for ${student.full_name}`}
+                                                        value={entry.score_state ?? 'scored'}
+                                                        onChange={e => setEntry(student.id, 'score_state', e.target.value)}
+                                                        className="input min-h-11 w-32 text-xs">
+                                                        <option value="scored">Scored (0 is a real zero)</option>
+                                                        <option value="absent">Absent</option>
+                                                        <option value="exempt">Exempt</option>
+                                                        <option value="not_applicable">Not applicable</option>
+                                                        <option value="missing">Missing</option>
+                                                    </select>
                                                 </td>
                                                 <td>
                                                     <input type="text" className="input text-xs" disabled={locked}

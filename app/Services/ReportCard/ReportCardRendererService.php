@@ -48,7 +48,13 @@ class ReportCardRendererService
         $subjectRows = '';
         foreach ($subjects as $i => $row) {
             $bg    = $i % 2 === 0 ? '#f8fafc' : '#ffffff';
-            $score = $row['is_absent'] ? 'ABS' : $esc($row['raw_score'] ?? '—');
+            $score = match ($row['score_state'] ?? ($row['is_absent'] ? 'absent' : 'scored')) {
+                'absent' => 'ABS',
+                'exempt' => 'EXEMPT',
+                'not_applicable' => 'N/A',
+                'missing' => '—',
+                default => $esc($row['raw_score'] ?? '—'),
+            };
             $grade = $esc($row['grade'] ?? '—');
             $color = array_key_exists('is_pass', $row) ? $gradeColor($row['is_pass']) : '#64748b';
             $subjectName = $esc($row['subject_name'] ?? '—');
@@ -111,6 +117,36 @@ class ReportCardRendererService
             }
             $devHtml .= "</div>";
         }
+        $affectiveHtml = '';
+        if (! empty($snap['affective_ratings']) && is_array($snap['affective_ratings'])) {
+            $affectiveHtml = "<div style='padding:16px 24px;border-top:1px solid #e2e8f0'><h2 style='font-size:15px;margin:0 0 10px'>Affective Domain</h2>";
+            foreach ($snap['affective_ratings'] as $trait => $rating) {
+                $affectiveHtml .= "<p style='margin:2px 0;font-size:13px'>" . $esc(ucwords(str_replace('_', ' ', (string) $trait)))
+                    . " — <strong>" . $esc($rating) . "</strong></p>";
+            }
+            $affectiveHtml .= "</div>";
+        }
+        $promotionHtml = '';
+        if (! empty($snap['promotion'])) {
+            $promotionHtml .= "<p style='margin:4px 0;font-size:13px'><strong>Promotion:</strong> " . $esc($snap['promotion']) . "</p>";
+        }
+        if (! empty($snap['next_term_resumption'])) {
+            $promotionHtml .= "<p style='margin:4px 0;font-size:13px'><strong>Next Term Resumption:</strong> " . $esc($snap['next_term_resumption']) . "</p>";
+        }
+        if ($promotionHtml) {
+            $promotionHtml = "<div style='padding:16px 24px;border-top:1px solid #e2e8f0'>{$promotionHtml}</div>";
+        }
+        $positionHtml = '';
+        if (! $isNursery && ! empty($results['position'])) {
+            $positionHtml = "<div class='summary-item'><div class='summary-value'>"
+                . $esc($results['position']) . ($results['class_size'] ? ' / ' . $esc($results['class_size']) : '')
+                . "</div><div class='summary-label'>Position</div></div>";
+        }
+        $totalScoreHtml = isset($results['total_score'])
+            ? "<div class='summary-item'><div class='summary-value'>" . $esc($results['total_score'])
+                . "</div><div class='summary-label'>Total Score</div></div>"
+            : '';
+
         $remarksHtml = '';
         foreach (['teacher' => 'Class Teacher Remark', 'admin' => 'Head Teacher Remark', 'progression' => 'Progression'] as $key => $label) {
             if (! empty($cardRemarks[$key])) {
@@ -188,8 +224,9 @@ class ReportCardRendererService
     <thead>
       <tr>
         <th>Subject</th>
-        <th class="center">Max</th>
-        <th class="center">Score</th>
+        <th class="center">CA</th>
+        <th class="center">Exam</th>
+        <th class="center">Total</th>
         <th class="center">Grade</th>
         <th>Remarks</th>
       </tr>
@@ -198,7 +235,9 @@ class ReportCardRendererService
   </table>
 
   {$devHtml}
+  {$affectiveHtml}
   {$remarksHtml}
+  {$promotionHtml}
   <div class="summary">
     <div class="summary-item">
       <div class="summary-value">{$meanGradeEsc}</div>
@@ -212,6 +251,8 @@ class ReportCardRendererService
       <div class="summary-value">{$avgScoreEsc}%</div>
       <div class="summary-label">Average Score</div>
     </div>
+    {$totalScoreHtml}
+    {$positionHtml}
     <div style="flex:1;padding-left:24px;border-left:1px solid rgba(255,255,255,0.3)">
       {$attHtml}
     </div>

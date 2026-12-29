@@ -72,7 +72,11 @@ class AttendanceService
 
         $registerState = \Illuminate\Support\Facades\Schema::hasTable('attendance_register_states')
             ? (\App\Models\AttendanceRegisterState::withoutGlobalScope('level_module')
-                ->where('class_id', $classId)->whereDate('date', $date)->value('status') ?? 'open')
+                ->where('class_id', $classId)->whereDate('date', $date)
+                ->when(\Illuminate\Support\Facades\Schema::hasColumn('attendance_register_states', 'stream_id'),
+                    fn ($q) => $q->where(fn ($w) => $w->whereNull('stream_id')
+                        ->when($streamId, fn ($x) => $x->orWhere('stream_id', $streamId))))
+                ->orderByRaw('stream_id IS NULL')->value('status') ?? 'open')
             : 'open';
         $schoolClosed = $class->school_level_id
             ? app(NurseryFoundationService::class)->isSchoolClosedOn((int) $class->school_level_id, $date)
@@ -123,7 +127,7 @@ class AttendanceService
         }
 
         $actor = User::find($dto->recordedBy);
-        if (! $actor || ! $this->access()->canRecordAttendance($actor, $dto->classId)) {
+        if (! $actor || ! $this->access()->canRecordAttendance($actor, $dto->classId, $dto->streamId)) {
             throw AttendanceException::unauthorized();
         }
         $isAdmin = $actor->role === UserRole::LevelAdmin;
@@ -134,7 +138,11 @@ class AttendanceService
         if (! $isAdmin && \Illuminate\Support\Facades\Schema::hasTable('attendance_register_states')) {
             $locked = \App\Models\AttendanceRegisterState::withoutGlobalScope('level_module')
                 ->where('class_id', $dto->classId)->whereDate('date', $dateString)
-                ->where('status', 'locked')->exists();
+                ->where('status', 'locked')
+                ->when(\Illuminate\Support\Facades\Schema::hasColumn('attendance_register_states', 'stream_id'),
+                    fn ($q) => $q->where(fn ($w) => $w->whereNull('stream_id')
+                        ->when($dto->streamId, fn ($x) => $x->orWhere('stream_id', $dto->streamId))))
+                ->exists();
             if ($locked) {
                 throw AttendanceException::registerLocked($dateString);
             }

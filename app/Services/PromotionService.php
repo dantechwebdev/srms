@@ -103,7 +103,7 @@ class PromotionService
                 'promoted_at'    => now(),
             ]);
 
-            if ($targetClass && in_array($status, [PromotionStatus::Promoted, PromotionStatus::Repeated], true)) {
+            if ($targetClass && in_array($status, [PromotionStatus::Promoted, PromotionStatus::Conditional, PromotionStatus::Repeated], true)) {
                 $targetSession = $this->sessionForYear($toYear, $targetClass->school_level_id);
                 if (! $targetSession) {
                     throw new InvalidArgumentException('Create the destination academic session before approving this promotion.');
