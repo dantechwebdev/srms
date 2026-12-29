@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ActionCenter, Announcements, Deadlines, ProgressBar, QuickActions } from '../../components/dashboard/MetricSections'
 
-export default function TeacherDashboard({ teacher, classes, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics, portal_context = {} }) {
+export default function TeacherDashboard({ teacher, classes, has_attendance_classes = false, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics, portal_context = {} }) {
     const learnerTerm = portal_context.learner_term ?? 'learner'
     const learnerPlural = `${learnerTerm}s`
     const levelNames = portal_context.levels?.map(level => level.name).filter(Boolean) ?? []
@@ -100,7 +100,11 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                     Go to register →
                                 </Link>
                             </div>
-                            {pending_attendance?.length === 0 ? (
+                            {!has_attendance_classes ? (
+                                <p className="text-sm text-slate-500">
+                                    Attendance is taken by class teachers — you have no class-teacher register today.
+                                </p>
+                            ) : pending_attendance?.length === 0 ? (
                                 <div className="flex items-center gap-2 text-sm text-green-700">
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -143,7 +147,7 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                                             <p className="text-sm font-medium text-slate-800">{cls.name}</p>
                                                             {cls.streams?.length > 0 && <p className="text-xs text-slate-400">{cls.streams.map(stream => stream.name).join(', ')}</p>}
                                                         </div>
-                                                        {cls.pivot?.is_class_teacher && <span className="badge-blue text-xs">Class Teacher</span>}
+                                                        {(cls.is_class_teacher ?? cls.pivot?.is_class_teacher) && <span className="badge-blue text-xs">Class Teacher</span>}
                                                     </div>
                                                 ))}
                                             </div>
@@ -294,8 +298,9 @@ export default function TeacherDashboard({ teacher, classes, pending_attendance,
                                                     {row.class_name} · {row.students} {learnerTerm}{row.students === 1 ? "" : "s"} · register marked on {row.attendance_days_marked} day(s) this term
                                                 </p>
                                                 <p className="text-sm text-slate-600 mt-1">
-                                                    Academic completeness: {row.academic_entered}/{row.academic_expected} marks
-                                                    ({row.academic_percent}%) · {row.academic_missing} missing
+                                                    Academic completeness: {row.academic_expected > 0
+                                                        ? `${row.academic_entered}/${row.academic_expected} marks (${row.academic_percent}%) · ${row.academic_missing} missing`
+                                                        : 'no exam sessions yet — no marks expected'}
                                                 </p>
                                                 {row.subject_submission_progress?.length > 0 && (
                                                     <p className="text-xs text-slate-500 mt-1">

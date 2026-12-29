@@ -34,9 +34,29 @@ class TeacherDashboardController extends Controller
                 ->get()
             : collect();
 
-        $classes = $teacher
+        // "My Classes" must reflect the teacher's real current-session
+        // assignments, not only the legacy teacher_classes relation: a
+        // subject teacher assigned via TeacherAssignment otherwise sees
+        // real assignments above an empty "No classes assigned yet".
+        $legacyClasses = $teacher
             ? $teacher->classes()->with(['streams', 'schoolLevel:id,code,name'])->get()
             : collect();
+        $assignmentClassIds = $currentAssignments->pluck('class_id')->unique()->values();
+        $assignmentClasses = $assignmentClassIds->isNotEmpty()
+            ? \App\Models\SchoolClass::with(['streams', 'schoolLevel:id,code,name'])
+                ->whereIn('id', $assignmentClassIds)->get()
+            : collect();
+        $classes = $legacyClasses
+            ->concat($assignmentClasses)
+            ->unique('id')
+            ->map(function ($class) use ($legacyClasses) {
+                $legacy = $legacyClasses->firstWhere('id', $class->id);
+                $class->is_class_teacher = (bool) ($legacy?->pivot?->is_class_teacher ?? false);
+
+                return $class;
+            })
+            ->sortBy('name')
+            ->values();
 
         // The teacher workspace adapts to the levels represented in the
         // teacher's actual class assignments. A teacher assigned across
@@ -66,7 +86,7 @@ class TeacherDashboardController extends Controller
             'learner_term' => \App\Support\LevelModule::learnerTerm($singleLevelCode),
             'can_record_nursery_observations' => $classes->contains(
                 fn ($class) => strtolower((string) $class->schoolLevel?->code) === 'nursery'
-                    && (bool) $class->pivot?->is_class_teacher
+                    && (bool) ($class->is_class_teacher ?? $class->pivot?->is_class_teacher)
             ),
         ];
 
@@ -97,6 +117,9 @@ class TeacherDashboardController extends Controller
             'current_session' => $currentSession?->only(['id', 'name']),
             'current_assignments' => $currentAssignments,
             'classes' => $classes,
+            // Distinguishes "register complete" from "no register is
+            // yours to take" so subject teachers don't get vacuous green.
+            'has_attendance_classes' => $attendanceClassIds->isNotEmpty(),
             'pending_attendance' => $pendingAttendance,
             'recent_sessions' => $sessions,
             // Assignment-scoped metrics: today's attendance completion,

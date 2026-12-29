@@ -29,7 +29,7 @@ export default function StudentDashboard({ student, report_cards, developmental_
         <>
             <Head title={learnerLabel} />
             <AdminLayout title={learnerLabel}>
-                <div className="max-w-3xl space-y-5">
+                <div className="space-y-5">
                     <div>
                         <p className="eyebrow">{portal_context.level_name ?? (levelCode === 'nursery' ? 'Nursery' : levelCode === 'primary' ? 'Primary' : levelCode === 'secondary' ? 'Secondary' : 'School')} · {learnerProfileLabel}</p>
                         <p className="mt-1 text-sm text-slate-500">{portalSummary}</p>

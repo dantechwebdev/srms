@@ -184,9 +184,20 @@ class DashboardMetricsService
 
         $classTeacherClassIds = $this->access->attendanceClassIds($user);
         $subjectRows = DB::table('teacher_subjects')->where('teacher_id', $teacher->id)->get();
+        // Current-session TeacherAssignment rows are the teacher's real
+        // allocations; include them so My Classes/rosters don't read
+        // empty next to visible assignments when legacy rows are absent.
+        $assignmentRows = $session
+            ? TeacherAssignment::query()
+                ->where('teacher_id', $teacher->id)
+                ->where('academic_session_id', $session->id)
+                ->where('is_active', true)
+                ->get(['class_id', 'subject_id', 'stream_id'])
+            : collect();
         $myClassIds = $classTeacherClassIds
             ->merge($subjectRows->pluck('class_id'))
             ->merge(DB::table('teacher_classes')->where('teacher_id', $teacher->id)->pluck('class_id'))
+            ->merge($assignmentRows->pluck('class_id'))
             ->unique()->values();
 
         $classes = SchoolClass::with('streams')->whereIn('id', $myClassIds)->orderBy('name')->get();
@@ -202,6 +213,8 @@ class DashboardMetricsService
             'students' => (int) ($studentCounts[$class->id] ?? 0),
             'streams' => $class->streams->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->all(),
             'subjects' => $subjectRows->where('class_id', $class->id)
+                ->concat($assignmentRows->where('class_id', $class->id)->whereNotNull('subject_id'))
+                ->unique(fn ($r) => $r->subject_id . ':' . ($r->stream_id ?? ''))
                 ->map(fn ($r) => [
                     'subject_id' => (int) $r->subject_id,
                     'subject_name' => Subject::find($r->subject_id)?->name,
@@ -313,7 +326,7 @@ class DashboardMetricsService
                 'academic_expected' => $expected,
                 'academic_entered' => $entered,
                 'academic_missing' => max(0, $expected - $entered),
-                'academic_percent' => $expected > 0 ? (int) round($entered / $expected * 100) : 100,
+                'academic_percent' => $expected > 0 ? (int) round($entered / $expected * 100) : null,
                 'subject_submission_progress' => $subjectProgress,
             ];
         }
@@ -516,7 +529,9 @@ class DashboardMetricsService
             'expected_entries' => $expected,
             'entered_entries' => $enteredCapped,
             'missing_entries' => max(0, $expected - $entered),
-            'percent_entered' => $expected > 0 ? (int) round($enteredCapped / $expected * 100) : 100,
+            // Null (not 100) when nothing is expected: an empty term
+            // must not read as complete with a full green bar.
+            'percent_entered' => $expected > 0 ? (int) round($enteredCapped / $expected * 100) : null,
             'report_card_states' => $states,
             'report_cards_total' => array_sum($states),
             'report_cards_published' => (int) ($states['published'] ?? 0),

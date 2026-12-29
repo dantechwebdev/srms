@@ -66,7 +66,20 @@ export function Ring({ percent, size = 92, label, sub }) {
 }
 
 export function ProgressBar({ percent, label }) {
-    const pct = Math.max(0, Math.min(100, percent ?? 0))
+    // Null percent = nothing expected yet: neutral empty bar, no
+    // percentage claim (never a full green "100%").
+    if (percent === null || percent === undefined) {
+        return (
+            <div>
+                <div className="progress-track" role="progressbar"
+                    aria-valuemin="0" aria-valuemax="100" aria-label={label}>
+                    <div className="progress-fill bg-slate-300" style={{ width: '0%' }} />
+                </div>
+                {label && <p className="mt-1.5 text-xs text-slate-500 tnum">{label}</p>}
+            </div>
+        )
+    }
+    const pct = Math.max(0, Math.min(100, percent))
     return (
         <div>
             <div className="progress-track" role="progressbar"
@@ -185,7 +198,9 @@ export function ReportProgress({ report, title = 'Report-card preparation & publ
     return (
         <Panel title={title}>
             <ProgressBar percent={report.percent_entered}
-                label={`Marks entered ${report.entered_entries}/${report.expected_entries}`} />
+                label={report.expected_entries > 0
+                    ? `Marks entered ${report.entered_entries}/${report.expected_entries}`
+                    : 'No exam sessions yet — no marks expected'} />
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
                 <Figure label="Exam sessions" value={`${report.exam_sessions} (${report.sessions_published} published)`} />
                 <Figure label="Missing marks" value={report.missing_entries} tone={report.missing_entries > 0 ? 'warn' : 'good'} />

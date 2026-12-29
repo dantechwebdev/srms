@@ -201,9 +201,10 @@ class TeacherOpsService
             'average_pct'   => $scored->isNotEmpty() && $subject && $subject->max_mark > 0
                 ? round($scored->avg(fn ($r) => (float) $r->score / $subject->max_mark * 100), 1)
                 : null,
+            // Null when no learners are expected — empty is not complete.
             'percent_complete' => $students->count() > 0
                 ? (int) round($results->count() / $students->count() * 100)
-                : 100,
+                : null,
         ];
     }
 
@@ -335,7 +336,7 @@ class TeacherOpsService
             'expected_entries'  => $expected,
             'entered_entries'   => min($entered, $expected ?: $entered),
             'missing_entries'   => max(0, $expected - $entered),
-            'percent_complete'  => $expected > 0 ? (int) round(min($entered, $expected) / $expected * 100) : 100,
+            'percent_complete'  => $expected > 0 ? (int) round(min($entered, $expected) / $expected * 100) : null,
             'report_card_states' => $states,
             'report_cards_total' => array_sum($states),
             'subject_rows'      => $subjectRows,
