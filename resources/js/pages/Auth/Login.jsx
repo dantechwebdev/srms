@@ -1,4 +1,5 @@
 import { useForm, Head, Link, usePage } from '@inertiajs/react'
+import ServiceStatusBanner from '../../components/ServiceStatusBanner'
 
 export default function Login() {
     const { flash } = usePage().props
@@ -26,6 +27,7 @@ export default function Login() {
                         <p className="text-sm text-slate-500 mt-1">School Result Management System</p>
                     </div>
 
+                    <ServiceStatusBanner className="mb-4" />
                     <div className="card p-6 shadow-md">
                         {flash?.success && (
                             <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg p-3 mb-4">

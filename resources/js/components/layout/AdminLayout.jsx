@@ -1,6 +1,7 @@
 import { Link, usePage, router } from '@inertiajs/react'
 import { useState } from 'react'
 import SetupPrompt from '../SetupPrompt'
+import ServiceStatusBanner from '../ServiceStatusBanner'
 
 const moduleNav = (learnerLabel, moduleCode) => [
     {
@@ -240,6 +241,7 @@ export default function AdminLayout({ children, title }) {
                 {/* Page content */}
                 <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 outline-none sm:p-6">
                     <div className="mx-auto w-full max-w-[1400px]">
+                    <ServiceStatusBanner className="mb-4" />
                     {children}
                     </div>
                 </main>

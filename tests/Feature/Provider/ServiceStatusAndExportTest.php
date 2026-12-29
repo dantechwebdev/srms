@@ -173,13 +173,15 @@ class ServiceStatusAndExportTest extends TestCase
 
     public function test_the_sms_never_sets_its_own_service_status(): void
     {
-        // Structural guard: no code outside the provider controller should
-        // ever call InstallationService::setServiceStatus(). This is a
-        // deliberate design constraint from the mandate ("do not literally
-        // make the application's existence depend directly on DNS/domain
-        // expiration" / "the SMS never decides this for itself") — checked
-        // here by confirming the only caller in the codebase is the
-        // provider controller.
+        // Structural guard: no code outside the authenticated owner
+        // channels should ever call InstallationService::setServiceStatus().
+        // This is a deliberate design constraint from the mandate ("do not
+        // literally make the application's existence depend directly on
+        // DNS/domain expiration" / "the SMS never decides this for
+        // itself") — checked here by confirming the only callers in the
+        // codebase are the provider controller and the signed Nexora
+        // manage service (both external owner channels, never the app
+        // acting on its own).
         $callers = [];
         $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path(), \FilesystemIterator::SKIP_DOTS));
         foreach ($it as $file) {
@@ -191,10 +193,13 @@ class ServiceStatusAndExportTest extends TestCase
             }
         }
 
-        $this->assertEquals(
-            [app_path('Http/Controllers/Provider/ProviderController.php')],
-            $callers,
-        );
+        sort($callers);
+        $expected = [
+            app_path('Http/Controllers/Provider/ProviderController.php'),
+            app_path('Services/Manage/ManageService.php'),
+        ];
+        sort($expected);
+        $this->assertEquals($expected, $callers);
     }
 
     public function test_admin_can_generate_and_download_a_data_export(): void

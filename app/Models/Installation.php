@@ -41,6 +41,8 @@ class Installation extends Model
         'service_status_changed_at',
         'grace_period_ends_at',
         'service_status_note',
+        'entitlements',
+        'entitlements_updated_at',
     ];
 
     protected function casts(): array
@@ -52,6 +54,8 @@ class Installation extends Model
             'service_status'                => ServiceStatus::class,
             'service_status_changed_at'     => 'datetime',
             'grace_period_ends_at'          => 'datetime',
+            'entitlements'                  => 'array',
+            'entitlements_updated_at'       => 'datetime',
         ];
     }
 }

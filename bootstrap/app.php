@@ -24,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // for why this is kept structurally separate from
             // routes/provider.php rather than merged into it.
             Route::middleware('api')->group(base_path('routes/public_api.php'));
+            // Nexora Control Center signed management channel (/manage/*).
+            Route::middleware('api')->group(base_path('routes/manage.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {

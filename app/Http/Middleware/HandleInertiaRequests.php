@@ -45,6 +45,25 @@ class HandleInertiaRequests extends Middleware
             // dismissed or setup completes). Rendered by SetupPrompt.jsx
             // in the layout; never blocks the dashboard. Fail-safe: a
             // pre-migration database must not take down any page.
+            // Service-status notice (set only via the signed Nexora manage
+            // channel / provider boundary). Shown as a banner on login and
+            // dashboards; suspension never deletes data and login remains
+            // possible with the notice (phase 1). Fail-safe on old DBs.
+            'serviceStatus' => function () {
+                try {
+                    $installation = app(\App\Services\Provider\InstallationService::class)->current();
+                    $status = $installation->service_status ?? \App\Enums\ServiceStatus::Active;
+
+                    return [
+                        'status' => \App\Services\Manage\ManageService::contractStatus($status),
+                        'label' => $status->label(),
+                        'note' => $installation->service_status_note,
+                        'notice' => $status !== \App\Enums\ServiceStatus::Active,
+                    ];
+                } catch (Throwable) {
+                    return ['status' => 'active', 'label' => 'Active', 'note' => null, 'notice' => false];
+                }
+            },
             'setupPrompt' => function () use ($request) {
                 try {
                     return app(SetupPromptService::class)->promptFor($request->user());
