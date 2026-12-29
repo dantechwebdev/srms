@@ -57,7 +57,8 @@ class Subject extends Model
             'class_subjects',
             'subject_id',
             'class_id'
-        )->withTimestamps();
+        )->withPivot('is_offered', 'report_order', 'max_score', 'pass_mark', 'scheme_of_work', 'stream_id', 'requirement')
+            ->withTimestamps();
     }
 
     public function teachers(): BelongsToMany

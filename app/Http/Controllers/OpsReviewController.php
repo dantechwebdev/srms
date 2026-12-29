@@ -76,7 +76,7 @@ class OpsReviewController extends Controller
 
         $submissions = ResultSubmission::query()
             ->with(['examSession.class:id,name,school_level_id', 'subject:id,name,max_mark', 'stream:id,name', 'teacher:id,first_name,last_name'])
-            ->where('status', 'submitted')
+            ->whereIn('status', ['submitted', 'under_review', 'approved', 'published', 'locked'])
             ->when($levelId, fn ($q) => $q->whereHas('examSession.class', fn ($c) => $c->where('school_level_id', $levelId)))
             ->orderBy('id')->limit(100)->get()
             ->map(fn ($s) => [
@@ -88,6 +88,7 @@ class OpsReviewController extends Controller
                 'stream_name' => $s->stream?->name,
                 'teacher' => $s->teacher ? trim($s->teacher->first_name . ' ' . $s->teacher->last_name) : null,
                 'submitted_at' => $s->submitted_at?->toDateTimeString(),
+                'status' => $s->status,
             ]);
 
         $preparations = ReportCardPreparation::query()
@@ -173,6 +174,51 @@ class OpsReviewController extends Controller
             return back()->withErrors($e->errors());
         }
         return back()->with('success', 'Marks approved.');
+    }
+
+    public function startReviewSubmission(Request $request, ResultSubmission $submission): RedirectResponse
+    {
+        try {
+            $this->ops->startReview($request->user(), $submission);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'Marks marked under review.');
+    }
+
+    public function publishSubmission(Request $request, ResultSubmission $submission): RedirectResponse
+    {
+        try {
+            $this->ops->publishResults($request->user(), $submission);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'Marks published and locked for teacher edits.');
+    }
+
+    public function lockSubmission(Request $request, ResultSubmission $submission): RedirectResponse
+    {
+        try {
+            $this->ops->lockResults($request->user(), $submission);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'Marks locked.');
+    }
+
+    public function reopenSubmission(Request $request, ResultSubmission $submission): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        try {
+            $this->ops->reopenResults($request->user(), $submission, $data['reason']);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'Marks reopened and returned for correction (audited).');
     }
 
     public function approvePreparation(Request $request, ReportCardPreparation $preparation): RedirectResponse

@@ -38,6 +38,23 @@ class AttendanceService
     }
 
     /**
+     * Daily/class register rows only. Subject-period rows (Secondary
+     * Phase 2) must never inflate daily attendance, report-card
+     * attendance or repeated-absence counts.
+     */
+    private function dailyOnly($query)
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('attendances', 'register_type')
+            ? $query->where('register_type', 'daily')
+            : $query;
+    }
+
+    public static function periodRegisterKey(int $subjectId, string $periodLabel): string
+    {
+        return 'subject:' . $subjectId . ':' . \Illuminate\Support\Str::slug($periodLabel);
+    }
+
+    /**
      * Get the attendance register for a class on a given date.
      * Returns all active students with their attendance record if it exists.
      */
@@ -64,7 +81,7 @@ class AttendanceService
             ->orderBy('first_name')
             ->get();
 
-        $existing = Attendance::where('class_id', $classId)
+        $existing = $this->dailyOnly(Attendance::where('class_id', $classId))
             ->when($streamId, fn($q) => $q->where('stream_id', $streamId))
             ->whereDate('date', $date)
             ->get()
@@ -241,7 +258,7 @@ class AttendanceService
 
             foreach ($dto->entries as $studentId => $status) {
                 $remarks = $dto->remarks[$studentId] ?? null;
-                $existing = Attendance::query()
+                $existing = $this->dailyOnly(Attendance::query())
                     ->where('student_id', $studentId)
                     ->whereDate('date', $dto->date->toDateString())
                     ->first();
@@ -269,16 +286,20 @@ class AttendanceService
 
                 $record = Attendance::updateOrCreate(
                     [
-                        'student_id' => $studentId,
-                        'date'       => $dto->date->copy()->startOfDay()->toDateTimeString(),
+                        'student_id'   => $studentId,
+                        'date'         => $dto->date->copy()->startOfDay()->toDateTimeString(),
+                        'register_key' => 'daily',
                     ],
                     [
-                        'class_id'    => $dto->classId,
-                        'stream_id'   => $dto->streamId,
-                        'term_id'     => $termId,
-                        'recorded_by' => $dto->recordedBy,
-                        'status'      => $status,
-                        'remarks'     => $remarks,
+                        'class_id'      => $dto->classId,
+                        'stream_id'     => $dto->streamId,
+                        'term_id'       => $termId,
+                        'recorded_by'   => $dto->recordedBy,
+                        'status'        => $status,
+                        'remarks'       => $remarks,
+                        'register_type' => 'daily',
+                        'subject_id'    => null,
+                        'period_label'  => null,
                     ]
                 );
 
@@ -342,7 +363,7 @@ class AttendanceService
     {
         $from = today()->subDays($windowDays - 1)->toDateString();
 
-        return Attendance::query()
+        return $this->dailyOnly(Attendance::query())
             ->where('class_id', $classId)
             ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))
             ->where('status', AttendanceStatus::Absent)
@@ -373,7 +394,7 @@ class AttendanceService
      */
     public function studentSummary(int $studentId, string $from, string $to): array
     {
-        $records = Attendance::forStudent($studentId)
+        $records = $this->dailyOnly(Attendance::forStudent($studentId))
             ->dateRange($from, $to)
             ->get();
 
@@ -404,11 +425,11 @@ class AttendanceService
         $students = Student::where('class_id', $classId)
             ->when($streamId, fn($q) => $q->where('stream_id', $streamId))
             ->active()
-            ->with(['attendances' => fn($q) => $q->dateRange($from, $to)])
+            ->with(['attendances' => fn($q) => $this->dailyOnly($q)->dateRange($from, $to)])
             ->orderBy('last_name')
             ->get();
 
-        $schoolDays = Attendance::where('class_id', $classId)
+        $schoolDays = $this->dailyOnly(Attendance::where('class_id', $classId))
             ->when($streamId, fn($q) => $q->where('stream_id', $streamId))
             ->dateRange($from, $to)
             ->distinct()
@@ -447,7 +468,7 @@ class AttendanceService
      */
     public function dailyTotals(int $classId, string $from, string $to): Collection
     {
-        return Attendance::where('class_id', $classId)
+        return $this->dailyOnly(Attendance::where('class_id', $classId))
             ->dateRange($from, $to)
             ->selectRaw('date, status, COUNT(*) as count')
             ->groupBy('date', 'status')
@@ -460,9 +481,180 @@ class AttendanceService
      */
     public function isRecorded(int $classId, string $date, ?int $streamId = null): bool
     {
-        return Attendance::where('class_id', $classId)
+        return $this->dailyOnly(Attendance::where('class_id', $classId))
             ->when($streamId, fn($q) => $q->where('stream_id', $streamId))
             ->whereDate('date', $date)
             ->exists();
+    }
+
+    // ── Subject-period attendance (Secondary Phase 2) ───────────────────
+
+    /**
+     * Period register for one subject/class/stream/date: the expected
+     * roster (subject-enrolled, backfill-safe) with existing entries.
+     */
+    public function getPeriodRegister(
+        int $classId, ?int $streamId, int $subjectId, string $periodLabel, string $date,
+    ): array {
+        $class = SchoolClass::with(['streams', 'schoolLevel'])->findOrFail($classId);
+        $students = app(SubjectRosterService::class)
+            ->expectedStudents($classId, $streamId, $subjectId);
+        $records = Attendance::query()
+            ->where('register_key', self::periodRegisterKey($subjectId, $periodLabel))
+            ->where('class_id', $classId)
+            ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))
+            ->whereDate('date', $date)
+            ->get()->keyBy('student_id');
+
+        return [
+            'class' => $class,
+            'date' => $date,
+            'period_label' => $periodLabel,
+            'subject_id' => $subjectId,
+            'students' => $students,
+            'records' => $records,
+            'recorded' => $records->isNotEmpty(),
+            'school_closed' => $class->school_level_id
+                ? app(NurseryFoundationService::class)
+                    ->isSchoolClosedOn((int) $class->school_level_id, $date)?->title
+                : null,
+        ];
+    }
+
+    /**
+     * Record a subject-period register. Authorization: allocated
+     * subject teacher (module setting may disable) or module admin.
+     * Roster is stream-exact and subject-enrollment-scoped
+     * (backfill-safe). Duplicates are impossible: one row per student
+     * per day per register_key (DB unique); re-submitting a changed
+     * entry as a teacher queues a correction with the original
+     * preserved, exactly like the daily register.
+     *
+     * @param array<int, AttendanceStatus|string> $entries
+     * @param array<int, string|null> $remarks
+     */
+    public function recordSubjectPeriod(
+        User $actor, int $classId, ?int $streamId, int $subjectId,
+        string $periodLabel, string $date, array $entries, array $remarks = [],
+        ?string $correctionReason = null,
+    ): Collection {
+        $this->correctionsQueued = 0;
+        $day = Carbon::parse($date);
+        if ($day->isFuture()) {
+            throw AttendanceException::futureDateNotAllowed();
+        }
+        if (trim($periodLabel) === '') {
+            throw new \InvalidArgumentException('A period label is required.');
+        }
+        $class = SchoolClass::with('schoolLevel')->findOrFail($classId);
+        if (! $this->access()->canRecordSubjectPeriodAttendance($actor, $classId, $streamId, $subjectId)) {
+            throw AttendanceException::unauthorized();
+        }
+        $isAdmin = $actor->role === UserRole::LevelAdmin;
+        if ($class->school_level_id) {
+            $closed = app(NurseryFoundationService::class)
+                ->isSchoolClosedOn((int) $class->school_level_id, $day->toDateString());
+            if ($closed) {
+                throw AttendanceException::holidayNotAllowed($day->toDateString());
+            }
+        }
+        if (empty($entries)) {
+            throw AttendanceException::classHasNoStudents($class->name);
+        }
+        $expectedIds = app(SubjectRosterService::class)
+            ->expectedStudentIds($classId, $streamId, $subjectId);
+        $invalid = array_values(array_diff(array_keys($entries), $expectedIds));
+        if ($invalid !== []) {
+            throw AttendanceException::studentsNotInClass($invalid);
+        }
+        $term = $this->calendar->termForDate($day, $class->schoolLevel);
+        $key = self::periodRegisterKey($subjectId, $periodLabel);
+
+        return DB::transaction(function () use (
+            $actor, $isAdmin, $classId, $streamId, $subjectId, $periodLabel,
+            $day, $entries, $remarks, $correctionReason, $term, $key,
+        ): Collection {
+            $saved = collect();
+            foreach ($entries as $studentId => $status) {
+                $status = $status instanceof AttendanceStatus
+                    ? $status : AttendanceStatus::from((string) $status);
+                $remark = $remarks[$studentId] ?? null;
+                $existing = Attendance::query()
+                    ->where('student_id', $studentId)
+                    ->whereDate('date', $day->toDateString())
+                    ->where('register_key', $key)
+                    ->first();
+                if ($existing && ($existing->status !== $status
+                    || ($existing->remarks ?? null) !== $remark)) {
+                    if (! $isAdmin) {
+                        $this->ops()->requestCorrection(
+                            $actor, $existing, $status, $remark,
+                            $correctionReason ?: 'Period register re-submitted with a changed entry.',
+                        );
+                        $this->correctionsQueued++;
+                        $saved->push($existing);
+                        continue;
+                    }
+                    $this->ops()->logAppliedCorrection(
+                        $actor->id, $existing, $status, $remark,
+                        $correctionReason ?: 'Period register re-submitted by an admin.',
+                    );
+                }
+                $saved->push(Attendance::updateOrCreate(
+                    [
+                        'student_id' => (int) $studentId,
+                        'date' => $day->copy()->startOfDay()->toDateTimeString(),
+                        'register_key' => $key,
+                    ],
+                    [
+                        'class_id' => $classId,
+                        'stream_id' => $streamId,
+                        'term_id' => $term?->id,
+                        'recorded_by' => $actor->id,
+                        'status' => $status,
+                        'remarks' => $remark,
+                        'register_type' => 'subject_period',
+                        'subject_id' => $subjectId,
+                        'period_label' => $periodLabel,
+                    ],
+                ));
+            }
+
+            return $saved;
+        });
+    }
+
+    /** Subject-period attendance report rows for a class/stream/subject. */
+    public function periodSummary(
+        int $classId, ?int $streamId, int $subjectId, string $from, string $to,
+    ): array {
+        $rows = Attendance::query()
+            ->where('register_type', 'subject_period')
+            ->where('class_id', $classId)->where('subject_id', $subjectId)
+            ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))
+            ->dateRange($from, $to)
+            ->selectRaw('student_id, status, COUNT(*) as total')
+            ->groupBy('student_id', 'status')->get()->groupBy('student_id');
+
+        return app(SubjectRosterService::class)
+            ->expectedStudents($classId, $streamId, $subjectId)
+            ->map(function (Student $student) use ($rows) {
+                $counts = ($rows[$student->id] ?? collect())
+                    ->mapWithKeys(fn ($r) => [($r->status?->value ?? $r->status) => (int) $r->total]);
+                $total = (int) $counts->sum();
+                $present = (int) (($counts['present'] ?? 0) + ($counts['late'] ?? 0));
+
+                return [
+                    'student_id' => $student->id,
+                    'name' => trim($student->first_name . ' ' . $student->last_name),
+                    'admission_number' => $student->admission_number,
+                    'present' => $present,
+                    'absent' => (int) ($counts['absent'] ?? 0),
+                    'late' => (int) ($counts['late'] ?? 0),
+                    'excused' => (int) ($counts['excused'] ?? 0),
+                    'total' => $total,
+                    'percentage' => $total ? round($present / $total * 100, 1) : null,
+                ];
+            })->all();
     }
 }

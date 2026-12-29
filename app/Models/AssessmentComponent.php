@@ -10,7 +10,7 @@ class AssessmentComponent extends Model
 {
     use LevelScoped;
 
-    protected $fillable = ['school_level_id', 'name', 'code', 'max_score', 'sequence', 'is_active'];
+    protected $fillable = ['school_level_id', 'name', 'code', 'max_score', 'sequence', 'is_active', 'kind'];
 
     protected function casts(): array
     {

@@ -69,7 +69,8 @@ class StudentService
             if ($session && $student->class_id) {
                 \App\Models\Enrollment::firstOrCreate(
                     ['student_id' => $student->id, 'academic_session_id' => $session->id],
-                    ['class_id' => $student->class_id, 'status' => 'active',
+                    ['class_id' => $student->class_id, 'stream_id' => $student->stream_id,
+                     'status' => 'active',
                      'enrolled_on' => $dto->admissionDate->toDateString(), 'is_returning' => false],
                 );
             }

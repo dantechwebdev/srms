@@ -68,8 +68,33 @@ class ResultService
     {
         $session = ExamSession::findOrFail($dto->examSessionId);
 
-        if ($session->is_published) {
-            throw ResultException::sessionPublished();
+        // Post-publication correction (Secondary Phase 2): a published
+        // session (or a published/locked submission) is locked for
+        // teachers and for silent edits. The module admin may correct
+        // it only with an amendment reason on every entry; previous/new
+        // values are written to result_amendments below and the module
+        // audit log, so the published record is never silently changed.
+        $submissionStatus = \Illuminate\Support\Facades\Schema::hasTable('result_submissions')
+            ? DB::table('result_submissions')
+                ->where('exam_session_id', $session->id)
+                ->where('subject_id', $dto->subjectId)
+                ->when($dto->streamId === null,
+                    fn ($q) => $q->whereNull('stream_id'),
+                    fn ($q) => $q->where('stream_id', $dto->streamId))
+                ->value('status')
+            : null;
+        $isLocked = $session->is_published
+            || in_array($submissionStatus, ['published', 'locked'], true);
+        if ($isLocked) {
+            $actor = \App\Models\User::find($dto->enteredBy);
+            $isModuleAdmin = $actor
+                && $actor->role === \App\Enums\UserRole::LevelAdmin
+                && (int) $actor->school_level_id === (int) $session->class?->school_level_id;
+            $allReasoned = collect($dto->entries)
+                ->every(fn ($row) => filled($row['amendment_reason'] ?? null));
+            if (! $isModuleAdmin || ! $allReasoned) {
+                throw ResultException::sessionPublished();
+            }
         }
 
         $subject = \App\Models\Subject::findOrFail($dto->subjectId);
@@ -87,13 +112,13 @@ class ResultService
         }
 
         $submittedIds = array_keys($dto->entries);
-        $validIds = Student::query()
-            ->where('class_id', $session->class_id)
-            ->when($dto->streamId, fn ($q) => $q->where('stream_id', $dto->streamId))
-            ->active()
-            ->whereIn('id', $submittedIds)
-            ->pluck('id')
-            ->all();
+        // Secondary: expected = subject-enrolled students (backfill-safe
+        // for legacy classes without enrollment data). Other modules:
+        // every active student in the class/stream, as before.
+        $validIds = app(SubjectRosterService::class)->expectedStudentIds(
+            (int) $session->class_id, $dto->streamId, $dto->subjectId,
+            $session->academic_session_id ? (int) $session->academic_session_id : null,
+        );
 
         $invalid = array_values(array_diff($submittedIds, $validIds));
         if ($invalid !== []) {
@@ -104,9 +129,10 @@ class ResultService
         $componentById = $components->keyBy('id');
         // Per-class subject configuration (Primary Phase A): max/pass
         // overrides win over the shared catalogue values.
+        // Governing row: stream-specific config wins over class-wide.
         $classSubject = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'max_score')
-            ? DB::table('class_subjects')->where('class_id', $session->class_id)
-                ->where('subject_id', $dto->subjectId)->first()
+            ? app(SubjectRosterService::class)->classSubjectConfig(
+                (int) $session->class_id, $dto->subjectId, $dto->streamId)
             : null;
         $effectiveMax = (float) ($classSubject->max_score ?? $subject->max_mark);
 
@@ -145,6 +171,12 @@ class ResultService
                         if (! $component) {
                             throw \Illuminate\Validation\ValidationException::withMessages([
                                 "entries.{$studentId}.components" => 'One or more components are not configured for this module.',
+                            ]);
+                        }
+                        if (($c['score'] ?? null) !== null && $c['score'] < 0) {
+                            throw \Illuminate\Validation\ValidationException::withMessages([
+                                "entries.{$studentId}.components.{$componentId}.score" =>
+                                    "{$component->name} cannot be negative.",
                             ]);
                         }
                         if (($c['score'] ?? null) !== null && $c['score'] > (float) $component->max_score) {
@@ -302,6 +334,16 @@ class ResultService
                 }
             }
         });
+
+        if ($isLocked) {
+            app(NurseryFoundationService::class)->audit(
+                \App\Models\User::find($dto->enteredBy),
+                'results.post_publication_correction', $session,
+                ['subject_id' => $dto->subjectId, 'stream_id' => $dto->streamId,
+                    'students' => array_keys($dto->entries),
+                    'reason' => collect($dto->entries)->first()['amendment_reason'] ?? null],
+            );
+        }
     }
 
     // ── Reporting ────────────────────────────────────────────────────────
@@ -336,10 +378,30 @@ class ResultService
         $subjects = \App\Models\Subject::whereIn('id', $results->pluck('subject_id')->unique())->get()->keyBy('id');
 
         // Per-class subject configuration (report order, max/pass).
-        $config = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
+        // Rows are grouped by subject: the governing row for a student
+        // is their stream's row when one exists, else the class-wide
+        // row (SS combinations may carry different max/pass per stream).
+        $configRows = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
             ? DB::table('class_subjects')->where('class_id', $session->class_id)
-                ->get()->keyBy('subject_id')
+                ->get()->groupBy('subject_id')
             : collect();
+        $governing = function ($subjectId, $streamId) use ($configRows) {
+            $rows = $configRows->get($subjectId);
+            if (! $rows || $rows->isEmpty()) {
+                return null;
+            }
+            if ($streamId !== null) {
+                $streamRow = $rows->first(fn ($r) => (int) ($r->stream_id ?? 0) === (int) $streamId);
+                if ($streamRow) {
+                    return $streamRow;
+                }
+            }
+
+            return $rows->first(fn ($r) => ($r->stream_id ?? null) === null) ?? $rows->first();
+        };
+        $config = $subjects->mapWithKeys(fn ($subject) => [
+            $subject->id => $governing($subject->id, null),
+        ]);
         $subjects = $subjects->sortBy(fn ($subject) => [
             (int) ($config->get($subject->id)->report_order ?? 0), $subject->name,
         ]);
@@ -349,7 +411,7 @@ class ResultService
             $matrix[$r->student_id][$r->subject_id] = $r;
         }
 
-        $rows = $students->map(function ($student) use ($matrix, $subjects, $config) {
+        $rows = $students->map(function ($student) use ($matrix, $subjects, $governing) {
             $studentResults = $matrix[$student->id] ?? [];
             $scores = [];
             $points = [];
@@ -360,7 +422,7 @@ class ResultService
                 if ($state === 'scored' && $result->score !== null) {
                     $subject = $subjects[$subjectId] ?? null;
                     if ($subject) {
-                        $max = (float) ($config->get($subjectId)->max_score ?? $subject->max_mark);
+                        $max = (float) ($governing($subjectId, $student->stream_id)->max_score ?? $subject->max_mark);
                         $pct = $this->grading->normalise((float) $result->score, $max);
                         $scores[] = $pct;
                         $points[] = $this->grading->points($pct);
@@ -466,10 +528,13 @@ class ResultService
         if (! $levelId || ! \Illuminate\Support\Facades\Schema::hasTable('assessment_components')) {
             return collect();
         }
-        // Configurable components serve Nursery and Primary; Secondary
-        // keeps its CA/exam entry unchanged in this phase.
+        // Configurable components serve every module (Secondary Phase 2
+        // adds CA/test/assignment/practical/exam kinds). A Secondary
+        // module with no components configured keeps plain CA/exam
+        // split entry, unchanged.
         $usesComponents = \App\Models\SchoolLevel::whereKey($levelId)
-            ->whereIn('code', [\App\Models\SchoolLevel::NURSERY, \App\Models\SchoolLevel::PRIMARY])
+            ->whereIn('code', [\App\Models\SchoolLevel::NURSERY, \App\Models\SchoolLevel::PRIMARY,
+                \App\Models\SchoolLevel::SECONDARY])
             ->exists();
         if (! $usesComponents) {
             return collect();
@@ -482,6 +547,10 @@ class ResultService
 
     public function isExamComponent($component): bool
     {
+        // Explicit kind (Phase 2) wins; legacy rows fall back to code.
+        if (! empty($component->kind) && $component->kind !== 'other') {
+            return $component->kind === 'exam';
+        }
         $code = strtolower((string) $component->code);
 
         return str_contains($code, 'exam') || str_contains($code, 'end_of_term') || str_contains($code, 'end-of-term');
@@ -524,6 +593,7 @@ class ResultService
         return [
             'components' => $components->map(fn ($c) => [
                 'id' => $c->id, 'name' => $c->name, 'code' => $c->code,
+                'kind' => $c->kind ?? 'other',
                 'max_score' => (float) $c->max_score,
             ])->all(),
             'component_scores' => $scores,

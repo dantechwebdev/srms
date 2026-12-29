@@ -69,7 +69,7 @@ class SchoolClass extends Model
     public function subjects(): BelongsToMany
     {
         return $this->belongsToMany(Subject::class, 'class_subjects', 'class_id', 'subject_id')
-            ->withPivot('is_offered', 'report_order', 'max_score', 'pass_mark', 'scheme_of_work')
+            ->withPivot('is_offered', 'report_order', 'max_score', 'pass_mark', 'scheme_of_work', 'stream_id', 'requirement')
             ->withTimestamps();
     }
 

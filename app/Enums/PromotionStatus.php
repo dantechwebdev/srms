@@ -10,6 +10,10 @@ enum PromotionStatus: string
     case Withdrawn = 'withdrawn';
     // Promoted with conditions (Primary hardening Phase A).
     case Conditional = 'conditional';
+    // Secondary Phase 3 F: transfer out of the school, and exceptional
+    // (accelerated / skipped-class) promotion with a recorded reason.
+    case Transferred = 'transferred';
+    case Exceptional = 'exceptional';
 
     public function label(): string
     {
@@ -19,6 +23,8 @@ enum PromotionStatus: string
             self::Graduated => 'Graduated',
             self::Withdrawn => 'Withdrawn',
             self::Conditional => 'Conditional Promotion',
+            self::Transferred => 'Transferred Out',
+            self::Exceptional => 'Exceptional Promotion',
         };
     }
 
@@ -30,6 +36,8 @@ enum PromotionStatus: string
             self::Graduated => 'purple',
             self::Withdrawn => 'red',
             self::Conditional => 'amber',
+            self::Transferred => 'blue',
+            self::Exceptional => 'indigo',
         };
     }
 }

@@ -94,11 +94,12 @@ class ResultEntryController extends Controller
 
         abort_unless($this->access->canEnterResults($request->user(), $session, $subjectId, $streamId), 403);
 
-        $students = Student::where('class_id', $session->class_id)
-            ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))
-            ->active()
-            ->orderBy('last_name')
-            ->get();
+        // Secondary: only students enrolled in this subject (backfill-
+        // safe for legacy classes). Other modules unchanged.
+        $students = app(\App\Services\SubjectRosterService::class)->expectedStudents(
+            (int) $session->class_id, $streamId, $subjectId,
+            $session->academic_session_id ? (int) $session->academic_session_id : null,
+        );
 
         $existingQuery = Result::forSession($session->id)
             ->forSubject($subjectId);

@@ -111,11 +111,22 @@ class NurseryWorkspaceService
      * $audience: 'teachers'|'pupils'. Class targeting is enforced here:
      * a notice targeted at Nursery 2 never reaches Nursery 1.
      */
-    public function announcementsFor(string $audience, array $classIds, int $limit = 10, array $streamIds = []): Collection
+    public function announcementsFor(string $audience, array $classIds, int $limit = 10, array $streamIds = [], ?SchoolLevel $level = null): Collection
     {
+        // 'students' (Secondary) also reads legacy 'pupils' notices in
+        // the same module; 'admin' sees admin + all. Explicit level
+        // filter (Phase 3 G) so a notice never crosses modules even
+        // when the caller's global scope would allow legacy rows.
+        $audiences = match ($audience) {
+            'students' => ['students', 'pupils', 'all'],
+            'admin' => ['admin', 'all'],
+            default => [$audience, 'all'],
+        };
+
         return Announcement::query()
             ->published()
-            ->forAudience($audience)
+            ->whereIn('audience', $audiences)
+            ->when($level, fn ($q) => $q->where('school_level_id', $level->id))
             ->where(fn ($q) => $q->whereNull('target_class_id')
                 ->orWhereIn('target_class_id', $classIds ?: [0]))
             ->when(Schema::hasColumn('announcements', 'target_stream_id'),
@@ -135,28 +146,45 @@ class NurseryWorkspaceService
             ]);
     }
 
-    /** Published calendar events visible to 'teachers' or 'pupils'. */
-    public function eventsFor(SchoolLevel $level, string $audience, int $limit = 20): Collection
+    /**
+     * Published calendar events visible to an audience
+     * ('admin'|'teachers'|'students'|'pupils'). Class/stream-targeted
+     * events (Phase 3 G) only reach that class/stream; untargeted
+     * events reach the whole audience. 'students' reads legacy
+     * 'pupils' visibility within the same module.
+     */
+    public function eventsFor(SchoolLevel $level, string $audience, int $limit = 20, array $classIds = [], array $streamIds = []): Collection
     {
         if (! Schema::hasTable('calendar_events')) {
             return collect();
         }
+        $visibilities = match ($audience) {
+            'students' => ['all', 'students', 'pupils'],
+            'admin' => ['all', 'admin', 'teachers', 'students', 'pupils', 'public'],
+            default => ['all', $audience],
+        };
 
         return CalendarEvent::withoutGlobalScope('level_module')
             ->where('school_level_id', $level->id)
             ->where('is_published', true)
-            ->whereIn('visibility', ['all', $audience])
+            ->whereIn('visibility', $visibilities)
+            ->when(Schema::hasColumn('calendar_events', 'target_class_id'),
+                fn ($q) => $q->where(fn ($w) => $w->whereNull('target_class_id')
+                    ->orWhereIn('target_class_id', $classIds ?: [0]))
+                    ->where(fn ($w) => $w->whereNull('target_stream_id')
+                        ->orWhereIn('target_stream_id', $streamIds ?: [0])))
             ->whereDate('ends_on', '>=', today()->subDays(7)->toDateString())
             ->orderBy('starts_on')
             ->limit($limit)
             ->get(['id', 'title', 'category', 'starts_on', 'ends_on',
-                'is_school_closed', 'description'])
+                'is_school_closed', 'description', 'visibility'])
             ->map(fn ($e) => [
                 'id' => $e->id, 'title' => $e->title, 'category' => $e->category,
                 'starts_on' => $e->starts_on?->toDateString(),
                 'ends_on' => $e->ends_on?->toDateString(),
                 'is_school_closed' => (bool) $e->is_school_closed,
                 'description' => $e->description,
+                'visibility' => $e->visibility ?? null,
             ]);
     }
 

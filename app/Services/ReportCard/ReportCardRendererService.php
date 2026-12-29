@@ -63,6 +63,20 @@ class ReportCardRendererService
 
             $ca = $esc($row['ca_score'] ?? '—');
             $exam = $esc($row['exam_score'] ?? '—');
+            // Component breakdown (CA/test/assignment/practical/exam)
+            // frozen in the snapshot, shown under the subject name.
+            $componentText = '';
+            if (! empty($row['components']) && is_array($row['components'])) {
+                $parts = [];
+                foreach ($row['components'] as $component) {
+                    $parts[] = $esc($component['name'] ?? '')
+                        . ': ' . $esc($component['score'] ?? $component['rating'] ?? '—')
+                        . '/' . $esc($component['max_score'] ?? '—');
+                }
+                $componentText = "<div style='font-size:11px;color:#64748b'>"
+                    . implode(' · ', $parts) . '</div>';
+            }
+            $subjectName .= $componentText;
             $subjectRows .= "
             <tr style='background:{$bg}'>
                 <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0'>{$subjectName}</td>
@@ -127,6 +141,16 @@ class ReportCardRendererService
             $affectiveHtml .= "</div>";
         }
         $promotionHtml = '';
+        $summary = $results['summary'] ?? null;
+        if (is_array($summary) && isset($summary['subjects_passed'])) {
+            $promotionHtml .= "<p style='margin:4px 0;font-size:13px'><strong>Summary:</strong> "
+                . $esc($summary['subjects_passed']) . ' subject(s) passed, '
+                . $esc($summary['subjects_failed'] ?? 0) . ' failed'
+                . (! empty($summary['compulsory_total'])
+                    ? '; compulsory passed ' . $esc($summary['compulsory_passed'] ?? 0)
+                        . '/' . $esc($summary['compulsory_total']) : '')
+                . '</p>';
+        }
         if (! empty($snap['promotion'])) {
             $promotionHtml .= "<p style='margin:4px 0;font-size:13px'><strong>Promotion:</strong> " . $esc($snap['promotion']) . "</p>";
         }

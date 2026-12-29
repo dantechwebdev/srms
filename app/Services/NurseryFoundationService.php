@@ -337,7 +337,7 @@ class NurseryFoundationService
     /**
      * Permanent, unique admission number from the module's configurable
      * format (settings key admission_number_format; tokens {YYYY} {YY}
-     * {SEQ} {SEQ:3}). Nursery default NUR/2026/001. Sequence is per
+     * {SEQ} {SEQ:3}). Defaults NUR/2026/001, PRI/2026/001, SEC/2026/001. Sequence is per
      * module+year and locked; uniqueness is also checked against every
      * pupil record including soft-deleted, so numbers are never reused.
      */
@@ -352,6 +352,7 @@ class NurseryFoundationService
             $format = match ($level?->code) {
                 SchoolLevel::NURSERY => 'NUR/{YYYY}/{SEQ:3}',
                 SchoolLevel::PRIMARY => 'PRI/{YYYY}/{SEQ:3}',
+                SchoolLevel::SECONDARY => 'SEC/{YYYY}/{SEQ:3}',
                 default => 'ADM-{YYYY}-{SEQ:4}',
             };
         }

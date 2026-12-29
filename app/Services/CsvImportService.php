@@ -47,6 +47,10 @@ class CsvImportService
             'admission_date', 'admission_number', 'school_level', 'class_name',
             'guardian_name', 'guardian_phone', 'guardian_email',
             'guardian_relationship', 'address', 'external_registration_number',
+            // Secondary Phase 1: stream/arm placement (e.g. Science)
+            // and subject combination codes separated by semicolons
+            // (e.g. MATH;ENG;BIO). Optional for Nursery/Primary.
+            'stream_name', 'subject_codes',
         ],
         'teachers' => [
             'first_name', 'last_name', 'middle_name', 'date_of_birth', 'gender',
@@ -60,7 +64,7 @@ class CsvImportService
     ];
 
     private const EXAMPLES = [
-        'students' => ['Adaeze', 'Okafor', '', '2014-05-17', 'female', '2026-09-14', '', 'primary', 'Primary 4', 'Mrs Okafor', '08031234567', 'parent@example.com', 'Mother', '', ''],
+        'students' => ['Adaeze', 'Okafor', '', '2014-05-17', 'female', '2026-09-14', '', 'primary', 'Primary 4', 'Mrs Okafor', '08031234567', 'parent@example.com', 'Mother', '', '', '', ''],
         'teachers' => ['Chidi', 'Eze', '', '1990-03-02', 'male', '2026-09-01', '08039876543', 'chidi.eze@example.com', 'B.Ed', 'Mathematics', '', '', ''],
         'results'  => ['ADM-2026-0001', 'MATH', '', '78', 'no', ''],
     ];
@@ -197,6 +201,7 @@ class CsvImportService
         $errors = [];
         $seenAdmission = [];
         $seenExternal = [];
+        $placementCounts = [];
 
         $actorLevelId = LevelModule::currentLevelId();
         $levels = SchoolLevel::where('is_active', true)->get()
@@ -268,6 +273,92 @@ class CsvImportService
                 $rowErrors[] = ['row' => $rowNo, 'field' => 'class_name', 'message' => "Class '{$class->name}' does not belong to level '{$level->name}'."];
             }
 
+            // Stream/arm placement, scoped to the chosen class.
+            $stream = null;
+            if (! empty($row['stream_name'])) {
+                if (! $class) {
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => 'Provide class_name before stream_name.'];
+                } else {
+                    $stream = \App\Models\Stream::withoutGlobalScope('level_module')
+                        ->where('class_id', $class->id)->where('is_active', true)
+                        ->whereRaw('LOWER(name) = ?', [strtolower($row['stream_name'])])
+                        ->first();
+                    if (! $stream) {
+                        $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => "Stream '{$row['stream_name']}' was not found in {$class->name}. Create it first or check the spelling."];
+                    }
+                }
+            }
+
+            // Capacity: existing active students + rows already accepted
+            // from this file, against class (session override) and
+            // stream capacity. Over-capacity rows are reported, never
+            // silently overcrowded.
+            if ($class && $level && $rowErrors === []) {
+                $classKey = 'class:'.$class->id;
+                if (! isset($placementCounts[$classKey])) {
+                    $session = \App\Models\AcademicSession::withoutGlobalScope('level_module')
+                        ->where('school_level_id', $level->id)->where('is_current', true)->first();
+                    $availability = $session ? DB::table('class_session_availability')
+                        ->where('class_id', $class->id)
+                        ->where('academic_session_id', $session->id)->first() : null;
+                    $placementCounts[$classKey] = [
+                        'count' => Student::withoutGlobalScope('level_module')
+                            ->where('class_id', $class->id)->where('status', 'active')->count(),
+                        'capacity' => $availability->capacity ?? $class->capacity,
+                        'available' => ! $availability || (bool) $availability->is_available,
+                    ];
+                }
+                if (! $placementCounts[$classKey]['available']) {
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'class_name', 'message' => "{$class->name} is not available in the current session."];
+                } elseif ($placementCounts[$classKey]['capacity']
+                    && $placementCounts[$classKey]['count'] + 1 > $placementCounts[$classKey]['capacity']) {
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'class_name', 'message' => "{$class->name} is at capacity ({$placementCounts[$classKey]['capacity']})."];
+                }
+                if ($stream && $stream->capacity) {
+                    $streamKey = 'stream:'.$stream->id;
+                    $placementCounts[$streamKey] ??= [
+                        'count' => Student::withoutGlobalScope('level_module')
+                            ->where('stream_id', $stream->id)->where('status', 'active')->count(),
+                        'capacity' => $stream->capacity, 'available' => true,
+                    ];
+                    if ($placementCounts[$streamKey]['count'] + 1 > $stream->capacity) {
+                        $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => "{$class->name} {$stream->name} is at capacity ({$stream->capacity})."];
+                    }
+                }
+            }
+
+            // Subject combination codes (Secondary only): each code must
+            // resolve in this module/section and be offered to the
+            // student's class/stream.
+            $subjectIds = [];
+            if (! empty($row['subject_codes'])) {
+                if (! $level || $level->code !== SchoolLevel::SECONDARY) {
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => 'Subject combinations apply to Secondary students only.'];
+                } elseif (! $class) {
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => 'Provide class_name before subject_codes.'];
+                } else {
+                    $codes = array_values(array_filter(array_map(
+                        fn ($c) => strtoupper(trim($c)),
+                        preg_split('/[;|]/', $row['subject_codes']))));
+                    $offered = collect(app(SecondaryFoundationService::class)
+                        ->offeredSubjects($class, $stream?->id))
+                        ->where('is_offered', true)->keyBy(fn ($o) => strtoupper($o['code']));
+                    foreach ($codes as $code) {
+                        if (! $offered->has($code)) {
+                            $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => "Subject code '{$code}' is not offered to {$class->name}".($stream ? " {$stream->name}" : '').'.'];
+                        } else {
+                            $subjectIds[] = (int) $offered[$code]['subject_id'];
+                        }
+                    }
+                    $compulsoryCodes = $offered->where('requirement', 'compulsory')
+                        ->map(fn ($o) => strtoupper($o['code']))->all();
+                    $missing = array_diff($compulsoryCodes, $codes);
+                    if ($missing !== []) {
+                        $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => 'Compulsory subject code(s) missing: '.implode(', ', $missing).'.'];
+                    }
+                }
+            }
+
             // Duplicates: in-file and against existing records.
             if (! empty($row['admission_number'])) {
                 if (isset($seenAdmission[$row['admission_number']])) {
@@ -293,6 +384,16 @@ class CsvImportService
 
             $row['_school_level_id'] = $level->id;
             $row['_class_id'] = $class?->id;
+            $row['_stream_id'] = $stream?->id;
+            $row['_subject_ids'] = $subjectIds;
+            if ($class) {
+                $placementCounts['class:'.$class->id]['count'] =
+                    ($placementCounts['class:'.$class->id]['count'] ?? 0) + 1;
+            }
+            if ($stream) {
+                $placementCounts['stream:'.$stream->id]['count'] =
+                    ($placementCounts['stream:'.$stream->id]['count'] ?? 0) + 1;
+            }
             $valid[$rowNo] = $row;
         }
 
@@ -302,6 +403,8 @@ class CsvImportService
     private function importStudents(array $valid): void
     {
         foreach ($valid as $row) {
+            // Placement goes through creation so session enrollment
+            // history (class + stream) is written from day one.
             $student = $this->students->create(new CreateStudentDTO(
                 firstName: $row['first_name'],
                 lastName: $row['last_name'],
@@ -317,17 +420,30 @@ class CsvImportService
                 address: $row['address'],
                 externalRegistrationNumber: $row['external_registration_number'],
                 birthCertificateNumber: null,
+                profile: [
+                    'class_id' => $row['_class_id'] ?? null,
+                    'stream_id' => $row['_stream_id'] ?? null,
+                ],
             ));
 
-            // Import-only extras the single-enrol form does not collect:
-            // a school-supplied admission number and immediate class
-            // placement (the level admin can still move them later).
-            $extras = array_filter([
-                'admission_number' => $row['admission_number'] ?? null,
-                'class_id'         => $row['_class_id'] ?? null,
-            ]);
-            if ($extras !== []) {
-                $student->update($extras);
+            // A school-supplied admission number replaces the generated
+            // one (uniqueness already validated; sequence never reused).
+            if (! empty($row['admission_number'])) {
+                $student->update(['admission_number' => $row['admission_number']]);
+            }
+
+            $level = SchoolLevel::find($row['_school_level_id']);
+            if ($level?->code === SchoolLevel::SECONDARY) {
+                $secondary = app(SecondaryFoundationService::class);
+                $secondary->linkGuardian($student, $row);
+                if (! empty($row['_subject_ids'])) {
+                    $actor = auth()->user();
+                    if ($actor) {
+                        $secondary->setStudentSubjects(
+                            $level, $actor, $student->refresh(),
+                            $row['_subject_ids'], reason: 'CSV import');
+                    }
+                }
             }
         }
     }

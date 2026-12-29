@@ -28,6 +28,9 @@ class StudentPromotion extends Model
         'remarks',
         'approved_by',
         'promoted_at',
+        // Secondary Phase 3 F progression batch context.
+        'school_level_id', 'from_session_id', 'to_session_id',
+        'batch_id', 'subject_ids', 'average',
     ];
 
     protected function casts(): array
@@ -37,6 +40,8 @@ class StudentPromotion extends Model
             'promoted_at'  => 'datetime',
             'from_year'    => 'integer',
             'to_year'      => 'integer',
+            'subject_ids'  => 'array',
+            'average'      => 'float',
         ];
     }
 

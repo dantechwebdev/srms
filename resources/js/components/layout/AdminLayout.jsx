@@ -37,7 +37,8 @@ const moduleNav = (learnerLabel, moduleCode) => [
                 ? [{ label: 'Primary Management', href: '/admin/primary', icon: CheckIcon }]
                 : []),
             ...(moduleCode === 'secondary'
-                ? [{ label: 'Timetable', href: '/admin/timetable', icon: CalendarIcon }]
+                ? [{ label: 'Secondary Management', href: '/admin/secondary', icon: CheckIcon },
+                   { label: 'Timetable', href: '/admin/timetable', icon: CalendarIcon }]
                 : []),
         ],
     },
@@ -85,7 +86,8 @@ const teacherNav = (moduleCode) => [
                 ? [{ label: 'Primary Workspace', href: '/teacher/primary', icon: HomeIcon }]
                 : []),
             ...(moduleCode === 'secondary'
-                ? [{ label: 'My Timetable', href: '/teacher/timetable', icon: CalendarIcon }]
+                ? [{ label: 'Secondary Workspace', href: '/teacher/secondary', icon: HomeIcon },
+                   { label: 'My Timetable', href: '/teacher/timetable', icon: CalendarIcon }]
                 : []),
         ],
     },

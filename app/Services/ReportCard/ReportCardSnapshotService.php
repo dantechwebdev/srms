@@ -31,17 +31,55 @@ class ReportCardSnapshotService
 
         // Per-class subject configuration: report order + max/pass
         // overrides (Primary Phase A; harmless elsewhere).
-        $config = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
+        $configRows = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
             ? \Illuminate\Support\Facades\DB::table('class_subjects')
-                ->where('class_id', $session->class_id)->get()->keyBy('subject_id')
+                ->where('class_id', $session->class_id)->get()->groupBy('subject_id')
             : collect();
+        // Governing row for THIS student's stream (stream row wins).
+        $config = $configRows->map(function ($rows) use ($student) {
+            if ($student->stream_id !== null) {
+                $streamRow = $rows->first(
+                    fn ($r) => (int) ($r->stream_id ?? 0) === (int) $student->stream_id);
+                if ($streamRow) {
+                    return $streamRow;
+                }
+            }
+
+            return $rows->first(fn ($r) => ($r->stream_id ?? null) === null) ?? $rows->first();
+        });
         $results = $results->sortBy(fn ($r) => [
             (int) ($config->get($r->subject_id)->report_order ?? 0),
             $r->subject?->name ?? '',
         ])->values();
 
+        // Component breakdown (CA/test/assignment/practical/exam) frozen
+        // into the snapshot when component entry was used.
+        $componentScores = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('result_component_scores')) {
+            $rows = \App\Models\ResultComponentScore::withoutGlobalScope('level_module')
+                ->whereIn('result_id', $results->pluck('id')->all() ?: [0])
+                ->join('assessment_components', 'assessment_components.id',
+                    '=', 'result_component_scores.assessment_component_id')
+                ->orderBy('assessment_components.sequence')
+                ->get(['result_component_scores.result_id',
+                    'result_component_scores.score', 'result_component_scores.rating',
+                    'assessment_components.name as component_name',
+                    'assessment_components.code as component_code',
+                    'assessment_components.kind as component_kind',
+                    'assessment_components.max_score as component_max']);
+            foreach ($rows as $row) {
+                $componentScores[$row->result_id][] = [
+                    'name' => $row->component_name, 'code' => $row->component_code,
+                    'kind' => $row->component_kind ?? 'other',
+                    'score' => $row->score !== null ? (float) $row->score : null,
+                    'max_score' => (float) $row->component_max,
+                    'rating' => $row->rating,
+                ];
+            }
+        }
+
         // Build subject rows
-        $subjectRows = $results->map(function ($result) use ($config) {
+        $subjectRows = $results->map(function ($result) use ($config, $componentScores) {
             $subject = $result->subject;
             $pct     = null;
             $grade   = null;
@@ -77,6 +115,8 @@ class ReportCardSnapshotService
                 'is_pass'      => $isPass,
                 'is_absent'    => $result->is_absent,
                 'remarks'      => $result->remarks,
+                'requirement'  => $config->get($result->subject_id)->requirement ?? null,
+                'components'   => $componentScores[$result->id] ?? [],
             ];
         })->values()->toArray();
 
@@ -128,7 +168,12 @@ class ReportCardSnapshotService
         if (\Illuminate\Support\Facades\Schema::hasTable('report_card_preparations')) {
             $prep = \App\Models\ReportCardPreparation::withoutGlobalScope('level_module')
                 ->where('exam_session_id', $session->id)
-                ->where('class_id', $session->class_id)->first();
+                ->where('class_id', $session->class_id)
+                ->when(\Illuminate\Support\Facades\Schema::hasColumn('report_card_preparations', 'stream_id'),
+                    fn ($q) => $q->where(fn ($w) => $student->stream_id
+                        ? $w->where('stream_id', $student->stream_id)->orWhereNull('stream_id')
+                        : $w->whereNull('stream_id')))
+                ->orderByRaw('stream_id IS NULL')->first();
             if ($prep) {
                 $pupilComments = is_array($prep->pupil_comments ?? null) ? $prep->pupil_comments : [];
                 $remarks = [
@@ -159,7 +204,12 @@ class ReportCardSnapshotService
         if (\Illuminate\Support\Facades\Schema::hasTable('report_card_preparations')) {
             $prepRow = \App\Models\ReportCardPreparation::withoutGlobalScope('level_module')
                 ->where('exam_session_id', $session->id)
-                ->where('class_id', $session->class_id)->first();
+                ->where('class_id', $session->class_id)
+                ->when(\Illuminate\Support\Facades\Schema::hasColumn('report_card_preparations', 'stream_id'),
+                    fn ($q) => $q->where(fn ($w) => $student->stream_id
+                        ? $w->where('stream_id', $student->stream_id)->orWhereNull('stream_id')
+                        : $w->whereNull('stream_id')))
+                ->orderByRaw('stream_id IS NULL')->first();
             $allAffective = $prepRow?->affective_ratings ?? null;
             // Per-pupil map {student_id: {trait: rating}}; a flat
             // {trait: rating} map (older rows) still applies as-is.
@@ -228,14 +278,56 @@ class ReportCardSnapshotService
                 'position'     => $position,
                 'class_size'   => $classSize,
                 'position_scope' => $positionScope,
+                // Summary: subjects passed/failed against each subject's
+                // pass mark, compulsory subjects passed (Secondary
+                // subject requirements), scored/absent/exempt counts.
+                'summary' => [
+                    'subjects_passed' => collect($subjectRows)->filter(
+                        fn ($r) => ($r['score_state'] ?? 'scored') === 'scored'
+                            && $r['raw_score'] !== null
+                            && (float) $r['raw_score'] >= (float) $r['pass_mark'])->count(),
+                    'subjects_failed' => collect($subjectRows)->filter(
+                        fn ($r) => ($r['score_state'] ?? 'scored') === 'scored'
+                            && $r['raw_score'] !== null
+                            && (float) $r['raw_score'] < (float) $r['pass_mark'])->count(),
+                    'compulsory_passed' => collect($subjectRows)->filter(
+                        fn ($r) => ($r['requirement'] ?? null) === 'compulsory'
+                            && ($r['score_state'] ?? 'scored') === 'scored'
+                            && $r['raw_score'] !== null
+                            && (float) $r['raw_score'] >= (float) $r['pass_mark'])->count(),
+                    'compulsory_total' => collect($subjectRows)
+                        ->where('requirement', 'compulsory')->count(),
+                    'absent' => collect($subjectRows)->where('score_state', 'absent')->count(),
+                    'exempt' => collect($subjectRows)->where('score_state', 'exempt')->count(),
+                ],
             ],
             'affective_ratings' => $affective,
-            'promotion' => $remarks['progression'] ?? null,
+            'promotion' => $this->promotionFor($student, $session) ?? ($remarks['progression'] ?? null),
             'next_term_resumption' => $nextTerm?->resumption_date?->toDateString()
                 ?? $nextTerm?->start_date?->toDateString()
                 ?? $termModel?->resumption_date?->toDateString(),
             'attendance' => $attendanceSummary,
         ];
+    }
+
+    /** Per-student promotion status from the preparation, if recorded. */
+    private function promotionFor(Student $student, ExamSession $session): ?string
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasColumn(
+            'report_card_preparations', 'promotion_decisions')) {
+            return null;
+        }
+        $prep = \App\Models\ReportCardPreparation::withoutGlobalScope('level_module')
+            ->where('exam_session_id', $session->id)
+            ->where('class_id', $session->class_id)
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('report_card_preparations', 'stream_id'),
+                fn ($q) => $q->where(fn ($w) => $student->stream_id
+                    ? $w->where('stream_id', $student->stream_id)->orWhereNull('stream_id')
+                    : $w->whereNull('stream_id')))
+            ->orderByRaw('stream_id IS NULL')->first();
+        $decisions = is_array($prep?->promotion_decisions) ? $prep->promotion_decisions : [];
+
+        return $decisions[$student->id] ?? $decisions[(string) $student->id] ?? null;
     }
 
     /**

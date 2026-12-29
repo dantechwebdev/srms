@@ -13,14 +13,14 @@ class ReportCardPreparation extends Model
 
     public $levelScopeRelation = 'schoolClass';
     protected $fillable = [
-        'exam_session_id', 'class_id', 'teacher_id', 'status',
+        'exam_session_id', 'class_id', 'stream_id', 'teacher_id', 'status',
         'class_teacher_comment', 'submitted_at', 'returned_at',
-        'return_reason', 'reviewed_by', 'admin_remark', 'progression', 'affective_ratings', 'pupil_comments',
+        'return_reason', 'reviewed_by', 'admin_remark', 'progression', 'affective_ratings', 'pupil_comments', 'promotion_decisions',
     ];
 
     protected function casts(): array
     {
-        return ['submitted_at' => 'datetime', 'returned_at' => 'datetime', 'affective_ratings' => 'array', 'pupil_comments' => 'array'];
+        return ['submitted_at' => 'datetime', 'returned_at' => 'datetime', 'affective_ratings' => 'array', 'pupil_comments' => 'array', 'promotion_decisions' => 'array'];
     }
 
     public function examSession(): BelongsTo

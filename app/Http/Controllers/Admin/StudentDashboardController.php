@@ -39,6 +39,7 @@ class StudentDashboardController extends Controller
         $levelCode = strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? ''));
         $isNursery = $levelCode === 'nursery';
         $isPrimary = $levelCode === 'primary';
+        $isSecondary = $levelCode === 'secondary';
 
         // Nursery uses its dedicated published observation summaries below.
         // Other levels continue to use the existing academic report-card model.
@@ -77,17 +78,23 @@ class StudentDashboardController extends Controller
         $from = now()->subDays(90)->toDateString();
         $to   = today()->toDateString();
 
-        $attendanceRecords = Attendance::forStudent($student->id)
+        // Daily register only (Secondary subject-period rows never
+        // inflate the summary); aggregate counts, no row loading.
+        $counts = Attendance::forStudent($student->id)
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn('attendances', 'register_type'),
+                fn ($q) => $q->where('register_type', 'daily'))
             ->dateRange($from, $to)
-            ->get();
-
-        $total   = $attendanceRecords->count();
-        $present = $attendanceRecords->filter(fn($r) => $r->status->countsAsPresent())->count();
+            ->selectRaw('status, COUNT(*) as total')->groupBy('status')
+            ->pluck('total', 'status')->map(fn ($v) => (int) $v);
+        $total   = (int) $counts->sum();
+        $present = (int) ($counts['present'] ?? 0) + (int) ($counts['late'] ?? 0);
 
         $attendance = [
             'total'      => $total,
             'present'    => $present,
-            'absent'     => $attendanceRecords->where('status.value', 'absent')->count(),
+            'absent'     => (int) ($counts['absent'] ?? 0),
+            'late'       => (int) ($counts['late'] ?? 0),
+            'excused'    => (int) ($counts['excused'] ?? 0),
             'percentage' => $total > 0 ? round(($present / $total) * 100, 1) : null,
         ];
 
@@ -109,7 +116,10 @@ class StudentDashboardController extends Controller
                 : ($isPrimary
                     ? app(\App\Services\PrimaryWorkspaceService::class)
                         ->pupilHome($student, $student->schoolLevel ?? $student->class->schoolLevel)
-                    : null),
+                    : ($isSecondary
+                        ? app(\App\Services\SecondaryWorkspaceService::class)
+                            ->studentHome($student, $student->schoolLevel ?? $student->class->schoolLevel)
+                        : null)),
             'portal_context' => [
                 'level_code' => strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? '')),
                 'level_name' => $student->schoolLevel?->name ?? $student->class?->schoolLevel?->name,

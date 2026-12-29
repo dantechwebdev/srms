@@ -59,10 +59,15 @@ class TeacherOpsService
     ): AttendanceCorrection {
         $pupilStream = $attendance->stream_id !== null ? (int) $attendance->stream_id
             : ($attendance->student?->stream_id !== null ? (int) $attendance->student->stream_id : null);
+        $isPeriod = ($attendance->register_type ?? 'daily') === 'subject_period'
+            && $attendance->subject_id;
         abort_unless(
-            $this->access->canRecordAttendance($user, (int) $attendance->class_id, $pupilStream),
+            $isPeriod
+                ? $this->access->canRecordSubjectPeriodAttendance(
+                    $user, (int) $attendance->class_id, $pupilStream, (int) $attendance->subject_id)
+                : $this->access->canRecordAttendance($user, (int) $attendance->class_id, $pupilStream),
             403,
-            'You may only request corrections for classes you are class teacher of.'
+            'You may only request corrections for registers you are authorized to take.'
         );
 
         if ($attendance->status === $newStatus && ($attendance->remarks ?? null) === $newRemarks) {
@@ -170,12 +175,12 @@ class TeacherOpsService
      */
     public function assessmentProgress(ExamSession $session, int $subjectId, ?int $streamId): array
     {
-        $students = Student::query()
-            ->where('class_id', $session->class_id)
-            ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))
-            ->active()
-            ->orderBy('last_name')->orderBy('first_name')
-            ->get(['id', 'first_name', 'last_name', 'admission_number', 'stream_id']);
+        // Secondary: subject-enrolled students only (backfill-safe).
+        $students = app(SubjectRosterService::class)->expectedStudents(
+            (int) $session->class_id, $streamId, $subjectId,
+            $session->academic_session_id ? (int) $session->academic_session_id : null,
+            ['id', 'first_name', 'last_name', 'admission_number', 'stream_id'],
+        );
 
         $results = Result::query()
             ->where('exam_session_id', $session->id)
@@ -194,6 +199,9 @@ class TeacherOpsService
         $missing = $students->reject(fn ($s) => $enteredIds->contains($s->id))->values();
         $scored  = $results->filter(fn ($r) =>
             ($r->score_state ?? 'scored') === 'scored' && $r->score !== null);
+        $passMark = (float) (app(SubjectRosterService::class)
+            ->classSubjectConfig((int) $session->class_id, $subjectId, $streamId)?->pass_mark
+            ?? $subject?->pass_mark ?? 40);
 
         return [
             'expected'      => $students->count(),
@@ -205,8 +213,10 @@ class TeacherOpsService
                 'admission_number' => $s->admission_number,
             ])->all(),
             'absent'        => $results->where('is_absent', true)->count(),
+            'passed'        => $scored->filter(fn ($r) => (float) $r->score >= $passMark)->count(),
+            'failed'        => $scored->filter(fn ($r) => (float) $r->score < $passMark)->count(),
             'max_mark'      => $subject?->max_mark,
-            'pass_mark'     => $subject?->pass_mark,
+            'pass_mark'     => $passMark,
             'average_pct'   => $scored->isNotEmpty() && $subject && $subject->max_mark > 0
                 ? round($scored->avg(fn ($r) => (float) $r->score / $subject->max_mark * 100), 1)
                 : null,
@@ -225,7 +235,7 @@ class TeacherOpsService
         }
 
         $submission = $this->submissionFor($examSessionId, $subjectId, $streamId);
-        if ($submission && in_array($submission->status, ['submitted', 'approved'], true)) {
+        if ($submission && in_array($submission->status, ResultSubmission::LOCKED_STATUSES, true)) {
             throw ValidationException::withMessages([
                 'general' => 'These marks have been submitted for review and cannot be edited until your Level Admin returns them for correction.',
             ]);
@@ -261,11 +271,13 @@ class TeacherOpsService
                 'stream_id'       => $streamId,
             ]);
 
-        if ($submission->exists && $submission->status === 'submitted') {
+        if ($submission->exists && in_array($submission->status,
+            ['submitted', 'under_review', 'approved', 'published', 'locked'], true)) {
             throw ValidationException::withMessages([
                 'general' => 'These marks are already submitted.',
             ]);
         }
+        $previous = $submission->exists ? $submission->status : 'draft';
 
         $submission->fill([
             'teacher_id'    => $teacher?->id,
@@ -274,6 +286,7 @@ class TeacherOpsService
             'returned_at'   => null,
             'return_reason' => null,
         ])->save();
+        $this->recordSubmissionEvent($user, $submission, $previous, 'submitted');
 
         return $submission;
     }
@@ -283,18 +296,19 @@ class TeacherOpsService
         $session = $submission->examSession()->with('class')->firstOrFail();
         $this->assertReviewerScope($reviewer, $session->class?->school_level_id);
 
-        if ($submission->status !== 'submitted') {
+        if (! in_array($submission->status, ['submitted', 'under_review'], true)) {
             throw ValidationException::withMessages([
-                'submission' => 'Only submitted marks can be returned for correction.',
+                'submission' => 'Only submitted or under-review marks can be returned for correction. Reopen approved/published marks first.',
             ]);
         }
-
+        $previous = $submission->status;
         $submission->update([
             'status'        => 'returned',
             'returned_at'   => now(),
             'return_reason' => $reason,
             'reviewed_by'   => $reviewer->id,
         ]);
+        $this->recordSubmissionEvent($reviewer, $submission, $previous, 'returned', $reason);
 
         return $submission->fresh();
     }
@@ -303,13 +317,96 @@ class TeacherOpsService
     {
         $session = $submission->examSession()->with('class')->firstOrFail();
         $this->assertReviewerScope($reviewer, $session->class?->school_level_id);
-        if ($submission->status !== 'submitted') {
+        if (! in_array($submission->status, ['submitted', 'under_review'], true)) {
             throw ValidationException::withMessages([
-                'submission' => 'Only submitted marks can be approved.',
+                'submission' => 'Only submitted or under-review marks can be approved.',
             ]);
         }
+        $previous = $submission->status;
         $submission->update(['status' => 'approved', 'approved_at' => now(), 'reviewed_by' => $reviewer->id]);
+        $this->recordSubmissionEvent($reviewer, $submission, $previous, 'approved');
         return $submission->fresh();
+    }
+
+    /**
+     * Full result lifecycle (Secondary Phase 2, level-neutral in effect):
+     * draft -> submitted -> under_review -> approved -> published ->
+     * locked, with return (submitted/under_review -> returned) and
+     * reopen (approved/published/locked -> returned, reason required).
+     * Every transition is event-audited with previous/new status.
+     */
+    public function startReview(User $reviewer, ResultSubmission $submission): ResultSubmission
+    {
+        return $this->transitionSubmission($reviewer, $submission, 'under_review',
+            ['submitted'], ['under_review_at' => now()]);
+    }
+
+    public function publishResults(User $reviewer, ResultSubmission $submission): ResultSubmission
+    {
+        return $this->transitionSubmission($reviewer, $submission, 'published',
+            ['approved'], ['published_at' => now()]);
+    }
+
+    public function lockResults(User $reviewer, ResultSubmission $submission): ResultSubmission
+    {
+        return $this->transitionSubmission($reviewer, $submission, 'locked',
+            ['approved', 'published'], ['locked_at' => now()]);
+    }
+
+    /** Reopen approved/published/locked marks for correction (audited). */
+    public function reopenResults(User $reviewer, ResultSubmission $submission, string $reason): ResultSubmission
+    {
+        if (! filled($reason)) {
+            throw ValidationException::withMessages([
+                'reason' => 'A reason is required to reopen marks.',
+            ]);
+        }
+
+        return $this->transitionSubmission($reviewer, $submission, 'returned',
+            ['approved', 'published', 'locked'],
+            ['returned_at' => now(), 'return_reason' => $reason,
+                'reopened_at' => now(), 'reopen_reason' => $reason],
+            $reason);
+    }
+
+    private function transitionSubmission(
+        User $reviewer, ResultSubmission $submission, string $to,
+        array $from, array $attrs, ?string $reason = null,
+    ): ResultSubmission {
+        $session = $submission->examSession()->with('class')->firstOrFail();
+        $this->assertReviewerScope($reviewer, $session->class?->school_level_id);
+        if (! in_array($submission->status, $from, true)) {
+            throw ValidationException::withMessages([
+                'submission' => "Marks in status '{$submission->status}' cannot move to '{$to}'.",
+            ]);
+        }
+        $previous = $submission->status;
+        $submission->update(array_merge($attrs, [
+            'status' => $to, 'reviewed_by' => $reviewer->id,
+        ]));
+        $this->recordSubmissionEvent($reviewer, $submission, $previous, $to, $reason);
+
+        return $submission->fresh();
+    }
+
+    /** Append-only lifecycle audit + module audit log entry. */
+    public function recordSubmissionEvent(
+        ?User $actor, ResultSubmission $submission,
+        ?string $previous, string $new, ?string $reason = null,
+    ): void {
+        if (Schema::hasTable('result_submission_events')) {
+            \App\Models\ResultSubmissionEvent::create([
+                'result_submission_id' => $submission->id,
+                'previous_status' => $previous,
+                'new_status' => $new,
+                'reason' => $reason,
+                'actor_id' => $actor?->id,
+            ]);
+        }
+        app(NurseryFoundationService::class)->audit($actor,
+            'results.submission.' . $new, $submission,
+            ['_previous' => ['status' => $previous],
+                '_new' => ['status' => $new], 'reason' => $reason]);
     }
 
     public function approvePreparation(User $reviewer, ReportCardPreparation $prep, ?string $adminRemark = null, ?string $progression = null): ReportCardPreparation
@@ -333,14 +430,45 @@ class TeacherOpsService
      * active students x subjects assigned to the class (class_subjects),
      * matching TermLifecycleService's expectation rule.
      */
-    public function reportCardCompleteness(ExamSession $session, int $classId): array
+    public function reportCardCompleteness(ExamSession $session, int $classId, ?int $streamId = null): array
     {
-        $students = Student::active()->where('class_id', $classId)->count();
-        $subjectIds = DB::table('class_subjects')->where('class_id', $classId)->pluck('subject_id');
-        $expected = $students * $subjectIds->count();
-        $entered = Result::where('exam_session_id', $session->id)
-            ->when($subjectIds->isNotEmpty(), fn ($q) => $q->whereIn('subject_id', $subjectIds))
-            ->count();
+        $students = Student::active()->where('class_id', $classId)
+            ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))->count();
+        $subjectIds = DB::table('class_subjects')->where('class_id', $classId)
+            ->when(Schema::hasColumn('class_subjects', 'is_offered'),
+                fn ($q) => $q->where('is_offered', true))
+            ->when($streamId && Schema::hasColumn('class_subjects', 'stream_id'),
+                fn ($q) => $q->where(fn ($w) => $w->whereNull('stream_id')
+                    ->orWhere('stream_id', $streamId)))
+            ->pluck('subject_id')->unique()->values();
+        // Secondary: expected entries follow subject enrollment
+        // (backfill-safe), not students x subjects. Other modules keep
+        // the students x configured-subjects expectation.
+        $roster = app(SubjectRosterService::class);
+        $isSecondary = $roster->isSecondaryClass($classId);
+        $expectedBySubject = [];
+        if ($isSecondary) {
+            foreach ($subjectIds as $subjectId) {
+                $expectedBySubject[(int) $subjectId] = $roster->expectedStudentIds(
+                    $classId, $streamId, (int) $subjectId,
+                    $session->academic_session_id ? (int) $session->academic_session_id : null);
+            }
+            $expected = collect($expectedBySubject)->sum(fn ($ids) => count($ids));
+            $entered = 0;
+            foreach ($expectedBySubject as $subjectId => $ids) {
+                $entered += Result::where('exam_session_id', $session->id)
+                    ->where('subject_id', $subjectId)
+                    ->whereIn('student_id', $ids ?: [0])
+                    ->where(fn ($q) => $q->whereNull('score_state')
+                        ->orWhere('score_state', '!=', 'missing'))
+                    ->count();
+            }
+        } else {
+            $expected = $students * $subjectIds->count();
+            $entered = Result::where('exam_session_id', $session->id)
+                ->when($subjectIds->isNotEmpty(), fn ($q) => $q->whereIn('subject_id', $subjectIds))
+                ->count();
+        }
 
         $states = ReportCard::where('exam_session_id', $session->id)
             ->whereHas('student', fn ($q) => $q->where('class_id', $classId))
@@ -351,17 +479,24 @@ class TeacherOpsService
             ->all();
 
         $subjectRows = Subject::whereIn('id', $subjectIds)->orderBy('name')->get()
-            ->map(function (Subject $subject) use ($session, $students) {
+            ->map(function (Subject $subject) use ($session, $students, $expectedBySubject, $streamId) {
+                $expectedIds = $expectedBySubject[$subject->id] ?? null;
                 $count = Result::where('exam_session_id', $session->id)
-                    ->where('subject_id', $subject->id)->count();
-                $submission = $this->submissionFor($session->id, $subject->id, null);
+                    ->where('subject_id', $subject->id)
+                    ->when($expectedIds !== null, fn ($q) => $q
+                        ->whereIn('student_id', $expectedIds ?: [0])
+                        ->where(fn ($w) => $w->whereNull('score_state')
+                            ->orWhere('score_state', '!=', 'missing')))
+                    ->count();
+                $expectedCount = $expectedIds !== null ? count($expectedIds) : $students;
+                $submission = $this->submissionFor($session->id, $subject->id, $streamId);
 
                 return [
                     'subject_id'   => $subject->id,
                     'subject_name' => $subject->name,
                     'entered'      => $count,
-                    'expected'     => $students,
-                    'missing'      => max(0, $students - $count),
+                    'expected'     => $expectedCount,
+                    'missing'      => max(0, $expectedCount - $count),
                     'submission_status' => $submission?->status ?? 'draft',
                 ];
             })->all();
@@ -379,14 +514,22 @@ class TeacherOpsService
         ];
     }
 
-    public function savePreparationDraft(User $user, ExamSession $session, int $classId, ?string $comment): ReportCardPreparation
+    public function savePreparationDraft(User $user, ExamSession $session, int $classId, ?string $comment, ?int $streamId = null): ReportCardPreparation
     {
-        $this->assertClassTeacher($user, $classId);
+        // Stream-exact when a stream is named (Secondary class teacher
+        // prepares their own stream); class-wide otherwise, as before.
+        if ($streamId !== null && $user->role !== UserRole::LevelAdmin) {
+            abort_unless($this->access->canRecordAttendance($user, $classId, $streamId),
+                403, 'Only the class teacher of this stream may prepare its report cards.');
+        } else {
+            $this->assertClassTeacher($user, $classId);
+        }
         abort_unless((int) $session->class_id === $classId, 422, 'This exam session does not belong to that class.');
 
         $prep = ReportCardPreparation::firstOrNew([
             'exam_session_id' => $session->id,
             'class_id'        => $classId,
+            'stream_id'       => Schema::hasColumn('report_card_preparations', 'stream_id') ? $streamId : null,
         ]);
 
         if ($prep->exists && $prep->status === 'submitted') {
@@ -404,11 +547,11 @@ class TeacherOpsService
         return $prep;
     }
 
-    public function submitPreparation(User $user, ExamSession $session, int $classId, ?string $comment = null): ReportCardPreparation
+    public function submitPreparation(User $user, ExamSession $session, int $classId, ?string $comment = null, ?int $streamId = null): ReportCardPreparation
     {
-        $prep = $this->savePreparationDraft($user, $session, $classId, $comment);
+        $prep = $this->savePreparationDraft($user, $session, $classId, $comment, $streamId);
 
-        $completeness = $this->reportCardCompleteness($session, $classId);
+        $completeness = $this->reportCardCompleteness($session, $classId, $streamId);
         if ($completeness['missing_entries'] > 0) {
             throw ValidationException::withMessages([
                 'general' => "Cannot submit: {$completeness['missing_entries']} mark(s) are still missing for this class. The draft (including your comment) has been saved.",

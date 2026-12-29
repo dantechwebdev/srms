@@ -248,6 +248,104 @@ export default function StudentDashboard({ student, report_cards, developmental_
                         </>
                     )}
 
+
+                    {levelCode === 'secondary' && pupil_home && (
+                        <>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <Link href="/portal/pin" className="btn-primary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">
+                                    My Results (PIN)
+                                </Link>
+                                <Link href="/portal/timetable" className="btn-secondary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">My Timetable</Link>
+                                <a href="#my-subjects" className="btn-secondary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">My Subjects</a>
+                            </div>
+                            {pupil_home.profile?.status === 'graduated' && (
+                                <div className="panel px-5 py-5">
+                                    <h3 className="panel-title mb-2">SS3 completed</h3>
+                                    <p className="text-sm text-slate-600">You have completed Secondary school
+                                        {pupil_home.profile.graduated_at ? ` (${String(pupil_home.profile.graduated_at).slice(0, 10)})` : ''}.
+                                        Your published results and history remain available here.</p>
+                                </div>
+                            )}
+                            <div id="my-subjects" className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">My subjects{pupil_home.class_name ? ` · ${pupil_home.class_name}` : ''}{pupil_home.stream_name ? ` ${pupil_home.stream_name}` : ''}</h3>
+                                {pupil_home.subjects.length ? (
+                                    <ul className="space-y-2 text-sm">
+                                        {pupil_home.subjects.map(sub => (
+                                            <li key={sub.subject_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2">
+                                                <span><strong>{sub.name}</strong>{sub.code ? <span className="text-slate-500"> · {sub.code}</span> : ''}
+                                                    <span className="ml-2 badge-gray">{sub.requirement}</span></span>
+                                                <span className="text-slate-500">{sub.teacher ?? 'Teacher to be assigned'}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : <p className="text-sm text-slate-500">Your subject combination has not been assigned yet. Please see your class teacher.</p>}
+                                {pupil_home.combination && !pupil_home.combination.complete && (
+                                    <p className="mt-3 text-xs text-amber-700">Combination needs attention: {pupil_home.combination.problems.join('; ')}</p>
+                                )}
+                            </div>
+                            <div className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">Announcements & events</h3>
+                                {pupil_home.announcements.length ? pupil_home.announcements.map(a => (
+                                    <article key={a.id} className="mb-3 rounded-xl border border-slate-200 px-4 py-3">
+                                        <p className="font-semibold text-slate-800">{a.title}{a.targeted && <span className="ml-2 badge-blue">my class</span>}</p>
+                                        <p className="mt-1 whitespace-pre-wrap text-slate-600">{a.body}</p>
+                                    </article>
+                                )) : <p className="text-sm text-slate-500">No announcements right now.</p>}
+                                {!!pupil_home.events.length && (
+                                    <ul className="mt-3 space-y-2 text-sm">{pupil_home.events.map(e => (
+                                        <li key={e.id}><strong>{e.title}</strong> <span className="badge-gray">{e.category}</span>
+                                            {e.is_school_closed && <span className="ml-1 badge-red">school closed</span>}
+                                            <span className="block text-slate-500">{e.starts_on}{e.ends_on !== e.starts_on ? ` – ${e.ends_on}` : ''}{e.description ? ` · ${e.description}` : ''}</span></li>
+                                    ))}</ul>
+                                )}
+                            </div>
+                            <div className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">My calendar</h3>
+                                <ul className="space-y-2 text-sm">
+                                    {pupil_home.calendar_terms.map(t => (
+                                        <li key={t.id}><strong>{t.name}</strong>{t.is_current && <span className="ml-2 badge-green">now</span>}
+                                            <span className="block text-slate-500">
+                                                {t.resumption_date ? `School resumes ${t.resumption_date} · ` : ''}
+                                                {t.start_date} – {t.end_date}
+                                                {t.result_publication_date ? ` · Results ${t.result_publication_date}` : ''}
+                                            </span></li>
+                                    ))}
+                                </ul>
+                                {!pupil_home.calendar_terms.length && <p className="text-sm text-slate-500">No calendar dates published yet.</p>}
+                                {!!pupil_home.exam_timetable.length && (<>
+                                    <h4 className="mb-2 mt-4 font-semibold text-slate-800">Exam timetable</h4>
+                                    <ul className="space-y-1 text-sm">{pupil_home.exam_timetable.map(e => (
+                                        <li key={e.id}><strong>{e.subject}</strong> · {e.exam_date}
+                                            {e.starts_at ? ` · ${String(e.starts_at).slice(0, 5)}` : ''}{e.venue ? ` · ${e.venue}` : ''}</li>
+                                    ))}</ul>
+                                </>)}
+                            </div>
+                            <div className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">My published results & history</h3>
+                                {pupil_home.published_results.length ? pupil_home.published_results.map(r => (
+                                    <p key={r.id} className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                                        <span>{r.session_name} · {String(r.term ?? '').replace('_', ' ')} {r.year}</span>
+                                        <Link href="/portal/pin" className="btn-secondary btn-sm min-h-11">Open with PIN</Link>
+                                    </p>
+                                )) : <p className="text-sm text-slate-500">No published results yet. Unpublished results are never shown here.</p>}
+                                {!!pupil_home.progression_history.length && (
+                                    <ul className="mt-3 space-y-1 text-sm text-slate-600">
+                                        {pupil_home.progression_history.map(h => (
+                                            <li key={h.id}>{h.from_class ?? '—'}{h.to_class ? ` → ${h.to_class}${h.to_stream ? ` ${h.to_stream}` : ''}` : ''} · {h.status} · {h.from_year}→{h.to_year}</li>
+                                        ))}
+                                    </ul>
+                                )}
+                                {!!pupil_home.history.length && (
+                                    <ul className="mt-2 space-y-1 text-sm text-slate-500">
+                                        {pupil_home.history.map(h => (
+                                            <li key={h.id}>{h.session_name ?? 'Session'} · {h.class_name ?? 'Class'}{h.stream_name ? ` ${h.stream_name}` : ''} · {h.status}</li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        </>
+                    )}
+
                     {levelCode === 'nursery' ? (
                         <div className="panel px-5 py-5">
                             <h3 className="panel-title mb-4">My developmental progress</h3>

@@ -66,6 +66,7 @@ class PromotionService
             $previousEnrollmentStatus = match ($status) {
                 PromotionStatus::Graduated => 'graduated',
                 PromotionStatus::Withdrawn => 'withdrawn',
+                PromotionStatus::Transferred => 'transferred',
                 PromotionStatus::Repeated => 'repeated',
                 default => 'promoted',
             };
@@ -80,7 +81,8 @@ class PromotionService
                     ]);
             }
 
-            $targetClass = $status === PromotionStatus::Graduated ? null : SchoolClass::findOrFail($toClassId);
+            $leavesSchool = in_array($status, [PromotionStatus::Graduated, PromotionStatus::Withdrawn, PromotionStatus::Transferred], true);
+            $targetClass = $leavesSchool ? null : SchoolClass::findOrFail($toClassId);
             if ($targetClass && ! $targetClass->school_level_id) {
                 throw new InvalidArgumentException('The destination class must belong to a school level before promotion.');
             }
@@ -92,7 +94,7 @@ class PromotionService
             $promotion = StudentPromotion::create([
                 'student_id'     => $student->id,
                 'from_class_id'  => $fromClassId,
-                'to_class_id'    => $status === PromotionStatus::Graduated ? null : $toClassId,
+                'to_class_id'    => $leavesSchool ? null : $toClassId,
                 'from_stream_id' => $fromStreamId,
                 'to_stream_id'   => $toStreamId,
                 'from_year'      => $fromYear,
@@ -103,7 +105,7 @@ class PromotionService
                 'promoted_at'    => now(),
             ]);
 
-            if ($targetClass && in_array($status, [PromotionStatus::Promoted, PromotionStatus::Conditional, PromotionStatus::Repeated], true)) {
+            if ($targetClass && in_array($status, [PromotionStatus::Promoted, PromotionStatus::Conditional, PromotionStatus::Repeated, PromotionStatus::Exceptional], true)) {
                 $targetSession = $this->sessionForYear($toYear, $targetClass->school_level_id);
                 if (! $targetSession) {
                     throw new InvalidArgumentException('Create the destination academic session before approving this promotion.');
@@ -126,12 +128,13 @@ class PromotionService
             // Update student record (module never changes via promotion)
             $newStatus = match($status) {
                 PromotionStatus::Graduated => StudentStatus::Graduated,
-                PromotionStatus::Withdrawn => StudentStatus::Inactive,
+                PromotionStatus::Withdrawn => StudentStatus::Withdrawn,
+                PromotionStatus::Transferred => StudentStatus::Transferred,
                 default                    => StudentStatus::Active,
             };
 
             $student->update([
-                'class_id'  => $status === PromotionStatus::Graduated ? null : $toClassId,
+                'class_id'  => $leavesSchool ? null : $toClassId,
                 'stream_id' => $toStreamId,
                 'school_level_id' => $student->school_level_id ?? $targetClass?->school_level_id,
                 'status'    => $newStatus,

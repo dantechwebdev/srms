@@ -21,11 +21,18 @@ class TeacherAssignment extends Model
         'stream_id',
         'assignment_type',
         'is_active',
+        'periods_per_week',
+        'effective_from',
+        'effective_to',
+        'ended_reason',
+        'allocated_by',
+        'ended_by',
     ];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'periods_per_week' => 'integer',
+            'effective_from' => 'date', 'effective_to' => 'date'];
     }
 
     public function academicSession(): BelongsTo

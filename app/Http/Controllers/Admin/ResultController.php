@@ -71,11 +71,10 @@ class ResultController extends Controller
         $subjectId = $request->integer('subject_id');
         $streamId  = $request->integer('stream_id') ?: null;
 
-        $students = Student::where('class_id', $session->class_id)
-            ->when($streamId, fn($q) => $q->where('stream_id', $streamId))
-            ->active()
-            ->orderBy('last_name')
-            ->get();
+        $students = app(\App\Services\SubjectRosterService::class)->expectedStudents(
+            (int) $session->class_id, $streamId, $subjectId,
+            $session->academic_session_id ? (int) $session->academic_session_id : null,
+        );
 
         $existing = \App\Models\Result::forSession($session->id)
             ->forSubject($subjectId)

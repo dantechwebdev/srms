@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\MailTestController;
 use App\Http\Controllers\Admin\NurseryFrameworkController;
 use App\Http\Controllers\Admin\NurseryAdminController;
 use App\Http\Controllers\Admin\PrimaryAdminController;
+use App\Http\Controllers\Admin\SecondaryAdminController;
 use App\Http\Controllers\Admin\TimetableController;
 use App\Http\Controllers\Admin\SetupController;
 use App\Http\Controllers\Admin\ReportCardController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceContro
 use App\Http\Controllers\Teacher\NurseryObservationController;
 use App\Http\Controllers\Teacher\NurseryWorkspaceController;
 use App\Http\Controllers\Teacher\PrimaryWorkspaceController;
+use App\Http\Controllers\Teacher\SecondaryWorkspaceController;
 use App\Http\Controllers\Teacher\TimetableController as TeacherTimetableController;
 use App\Http\Controllers\Portal\StudentTimetableController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
@@ -141,6 +143,10 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::post('/ops/issues/{issue}/decide', [OpsReviewController::class, 'decideIssue'])->name('ops.issues.decide');
         Route::post('/ops/submissions/{submission}/return', [OpsReviewController::class, 'returnSubmission'])->name('ops.submissions.return');
         Route::post('/ops/submissions/{submission}/approve', [OpsReviewController::class, 'approveSubmission'])->name('ops.submissions.approve');
+        Route::post('/ops/submissions/{submission}/under-review', [OpsReviewController::class, 'startReviewSubmission'])->name('ops.submissions.under-review');
+        Route::post('/ops/submissions/{submission}/publish', [OpsReviewController::class, 'publishSubmission'])->name('ops.submissions.publish');
+        Route::post('/ops/submissions/{submission}/lock', [OpsReviewController::class, 'lockSubmission'])->name('ops.submissions.lock');
+        Route::post('/ops/submissions/{submission}/reopen', [OpsReviewController::class, 'reopenSubmission'])->name('ops.submissions.reopen');
         Route::post('/ops/preparations/{preparation}/return', [OpsReviewController::class, 'returnPreparation'])->name('ops.preparations.return');
         Route::post('/ops/preparations/{preparation}/approve', [OpsReviewController::class, 'approvePreparation'])->name('ops.preparations.approve');
         Route::get('/import', [ImportController::class, 'index'])->name('import.index');
@@ -256,6 +262,73 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
             Route::post('/attendance/register-state', [PrimaryAdminController::class, 'registerState'])->name('attendance.register-state');
             Route::post('/settings', [PrimaryAdminController::class, 'updateSettings'])->name('settings.update');
             Route::get('/report', [PrimaryAdminController::class, 'report'])->name('report');
+        });
+
+        // Secondary admin hub (Phase 1 B/C). Secondary module only
+        // inside the controller (404 otherwise). One module, Junior
+        // (JSS1-3) + Senior (SS1-3) sections, student terminology.
+        // Class teacher is distinct from subject teachers: appointment
+        // allocates no subject and grants no result entry.
+        Route::prefix('secondary')->name('secondary.')->group(function () {
+            Route::get('/', [SecondaryAdminController::class, 'index'])->name('index');
+            Route::post('/sessions', [SecondaryAdminController::class, 'storeSession'])->name('sessions.store');
+            Route::post('/sessions/{session}/activate', [SecondaryAdminController::class, 'activateSession'])->name('sessions.activate');
+            Route::post('/sessions/{session}/close', [SecondaryAdminController::class, 'closeSession'])->name('sessions.close');
+            Route::post('/terms', [SecondaryAdminController::class, 'storeTerm'])->name('terms.store');
+            Route::put('/terms/{term}', [SecondaryAdminController::class, 'updateTerm'])->name('terms.update');
+            Route::post('/terms/{term}/activate', [SecondaryAdminController::class, 'activateTerm'])->name('terms.activate');
+            Route::post('/terms/{term}/close', [SecondaryAdminController::class, 'closeTerm'])->name('terms.close');
+            Route::post('/events', [SecondaryAdminController::class, 'storeEvent'])->name('events.store');
+            Route::put('/events/{event}', [SecondaryAdminController::class, 'updateEvent'])->name('events.update');
+            Route::delete('/events/{event}', [SecondaryAdminController::class, 'destroyEvent'])->name('events.destroy');
+            Route::post('/classes/ensure', [SecondaryAdminController::class, 'ensureClasses'])->name('classes.ensure');
+            Route::post('/classes', [SecondaryAdminController::class, 'storeClass'])->name('classes.store');
+            Route::put('/classes/{class}', [SecondaryAdminController::class, 'updateClass'])->name('classes.update');
+            Route::post('/classes/{class}/streams', [SecondaryAdminController::class, 'storeStream'])->name('classes.streams.store');
+            Route::put('/streams/{stream}', [SecondaryAdminController::class, 'updateStream'])->name('streams.update');
+            Route::post('/classes/{class}/availability', [SecondaryAdminController::class, 'classAvailability'])->name('classes.availability');
+            Route::post('/classes/{class}/allocate-class-teacher', [SecondaryAdminController::class, 'allocateClassTeacher'])->name('classes.allocate-class-teacher');
+            Route::post('/students', [SecondaryAdminController::class, 'registerStudent'])->name('students.store');
+            Route::post('/students/{student}/status', [SecondaryAdminController::class, 'studentStatus'])->name('students.status');
+            Route::post('/students/{student}/transfer', [SecondaryAdminController::class, 'studentTransfer'])->name('students.transfer');
+            Route::post('/students/{student}/subjects', [SecondaryAdminController::class, 'setStudentSubjects'])->name('students.subjects');
+            Route::post('/subject-enrollments/{enrollment}/drop', [SecondaryAdminController::class, 'dropStudentSubject'])->name('subject-enrollments.drop');
+            Route::post('/rollover', [SecondaryAdminController::class, 'rollover'])->name('rollover');
+            Route::post('/subjects', [SecondaryAdminController::class, 'storeSubject'])->name('subjects.store');
+            Route::post('/classes/{class}/subject-config', [SecondaryAdminController::class, 'configureClassSubject'])->name('classes.subject-config');
+            Route::post('/curriculum', [SecondaryAdminController::class, 'storeCurriculum'])->name('curriculum.store');
+            Route::put('/curriculum/{topic}', [SecondaryAdminController::class, 'updateCurriculum'])->name('curriculum.update');
+            Route::delete('/curriculum/{topic}', [SecondaryAdminController::class, 'destroyCurriculum'])->name('curriculum.destroy');
+            Route::post('/subject-allocations', [SecondaryAdminController::class, 'allocateSubjectTeacher'])->name('subject-allocations.store');
+            Route::post('/subject-allocations/{assignment}/end', [SecondaryAdminController::class, 'endSubjectAllocation'])->name('subject-allocations.end');
+            Route::post('/teachers/{teacher}/eligibility', [SecondaryAdminController::class, 'teacherEligibility'])->name('teachers.eligibility');
+            Route::post('/teachers/{teacher}/status', [SecondaryAdminController::class, 'teacherStatus'])->name('teachers.status');
+            Route::post('/transitions/{transition}/decide', [SecondaryAdminController::class, 'decideTransition'])->name('transitions.decide');
+            Route::post('/settings', [SecondaryAdminController::class, 'updateSettings'])->name('settings.update');
+            Route::get('/report', [SecondaryAdminController::class, 'report'])->name('report');
+            // Phase 2 E: assessment components, result lifecycle review,
+            // report-card class generation and PIN status/actions.
+            Route::post('/assessment-components/defaults', [SecondaryAdminController::class, 'assessmentDefaults'])->name('assessment-components.defaults');
+            Route::post('/assessment-components', [SecondaryAdminController::class, 'storeComponent'])->name('assessment-components.store');
+            Route::delete('/assessment-components/{component}', [SecondaryAdminController::class, 'destroyComponent'])->name('assessment-components.destroy');
+            Route::post('/submissions/{submission}/under-review', [SecondaryAdminController::class, 'submissionUnderReview'])->name('submissions.under-review');
+            Route::post('/submissions/{submission}/approve', [SecondaryAdminController::class, 'submissionApprove'])->name('submissions.approve');
+            Route::post('/submissions/{submission}/return', [SecondaryAdminController::class, 'submissionReturn'])->name('submissions.return');
+            Route::post('/submissions/{submission}/publish', [SecondaryAdminController::class, 'submissionPublish'])->name('submissions.publish');
+            Route::post('/submissions/{submission}/lock', [SecondaryAdminController::class, 'submissionLock'])->name('submissions.lock');
+            Route::post('/submissions/{submission}/reopen', [SecondaryAdminController::class, 'submissionReopen'])->name('submissions.reopen');
+            Route::post('/report-cards/generate-class', [SecondaryAdminController::class, 'generateClassReportCards'])->name('report-cards.generate-class');
+            Route::post('/pins/generate', [SecondaryAdminController::class, 'generatePins'])->name('pins.generate');
+            Route::post('/pins/{pin}/revoke', [SecondaryAdminController::class, 'revokePin'])->name('pins.revoke');
+            Route::post('/pins/{pin}/regenerate', [SecondaryAdminController::class, 'regeneratePin'])->name('pins.regenerate');
+            // Phase 3 F: progression preview → batch confirm + history.
+            Route::get('/classes/{class}/progression-preview', [SecondaryAdminController::class, 'progressionPreview'])->name('progression.preview');
+            Route::post('/classes/{class}/progression', [SecondaryAdminController::class, 'applyProgression'])->name('progression.apply');
+            Route::get('/progression-history', [SecondaryAdminController::class, 'progressionHistory'])->name('progression.history');
+            // Phase 3 G: audience-scoped announcements (admin/teachers/students).
+            Route::post('/announcements', [SecondaryAdminController::class, 'storeAnnouncement'])->name('announcements.store');
+            Route::put('/announcements/{announcement}', [SecondaryAdminController::class, 'updateAnnouncement'])->name('announcements.update');
+            Route::delete('/announcements/{announcement}', [SecondaryAdminController::class, 'destroyAnnouncement'])->name('announcements.destroy');
         });
 
         Route::prefix('nursery-framework')->name('nursery-framework.')->group(function () {
@@ -590,6 +663,19 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
             Route::post('/profile/password', [PrimaryWorkspaceController::class, 'updatePassword'])->name('profile.password');
             Route::put('/profile/recovery', [PrimaryWorkspaceController::class, 'updateRecovery'])->name('profile.recovery');
         });
+        // Secondary workspace (Phase 2 D): subject-teacher scope and
+        // class-teacher scope are distinct; neither lends the other
+        // authority. Secondary teachers only (controller 404s otherwise).
+        Route::prefix('secondary')->name('secondary.')->group(function () {
+            Route::get('/', [SecondaryWorkspaceController::class, 'index'])->name('index');
+            Route::get('/students/{student}', [SecondaryWorkspaceController::class, 'studentProfile'])->name('students.show');
+            Route::post('/lessons', [SecondaryWorkspaceController::class, 'storeLesson'])->name('lessons.store');
+            Route::put('/lessons/{lesson}', [SecondaryWorkspaceController::class, 'updateLesson'])->name('lessons.update');
+            Route::delete('/lessons/{lesson}', [SecondaryWorkspaceController::class, 'destroyLesson'])->name('lessons.destroy');
+            Route::post('/curriculum-progress', [SecondaryWorkspaceController::class, 'storeCurriculumProgress'])->name('curriculum-progress.store');
+            Route::post('/period-attendance', [SecondaryWorkspaceController::class, 'storePeriodAttendance'])->name('period-attendance.store');
+            Route::post('/remarks', [SecondaryWorkspaceController::class, 'saveRemarks'])->name('remarks.store');
+        });
         Route::get('/report-cards', [TeacherOpsController::class, 'reportCards'])->name('report-cards.index');
         Route::post('/report-cards/draft', [TeacherOpsController::class, 'savePreparation'])->name('report-cards.draft');
         Route::post('/report-cards/submit', [TeacherOpsController::class, 'submitPreparation'])->name('report-cards.submit');
@@ -616,6 +702,10 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::post('/ops/issues/{issue}/decide', [OpsReviewController::class, 'decideIssue'])->name('ops.issues.decide');
         Route::post('/ops/submissions/{submission}/return', [OpsReviewController::class, 'returnSubmission'])->name('ops.submissions.return');
         Route::post('/ops/submissions/{submission}/approve', [OpsReviewController::class, 'approveSubmission'])->name('ops.submissions.approve');
+        Route::post('/ops/submissions/{submission}/under-review', [OpsReviewController::class, 'startReviewSubmission'])->name('ops.submissions.under-review');
+        Route::post('/ops/submissions/{submission}/publish', [OpsReviewController::class, 'publishSubmission'])->name('ops.submissions.publish');
+        Route::post('/ops/submissions/{submission}/lock', [OpsReviewController::class, 'lockSubmission'])->name('ops.submissions.lock');
+        Route::post('/ops/submissions/{submission}/reopen', [OpsReviewController::class, 'reopenSubmission'])->name('ops.submissions.reopen');
         Route::post('/ops/preparations/{preparation}/return', [OpsReviewController::class, 'returnPreparation'])->name('ops.preparations.return');
         Route::post('/ops/preparations/{preparation}/approve', [OpsReviewController::class, 'approvePreparation'])->name('ops.preparations.approve');
         Route::get('/students', [LevelAdminStudentController::class, 'index'])->name('students.index');

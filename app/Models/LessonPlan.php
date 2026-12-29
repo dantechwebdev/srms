@@ -22,4 +22,5 @@ class LessonPlan extends Model
     public function teacher(): BelongsTo { return $this->belongsTo(Teacher::class); }
     public function subject(): BelongsTo { return $this->belongsTo(Subject::class); }
     public function curriculumTopic(): BelongsTo { return $this->belongsTo(CurriculumTopic::class); }
+    public function stream(): BelongsTo { return $this->belongsTo(Stream::class); }
 }

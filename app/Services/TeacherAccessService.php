@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Models\ExamSession;
+use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -40,6 +41,10 @@ use Illuminate\Support\Facades\Schema;
  *  - SECONDARY (and Nursery, unchanged) result entry belongs to the
  *    subject teacher (`teacher_subjects`): a row with no stream covers
  *    the whole class; a row naming a stream covers only that stream.
+ *    The Secondary class teacher gains NO result-entry authority from
+ *    that appointment. Where class/stream subject availability is
+ *    configured, a stale allocation for a subject no longer offered
+ *    to that class/stream grants nothing.
  *
  * Admins pass every check within their own module. Inactive teachers
  * (any lifecycle status other than active) pass none.
@@ -73,6 +78,93 @@ class TeacherAccessService
     public function isPrimaryClass(int $classId): bool
     {
         return $this->classLevelCode($classId) === SchoolLevel::PRIMARY;
+    }
+
+    public function isSecondaryClass(int $classId): bool
+    {
+        return $this->classLevelCode($classId) === SchoolLevel::SECONDARY;
+    }
+
+    /**
+     * The subject allocations this teacher holds (Secondary subject
+     * teacher workspace scope): one row per subject/class/stream.
+     * Stale allocations for subjects no longer offered are filtered
+     * out, exactly as result entry treats them.
+     *
+     * @return Collection<int, object{subject_id:int, class_id:int, stream_id:int|null}>
+     */
+    public function subjectAllocations(User $user): Collection
+    {
+        $teacher = $this->teacherFor($user);
+        if (! $teacher) {
+            return collect();
+        }
+
+        return DB::table('teacher_subjects')
+            ->join('school_classes', 'school_classes.id', '=', 'teacher_subjects.class_id')
+            ->join('school_levels', 'school_levels.id', '=', 'school_classes.school_level_id')
+            ->where('teacher_subjects.teacher_id', $teacher->id)
+            ->where('school_levels.code', SchoolLevel::SECONDARY)
+            ->get(['teacher_subjects.subject_id', 'teacher_subjects.class_id', 'teacher_subjects.stream_id'])
+            ->map(fn ($r) => (object) [
+                'subject_id' => (int) $r->subject_id,
+                'class_id' => (int) $r->class_id,
+                'stream_id' => $r->stream_id !== null ? (int) $r->stream_id : null,
+            ])
+            ->filter(fn ($r) => $this->subjectOfferedForStream($r->class_id, $r->subject_id, $r->stream_id))
+            ->unique(fn ($r) => "{$r->subject_id}:{$r->class_id}:" . ($r->stream_id ?? 'all'))
+            ->values();
+    }
+
+    /** Holds this exact subject allocation (class-wide covers streams). */
+    public function hasSubjectAllocation(Teacher $teacher, int $classId, int $subjectId, ?int $streamId): bool
+    {
+        if (! $this->subjectOfferedForStream($classId, $subjectId, $streamId)) {
+            return false;
+        }
+
+        return DB::table('teacher_subjects')
+            ->where('teacher_id', $teacher->id)
+            ->where('subject_id', $subjectId)
+            ->where('class_id', $classId)
+            ->where(function ($q) use ($streamId) {
+                $q->whereNull('stream_id');
+                if ($streamId !== null) {
+                    $q->orWhere('stream_id', $streamId);
+                }
+            })
+            ->exists();
+    }
+
+    /**
+     * Subject-period attendance (Secondary Phase 2): the allocated
+     * subject teacher for that subject/class/stream may take the period
+     * register when the module setting allows it (default on; the
+     * Secondary admin can switch it off). The class teacher gains no
+     * period authority from their appointment, and a subject teacher
+     * gains no daily-register authority from an allocation.
+     */
+    public function canRecordSubjectPeriodAttendance(
+        User $user, int $classId, ?int $streamId, int $subjectId,
+    ): bool {
+        if ($user->role === UserRole::LevelAdmin) {
+            return SchoolClass::withoutGlobalScope('level_module')
+                ->whereKey($classId)
+                ->where('school_level_id', $user->school_level_id)
+                ->exists();
+        }
+        $teacher = $this->teacherFor($user);
+        if (! $teacher || ! $this->isSecondaryClass($classId)) {
+            return false;
+        }
+        $levelId = DB::table('school_classes')->where('id', $classId)->value('school_level_id');
+        $enabled = app(SettingsService::class)
+            ->get('secondary_subject_period_attendance', '1', $levelId ? (int) $levelId : null);
+        if ((string) $enabled === '0') {
+            return false;
+        }
+
+        return $this->hasSubjectAllocation($teacher, $classId, $subjectId, $streamId);
     }
 
     /**
@@ -136,7 +228,7 @@ class TeacherAccessService
             return false;
         }
 
-        return DB::table('teacher_subjects')
+        $allocatedSubjectIds = DB::table('teacher_subjects')
             ->where('teacher_id', $teacher->id)
             ->where('class_id', $student->class_id)
             ->where(function ($query) use ($student): void {
@@ -146,7 +238,26 @@ class TeacherAccessService
                     $query->orWhere('stream_id', $student->stream_id);
                 }
             })
-            ->exists();
+            ->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
+        if ($allocatedSubjectIds === []) {
+            return false;
+        }
+
+        // Secondary Phase 2: a subject teacher sees a student's profile
+        // only when the student is enrolled in one of their allocated
+        // subjects. Backfill-safe: a student with no enrollment data
+        // yet (legacy) stays visible to their allocated teachers.
+        if ($this->isSecondaryClass((int) $student->class_id)
+            && Schema::hasTable('student_subject_enrollments')) {
+            $enrollments = DB::table('student_subject_enrollments')
+                ->where('student_id', $student->id)->get(['subject_id', 'status']);
+            if ($enrollments->isNotEmpty()) {
+                return $enrollments->contains(fn ($r) => $r->status === 'active'
+                    && in_array((int) $r->subject_id, $allocatedSubjectIds, true));
+            }
+        }
+
+        return true;
     }
 
     // ── Attendance ───────────────────────────────────────────────────────
@@ -255,6 +366,10 @@ class TeacherAccessService
                 && $this->subjectConfiguredForClass((int) $session->class_id, $subjectId);
         }
 
+        if (! $this->subjectOfferedForStream((int) $session->class_id, $subjectId, $streamId)) {
+            return false;
+        }
+
         return DB::table('teacher_subjects')
             ->where('teacher_id', $teacher->id)
             ->where('subject_id', $subjectId)
@@ -270,6 +385,35 @@ class TeacherAccessService
                 }
             })
             ->exists();
+    }
+
+    /**
+     * Secondary availability guard: if subject availability is
+     * configured for the class, the governing row (stream-specific
+     * wins over class-wide) must be offered. No configuration at all
+     * keeps legacy allocations working (pre-Phase-1 data).
+     */
+    public function subjectOfferedForStream(int $classId, int $subjectId, ?int $streamId): bool
+    {
+        if (! Schema::hasColumn('class_subjects', 'stream_id')) {
+            return true;
+        }
+        $rows = DB::table('class_subjects')
+            ->where('class_id', $classId)->where('subject_id', $subjectId)->get();
+        if ($rows->isEmpty()) {
+            return true;
+        }
+        $governing = null;
+        if ($streamId !== null) {
+            $governing = $rows->first(fn ($r) => (int) ($r->stream_id ?? 0) === $streamId);
+        }
+        $governing ??= $rows->first(fn ($r) => $r->stream_id === null);
+        if (! $governing) {
+            return false; // configured only for another stream's combination
+        }
+
+        return ! Schema::hasColumn('class_subjects', 'is_offered')
+            || (bool) $governing->is_offered;
     }
 
     /**
@@ -321,7 +465,11 @@ class TeacherAccessService
         return DB::table('teacher_subjects')
             ->where('teacher_id', $teacher->id)
             ->where('class_id', $classId)
-            ->get(['subject_id', 'stream_id']);
+            ->get(['subject_id', 'stream_id'])
+            ->filter(fn ($r) => $this->subjectOfferedForStream(
+                $classId, (int) $r->subject_id,
+                $r->stream_id !== null ? (int) $r->stream_id : null))
+            ->values();
     }
 
     /**

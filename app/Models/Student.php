@@ -53,6 +53,10 @@ class Student extends Model
         'previous_school',
         'status_reason',
         'status_changed_at',
+        'nationality',
+        'state_of_origin',
+        'local_government_area',
+        'graduated_at', // Secondary Phase 3 F: SS3 completion stamp
     ];
 
     protected function casts(): array
@@ -60,6 +64,7 @@ class Student extends Model
         return [
             'date_of_birth'  => 'date',
             'admission_date' => 'date',
+            'graduated_at'   => 'datetime',
             'status'         => StudentStatus::class,
             'gender'         => Gender::class,
             'authorized_pickup_persons' => 'array',
@@ -125,6 +130,12 @@ class Student extends Model
      * denormalized primary-contact convenience kept in sync by
      * GuardianService, not a competing source of truth.
      */
+    /** Secondary subject enrollments (combination history). */
+    public function subjectEnrollments(): HasMany
+    {
+        return $this->hasMany(StudentSubjectEnrollment::class);
+    }
+
     public function guardians(): BelongsToMany
     {
         return $this->belongsToMany(Guardian::class, 'student_guardian')

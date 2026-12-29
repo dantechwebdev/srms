@@ -25,6 +25,10 @@ class Attendance extends Model
         'date',
         'status',
         'remarks',
+        'register_type',
+        'register_key',
+        'subject_id',
+        'period_label',
     ];
 
     protected function casts(): array
@@ -54,6 +58,11 @@ class Attendance extends Model
     public function stream(): BelongsTo
     {
         return $this->belongsTo(Stream::class);
+    }
+
+    public function subject(): BelongsTo
+    {
+        return $this->belongsTo(Subject::class);
     }
 
     public function recordedBy(): BelongsTo
