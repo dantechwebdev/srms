@@ -35,6 +35,11 @@ class AttendanceException extends Exception
         return new self("Attendance for {$date} was submitted for " . LevelModule::currentLearnerTerm(plural: true) . " who had not yet enrolled on that date (IDs: {$list}{$more}).");
     }
 
+    public static function registerLocked(string $date): self
+    {
+        return new self("The register for {$date} has been locked by your administrator. Ask them to reopen it before making changes.");
+    }
+
     public static function unauthorized(): self
     {
         return new self('You are not authorized to record attendance for this class. Only its class teacher (or an admin) may take this register.');

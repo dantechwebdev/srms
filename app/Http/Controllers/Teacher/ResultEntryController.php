@@ -117,6 +117,7 @@ class ResultEntryController extends Controller
             'students' => $students,
             'existing' => $existing,
             'streamId' => $streamId,
+            ...$this->results->componentEntryProps($session, $existing),
             'progress' => $this->ops->assessmentProgress($session, $subjectId, $streamId),
             'submission' => $this->ops->submissionFor($session->id, $subjectId, $streamId),
             'submit_url' => '/teacher/results/submit',

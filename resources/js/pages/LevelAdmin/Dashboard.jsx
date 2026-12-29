@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react'
+import { Head, Link, router } from '@inertiajs/react'
 import {
     ActionCenter, Announcements, AttendanceToday, Deadlines,
     ProgressBar, QuickActions, ReportProgress,
@@ -116,6 +116,57 @@ export default function LevelAdminDashboard({ schoolLevel, stats, metrics }) {
                     <div className="grid gap-5 lg:grid-cols-2">
                         {order.map(key => sections[key]).filter(Boolean)}
                     </div>
+
+                    {metrics?.nursery && (
+                        <section className="panel px-5 py-5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <h3 className="font-semibold text-slate-800">Nursery overview</h3>
+                                <Link href="/admin/nursery" className="btn-primary btn-sm">Nursery management →</Link>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                {metrics.nursery.classes.map(c => (
+                                    <div key={c.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                                        <p className="font-semibold">{c.name}</p>
+                                        <p className="text-slate-600">{c.pupils} pupil(s){c.capacity ? ` / ${c.capacity}` : ''}{c.pending ? ` · ${c.pending} pending` : ''}</p>
+                                        <p className={c.primary_teacher ? 'text-slate-500 text-xs' : 'text-amber-700 text-xs font-medium'}>
+                                            {c.primary_teacher ? `Class teacher: ${c.primary_teacher}` : 'No class teacher assigned'}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                            <p className="mt-3 text-sm text-slate-600">
+                                Today: {metrics.nursery.attendance_today.present} present · {metrics.nursery.attendance_today.absent} absent · {metrics.nursery.attendance_today.late} late · {metrics.nursery.attendance_today.excused} excused
+                                {' '}· {metrics.nursery.teachers} teacher(s)
+                                {metrics.nursery.term?.result_publication_date ? ` · Results publish ${metrics.nursery.term.result_publication_date}` : ''}
+                            </p>
+                            {metrics.nursery.upcoming_events?.length > 0 && (
+                                <ul className="mt-2 text-sm text-slate-600">
+                                    {metrics.nursery.upcoming_events.map(e => (
+                                        <li key={e.id}>{e.starts_on} — {e.title}{e.is_school_closed ? ' (school closed)' : ''}</li>
+                                    ))}
+                                </ul>
+                            )}
+                            {metrics.nursery.recent_activity?.length > 0 && (
+                                <p className="mt-2 text-xs text-slate-400">Recent: {metrics.nursery.recent_activity.map(a => a.action).join(' · ')}</p>
+                            )}
+                        </section>
+                    )}
+
+                    {metrics?.nursery_transitions?.length > 0 && (
+                        <section className="panel px-5 py-5">
+                            <h3 className="font-semibold text-slate-800 mb-1">Nursery → Primary transitions awaiting acceptance</h3>
+                            <p className="text-sm text-slate-500 mb-3">Accepting records the transition decision; admit the pupil into Primary through the normal admission flow.</p>
+                            <ul className="space-y-2 text-sm">
+                                {metrics.nursery_transitions.map(t => (
+                                    <li key={t.id} className="flex flex-wrap items-center gap-2">
+                                        <span><strong>{t.pupil}</strong> ({t.admission_number}) from {t.from_class ?? 'Nursery 3'}{t.notes ? ` — ${t.notes}` : ''}</span>
+                                        <button className="btn-primary btn-sm" onClick={() => router.post(`/admin/nursery/transitions/${t.id}/decide`, { decision: 'accepted' }, { preserveScroll: true })}>Accept</button>
+                                        <button className="btn-secondary btn-sm" onClick={() => router.post(`/admin/nursery/transitions/${t.id}/decide`, { decision: 'rejected' }, { preserveScroll: true })}>Reject</button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
 
                     <Announcements items={metrics?.announcements} />
                     <QuickActions actions={metrics?.quick_actions} />

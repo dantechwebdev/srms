@@ -23,12 +23,32 @@ class AcademicCalendarService
 {
     public function currentSession(): ?AcademicSession
     {
-        return AcademicSession::current()->first();
+        // Prefer the caller's own module over legacy null-level rows.
+        return AcademicSession::current()
+            ->orderByRaw('CASE WHEN school_level_id IS NULL THEN 1 ELSE 0 END')
+            ->first();
     }
 
     public function currentTerm(): ?Term
     {
-        return Term::current()->first();
+        return Term::current()
+            ->orderByRaw('CASE WHEN school_level_id IS NULL THEN 1 ELSE 0 END')
+            ->first();
+    }
+
+    /** Published/all calendar events for a level in a date window. */
+    public function eventsForLevel(SchoolLevel $level, ?string $from = null, ?string $to = null, bool $publishedOnly = false)
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('calendar_events')) {
+            return collect();
+        }
+
+        return \App\Models\CalendarEvent::withoutGlobalScope('level_module')
+            ->where('school_level_id', $level->id)
+            ->when($publishedOnly, fn ($q) => $q->where('is_published', true))
+            ->when($from, fn ($q) => $q->whereDate('ends_on', '>=', $from))
+            ->when($to, fn ($q) => $q->whereDate('starts_on', '<=', $to))
+            ->orderBy('starts_on')->get();
     }
 
     public function termForDate(Carbon|string $date, ?SchoolLevel $level = null): ?Term

@@ -26,6 +26,7 @@ class StudentDashboardController extends Controller
                 'developmental_reports' => [],
                 'nursery_term_summaries' => [],
                 'attendance'   => null,
+                'pupil_home'   => null,
                 'sessions'     => [],
             ]);
         }
@@ -87,8 +88,22 @@ class StudentDashboardController extends Controller
             'percentage' => $total > 0 ? round(($present / $total) * 100, 1) : null,
         ];
 
+        // Basic profile only: guardian/medical/pickup/address/DOB data
+        // never enters the pupil portal payload.
+        $studentPayload = collect($student->toArray())->except([
+            'guardian_name', 'guardian_phone', 'guardian_email', 'guardian_relationship',
+            'medical_conditions', 'allergies', 'medication_notes', 'blood_group',
+            'emergency_contact_name', 'emergency_contact_phone', 'authorized_pickup_persons',
+            'address', 'date_of_birth', 'birth_certificate_number',
+            'external_registration_number', 'previous_school', 'user_id',
+        ])->all();
+
         return Inertia::render('Student/Dashboard', [
-            'student'      => $student,
+            'student'      => $studentPayload,
+            'pupil_home'   => $isNursery
+                ? app(\App\Services\NurseryWorkspaceService::class)
+                    ->pupilHome($student, $student->schoolLevel ?? $student->class->schoolLevel)
+                : null,
             'portal_context' => [
                 'level_code' => strtolower((string) ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code ?? '')),
                 'level_name' => $student->schoolLevel?->name ?? $student->class?->schoolLevel?->name,

@@ -148,6 +148,22 @@ class DashboardMetricsService
             'action_center' => $actions,
             'deadlines' => $this->deadlines($level->id, $term, $level),
             'announcements' => $this->announcements('teachers'),
+            'nursery' => $level->code === 'nursery' ? $this->nurseryPanel($level, $session, $term) : null,
+            // Controlled N3→Primary acceptance inbox: Primary admin only.
+            'nursery_transitions' => $level->code === 'primary' && Schema::hasTable('promotion_transitions')
+                ? DB::table('promotion_transitions')
+                    ->join('students', 'students.id', '=', 'promotion_transitions.student_id')
+                    ->leftJoin('school_classes', 'school_classes.id', '=', 'promotion_transitions.from_class_id')
+                    ->where('promotion_transitions.to_level_code', 'primary')
+                    ->where('promotion_transitions.status', 'pending_acceptance')
+                    ->orderBy('promotion_transitions.id')
+                    ->get(['promotion_transitions.id', 'promotion_transitions.eligibility_notes as notes',
+                        'students.first_name', 'students.last_name', 'students.admission_number',
+                        'school_classes.name as from_class'])
+                    ->map(fn ($t) => ['id' => $t->id, 'notes' => $t->notes,
+                        'pupil' => trim($t->first_name.' '.$t->last_name),
+                        'admission_number' => $t->admission_number, 'from_class' => $t->from_class])->all()
+                : [],
             'quick_actions' => [
                 ['label' => 'Level setup wizard', 'href' => '/level-admin/setup'],
                 ['label' => ucfirst($level->learnerTerm(true)), 'href' => '/level-admin/students'],
@@ -155,6 +171,79 @@ class DashboardMetricsService
                 ['label' => 'Academic calendar', 'href' => '/level-admin/calendar'],
                 ['label' => 'Review queue (corrections, issues, submissions)', 'href' => '/level-admin/ops'],
             ],
+        ];
+    }
+
+    /** Nursery admin panel: real per-class and lifecycle figures. */
+    public function nurseryPanel(SchoolLevel $level, ?AcademicSession $session, ?Term $term): array
+    {
+        $classes = SchoolClass::where('school_level_id', $level->id)->orderBy('name')->get();
+        $primaryTeacherIds = DB::table('teacher_classes')->where('is_class_teacher', true)
+            ->pluck('teacher_id', 'class_id');
+        $classRows = $classes->map(function (SchoolClass $class) use ($primaryTeacherIds) {
+            $teacher = isset($primaryTeacherIds[$class->id])
+                ? Teacher::withoutGlobalScope('level_module')->find($primaryTeacherIds[$class->id]) : null;
+            return [
+                'id' => $class->id, 'name' => $class->name, 'capacity' => $class->capacity,
+                'is_active' => (bool) $class->is_active,
+                'pupils' => Student::active()->where('class_id', $class->id)->count(),
+                'pending' => Student::where('class_id', $class->id)->where('status', 'pending')->count(),
+                'primary_teacher' => $teacher ? trim($teacher->first_name.' '.$teacher->last_name) : null,
+            ];
+        })->all();
+        $today = today()->toDateString();
+        $attendance = Attendance::whereIn('class_id', $classes->pluck('id'))
+            ->whereDate('date', $today)
+            ->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $events = Schema::hasTable('calendar_events')
+            ? \App\Models\CalendarEvent::withoutGlobalScope('level_module')
+                ->where('school_level_id', $level->id)->where('is_published', true)
+                ->whereDate('ends_on', '>=', $today)->orderBy('starts_on')->limit(6)
+                ->get(['id', 'title', 'category', 'starts_on', 'ends_on', 'is_school_closed'])
+                ->map(fn ($e) => ['id' => $e->id, 'title' => $e->title, 'category' => $e->category,
+                    'starts_on' => $e->starts_on->toDateString(), 'ends_on' => $e->ends_on->toDateString(),
+                    'is_school_closed' => (bool) $e->is_school_closed])->all()
+            : [];
+        $submissions = Schema::hasTable('result_submissions')
+            ? DB::table('result_submissions')
+                ->join('exam_sessions', 'exam_sessions.id', '=', 'result_submissions.exam_session_id')
+                ->whereIn('exam_sessions.class_id', $classes->pluck('id'))
+                ->selectRaw('result_submissions.status, COUNT(*) as total')
+                ->groupBy('result_submissions.status')->pluck('total', 'status')->all()
+            : [];
+        $activity = Schema::hasTable('module_audit_logs')
+            ? \App\Models\ModuleAuditLog::withoutGlobalScope('level_module')
+                ->where('school_level_id', $level->id)->orderByDesc('id')->limit(8)
+                ->get(['action', 'entity_type', 'created_at'])
+                ->map(fn ($a) => ['action' => $a->action, 'entity_type' => $a->entity_type,
+                    'created_at' => $a->created_at?->toDateTimeString()])->all()
+            : [];
+        return [
+            'classes' => $classRows,
+            'unassigned_classes' => collect($classRows)->where('is_active', true)
+                ->whereNull('primary_teacher')->pluck('name')->values()->all(),
+            'teachers' => Teacher::active()->where('school_level_id', $level->id)->count(),
+            'pupils_total' => Student::active()->where('school_level_id', $level->id)->count(),
+            'attendance_today' => [
+                'present' => (int) ($attendance['present'] ?? 0),
+                'absent' => (int) ($attendance['absent'] ?? 0),
+                'late' => (int) ($attendance['late'] ?? 0),
+                'excused' => (int) ($attendance['excused'] ?? 0),
+            ],
+            'session' => $session ? ['name' => $session->name,
+                'start_date' => $session->start_date?->toDateString(),
+                'end_date' => $session->end_date?->toDateString(), 'status' => $session->status ?? null] : null,
+            'term' => $term ? ['name' => $term->name,
+                'start_date' => $term->start_date?->toDateString(),
+                'end_date' => $term->end_date?->toDateString(),
+                'resumption_date' => $term->resumption_date?->toDateString() ?? null,
+                'assessment_start_date' => $term->assessment_start_date?->toDateString() ?? null,
+                'assessment_end_date' => $term->assessment_end_date?->toDateString() ?? null,
+                'result_publication_date' => $term->result_publication_date?->toDateString() ?? null] : null,
+            'upcoming_events' => $events,
+            'assessment_submissions' => $submissions,
+            'recent_activity' => $activity,
+            'href' => '/admin/nursery',
         ];
     }
 
@@ -174,7 +263,7 @@ class DashboardMetricsService
                 'assessment_totals' => ['expected' => 0, 'entered' => 0, 'missing' => 0],
                 'report_prep' => [], 'class_teacher_extras' => [],
                 'my_students' => ['count' => 0, 'rosters' => []],
-                'announcements' => $this->announcements('teachers'),
+                'announcements' => $this->announcements('teachers', []),
                 'deadlines' => $this->deadlines(null, $term),
                 'action_center' => [['text' => 'No active teacher record is linked to your account. Ask your module administrator to check your assignment.', 'href' => '/teacher/dashboard']],
                 'quick_actions' => $this->teacherQuickActions(),
@@ -377,7 +466,7 @@ class DashboardMetricsService
                     'students' => $c['students'], 'href' => $c['roster_href'],
                 ])->all(),
             ],
-            'announcements' => $this->announcements('teachers'),
+            'announcements' => $this->announcements('teachers', $myClassIds->all()),
             'deadlines' => $this->deadlines(null, $term, null, $myClassIds->all()),
             'action_center' => $actions,
             'quick_actions' => $this->teacherQuickActions(),
@@ -689,9 +778,17 @@ class DashboardMetricsService
         return array_slice($items, 0, 8);
     }
 
-    public function announcements(string $audience): array
+    /**
+     * Published announcements for an audience. Class-targeted notices
+     * only reach viewers in that class: pass $classIds for teacher/pupil
+     * surfaces; null (module admin) sees every targeted notice too.
+     */
+    public function announcements(string $audience, ?array $classIds = null): array
     {
         return Announcement::published()->forAudience($audience)
+            ->when($classIds !== null, fn ($q) => $q->where(fn ($w) => $w
+                ->whereNull('target_class_id')
+                ->orWhereIn('target_class_id', $classIds ?: [0])))
             ->orderByDesc('published_at')->orderByDesc('id')->limit(5)
             ->get(['id', 'title', 'body', 'published_at', 'expires_at'])
             ->map(fn ($a) => [

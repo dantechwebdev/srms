@@ -15,7 +15,9 @@ class UserFactory extends Factory
         return [
             'name'                  => fake()->name(),
             'email'                 => fake()->unique()->safeEmail(),
-            'login_id'              => 'SRM-' . fake()->unique()->bothify('????-########'),
+            // Uppercase: AuthService uppercases the submitted identifier, so a
+            // lowercase factory login_id could never be used to sign in.
+            'login_id'              => 'SRM-' . strtoupper(fake()->unique()->bothify('????-########')),
             'email_verified_at'     => now(),
             'password'              => Hash::make('password'),
             'remember_token'        => Str::random(10),

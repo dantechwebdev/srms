@@ -13,7 +13,7 @@ const SUMMARY_STATUS = {
     published: { label: 'Published to pupil portal', badge: 'badge-green' },
 }
 
-export default function NurseryObservations({ classes = [], students = [], observations = [], selected_class_id, observed_on_default, learning_areas = [], terms = [], selected_term_id, milestone_progress = [], term_summaries = [], urls }) {
+export default function NurseryObservations({ classes = [], students = [], observations = [], selected_class_id, observed_on_default, learning_areas = [], terms = [], selected_term_id, milestone_progress = [], term_summaries = [], rating_options = [], urls }) {
     const [editingId, setEditingId] = useState(null)
     const form = useForm({
         class_id: selected_class_id ?? '',
@@ -26,6 +26,7 @@ export default function NurseryObservations({ classes = [], students = [], obser
         next_steps: '',
         private_notes: '',
         public_summary: '',
+        rating: '',
     })
 
     const changeClass = (value) => {
@@ -52,11 +53,12 @@ export default function NurseryObservations({ classes = [], students = [], obser
             next_steps: item.next_steps ?? '',
             private_notes: item.private_notes ?? '',
             public_summary: item.public_summary ?? '',
+            rating: item.rating ?? '',
         })
     }
     const save = (event) => {
         event.preventDefault()
-        const options = { preserveScroll: true, onSuccess: () => { setEditingId(null); form.reset('student_id', 'learning_area', 'learning_area_id', 'observation', 'strengths', 'next_steps', 'private_notes', 'public_summary'); form.setData('class_id', selected_class_id ?? '') } }
+        const options = { preserveScroll: true, onSuccess: () => { setEditingId(null); form.reset('student_id', 'learning_area', 'learning_area_id', 'observation', 'strengths', 'next_steps', 'private_notes', 'public_summary', 'rating'); form.setData('class_id', selected_class_id ?? '') } }
         if (editingId) form.put(`/teacher/nursery-observations/${editingId}`, options)
         else form.post(urls.store, options)
     }
@@ -168,6 +170,14 @@ export default function NurseryObservations({ classes = [], students = [], obser
                             <label className="block text-sm font-medium text-slate-700">Private teacher notes
                                 <textarea value={form.data.private_notes} onChange={e => form.setData('private_notes', e.target.value)} rows={2} className="input mt-1 w-full" placeholder="Visible only in the teacher workspace." />
                             </label>
+                            {!!rating_options.length && (
+                                <label className="block text-sm font-medium text-slate-700">Developmental rating
+                                    <select value={form.data.rating} onChange={e => form.setData('rating', e.target.value)} className="input mt-1 w-full">
+                                        <option value="">No rating</option>
+                                        {rating_options.map(r => <option key={r.code} value={r.code}>{r.label}</option>)}
+                                    </select>
+                                </label>
+                            )}
                             <label className="block text-sm font-medium text-slate-700">Pupil-facing summary
                                 <textarea value={form.data.public_summary} onChange={e => form.setData('public_summary', e.target.value)} rows={2} className="input mt-1 w-full" placeholder="Write a clear, encouraging summary suitable for the pupil portal." />
                             </label>
@@ -190,7 +200,7 @@ export default function NurseryObservations({ classes = [], students = [], obser
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div>
                                                 <p className="font-medium text-slate-900">{item.student?.first_name} {item.student?.last_name}</p>
-                                                <p className="text-xs text-slate-500">{item.learning_area} · {item.observed_on?.slice(0, 10)}</p>
+                                                <p className="text-xs text-slate-500">{item.learning_area} · {item.observed_on?.slice(0, 10)}{item.rating ? ` · ${item.rating}` : ''}</p>
                                             </div>
                                             <span className={item.status === 'published' ? 'badge-green' : 'badge-blue'}>{item.status === 'published' ? 'Published' : 'Private draft'}</span>
                                         </div>

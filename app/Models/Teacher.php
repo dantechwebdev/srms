@@ -41,6 +41,11 @@ class Teacher extends Model
         'external_registration_number',
         'national_id',
         'photo_path',
+        'emergency_contact_name',
+        'emergency_contact_phone',
+        'next_of_kin',
+        'years_of_experience',
+        'employment_type',
     ];
 
     protected function casts(): array

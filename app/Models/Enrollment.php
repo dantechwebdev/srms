@@ -30,6 +30,7 @@ class Enrollment extends Model
         'status',
         'enrolled_on',
         'left_on',
+        'is_returning',
     ];
 
     protected function casts(): array
@@ -37,6 +38,7 @@ class Enrollment extends Model
         return [
             'enrolled_on' => 'date',
             'left_on'     => 'date',
+            'is_returning' => 'boolean',
         ];
     }
 

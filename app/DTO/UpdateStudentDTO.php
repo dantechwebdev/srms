@@ -22,6 +22,7 @@ final readonly class UpdateStudentDTO
         public ?string        $externalRegistrationNumber,
         public ?string        $birthCertificateNumber,
         public StudentStatus  $status,
+        public array          $profile = [],
     ) {}
 
     public static function fromRequest(array $data): self
@@ -40,6 +41,7 @@ final readonly class UpdateStudentDTO
             externalRegistrationNumber: $data['external_registration_number'] ?? null,
             birthCertificateNumber: $data['birth_certificate_number'] ?? null,
             status:                StudentStatus::from($data['status']),
+            profile: array_intersect_key($data, array_flip(['medical_conditions','allergies','medication_notes','blood_group','emergency_contact_name','emergency_contact_phone','authorized_pickup_persons','previous_school','status'])),
         );
     }
 }

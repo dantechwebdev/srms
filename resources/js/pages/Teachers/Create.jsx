@@ -7,6 +7,7 @@ const DEFAULTS = {
     date_of_birth: '', gender: '', date_joined: new Date().toISOString().split('T')[0],
     phone: '', email: '', password: '',
     qualification: '', specialization: '',
+        emergency_contact_name: '', emergency_contact_phone: '', next_of_kin: '', years_of_experience: '', employment_type: '',
     external_registration_number: '', national_id: '', address: '',
 }
 

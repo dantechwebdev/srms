@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\MailTestController;
 use App\Http\Controllers\Admin\NurseryFrameworkController;
+use App\Http\Controllers\Admin\NurseryAdminController;
 use App\Http\Controllers\Admin\TimetableController;
 use App\Http\Controllers\Admin\SetupController;
 use App\Http\Controllers\Admin\ReportCardController;
@@ -31,6 +32,7 @@ use App\Http\Controllers\OpsReviewController;
 use App\Http\Controllers\Teacher\OpsController as TeacherOpsController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\NurseryObservationController;
+use App\Http\Controllers\Teacher\NurseryWorkspaceController;
 use App\Http\Controllers\Teacher\TimetableController as TeacherTimetableController;
 use App\Http\Controllers\Portal\StudentTimetableController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
@@ -136,7 +138,9 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::post('/ops/corrections/{correction}/decide', [OpsReviewController::class, 'decideCorrection'])->name('ops.corrections.decide');
         Route::post('/ops/issues/{issue}/decide', [OpsReviewController::class, 'decideIssue'])->name('ops.issues.decide');
         Route::post('/ops/submissions/{submission}/return', [OpsReviewController::class, 'returnSubmission'])->name('ops.submissions.return');
+        Route::post('/ops/submissions/{submission}/approve', [OpsReviewController::class, 'approveSubmission'])->name('ops.submissions.approve');
         Route::post('/ops/preparations/{preparation}/return', [OpsReviewController::class, 'returnPreparation'])->name('ops.preparations.return');
+        Route::post('/ops/preparations/{preparation}/approve', [OpsReviewController::class, 'approvePreparation'])->name('ops.preparations.approve');
         Route::get('/import', [ImportController::class, 'index'])->name('import.index');
         Route::get('/import/template/{entity}', [ImportController::class, 'template'])->name('import.template');
         Route::post('/import/preview', [ImportController::class, 'preview'])->name('import.preview');
@@ -165,6 +169,42 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         // Nursery milestone framework: learning areas, milestones and
         // term-summary review. Nursery module only (controller 404s for
         // other modules; LevelScoped binding hides cross-module records).
+        // Nursery admin hub (Phase A). Nursery module only inside the
+        // controller (404 otherwise), except transition decisions which
+        // belong to the Primary administrator.
+        Route::prefix('nursery')->name('nursery.')->group(function () {
+            Route::get('/', [NurseryAdminController::class, 'index'])->name('index');
+            Route::post('/sessions', [NurseryAdminController::class, 'storeSession'])->name('sessions.store');
+            Route::post('/sessions/{session}/activate', [NurseryAdminController::class, 'activateSession'])->name('sessions.activate');
+            Route::post('/sessions/{session}/close', [NurseryAdminController::class, 'closeSession'])->name('sessions.close');
+            Route::post('/terms', [NurseryAdminController::class, 'storeTerm'])->name('terms.store');
+            Route::put('/terms/{term}', [NurseryAdminController::class, 'updateTerm'])->name('terms.update');
+            Route::post('/terms/{term}/activate', [NurseryAdminController::class, 'activateTerm'])->name('terms.activate');
+            Route::post('/terms/{term}/close', [NurseryAdminController::class, 'closeTerm'])->name('terms.close');
+            Route::post('/events', [NurseryAdminController::class, 'storeEvent'])->name('events.store');
+            Route::put('/events/{event}', [NurseryAdminController::class, 'updateEvent'])->name('events.update');
+            Route::delete('/events/{event}', [NurseryAdminController::class, 'destroyEvent'])->name('events.destroy');
+            Route::post('/classes/ensure', [NurseryAdminController::class, 'ensureClasses'])->name('classes.ensure');
+            Route::post('/classes/{class}/availability', [NurseryAdminController::class, 'classAvailability'])->name('classes.availability');
+            Route::post('/classes/{class}/allocate-teacher', [NurseryAdminController::class, 'allocateTeacher'])->name('classes.allocate-teacher');
+            Route::post('/curriculum', [NurseryAdminController::class, 'storeCurriculum'])->name('curriculum.store');
+            Route::put('/curriculum/{topic}', [NurseryAdminController::class, 'updateCurriculum'])->name('curriculum.update');
+            Route::delete('/curriculum/{topic}', [NurseryAdminController::class, 'destroyCurriculum'])->name('curriculum.destroy');
+            Route::post('/assessment-components', [NurseryAdminController::class, 'storeComponent'])->name('components.store');
+            Route::delete('/assessment-components/{component}', [NurseryAdminController::class, 'destroyComponent'])->name('components.destroy');
+            Route::post('/rating-options', [NurseryAdminController::class, 'storeRatingOption'])->name('ratings.store');
+            Route::delete('/rating-options/{option}', [NurseryAdminController::class, 'destroyRatingOption'])->name('ratings.destroy');
+            Route::post('/pupils/{student}/status', [NurseryAdminController::class, 'pupilStatus'])->name('pupils.status');
+            Route::post('/rollover', [NurseryAdminController::class, 'rollover'])->name('rollover');
+            Route::post('/pupils/{student}/transition', [NurseryAdminController::class, 'requestTransition'])->name('pupils.transition');
+            Route::post('/transitions/{transition}/decide', [NurseryAdminController::class, 'decideTransition'])->name('transitions.decide');
+            Route::post('/settings', [NurseryAdminController::class, 'updateSettings'])->name('settings.update');
+            Route::get('/report', [NurseryAdminController::class, 'report'])->name('report');
+            Route::post('/correction-requests/{correctionRequest}/decide', [NurseryAdminController::class, 'decideCorrectionRequest'])->name('correction-requests.decide');
+            Route::post('/attendance/register-state', [NurseryAdminController::class, 'registerState'])->name('attendance.register-state');
+            Route::get('/rollover/preview', [NurseryAdminController::class, 'rolloverPreview'])->name('rollover.preview');
+        });
+
         Route::prefix('nursery-framework')->name('nursery-framework.')->group(function () {
             Route::get('/', [NurseryFrameworkController::class, 'index'])->name('index');
             Route::post('/areas', [NurseryFrameworkController::class, 'storeArea'])->name('areas.store');
@@ -379,6 +419,8 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
             Route::post('/announcements',                         [CmsController::class, 'storeAnnouncement'])->name('announcements.store');
             Route::put('/announcements/{announcement}',           [CmsController::class, 'updateAnnouncement'])->name('announcements.update');
             Route::delete('/announcements/{announcement}',        [CmsController::class, 'destroyAnnouncement'])->name('announcements.destroy');
+            Route::post('/announcements/{announcement}/archive',  [CmsController::class, 'archiveAnnouncement'])->name('announcements.archive');
+            Route::get('/announcements/{announcement}/attachment', [CmsController::class, 'downloadAttachment'])->name('announcements.attachment');
             Route::get('/school-info',                            [CmsController::class, 'schoolInfo'])->name('school-info');
             Route::put('/school-info',                            [CmsController::class, 'updateSchoolInfo'])->name('school-info.update');
         });
@@ -389,6 +431,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
             Route::post('/generate',                         [PinController::class, 'generate'])->name('generate');
             Route::get('/sessions/{session}',                [PinController::class, 'showSession'])->name('session');
             Route::post('/{pin}/revoke',                     [PinController::class, 'revoke'])->name('revoke');
+            Route::post('/{pin}/replace',                    [PinController::class, 'replace'])->name('replace');
             Route::post('/sessions/{session}/revoke-all',    [PinController::class, 'revokeAll'])->name('revoke-all');
         });
 
@@ -455,6 +498,24 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
             Route::post('/save',                     [TeacherResultEntryController::class, 'save'])->name('save');
         });
         Route::post('/results/submit', [TeacherResultEntryController::class, 'submit'])->name('results.submit');
+
+        // Nursery class-teacher workspace (Phase B): My Class, lessons,
+        // curriculum coverage, activities, pupil profiles, profile.
+        Route::prefix('nursery')->name('nursery.')->group(function () {
+            Route::get('/', [NurseryWorkspaceController::class, 'index'])->name('index');
+            Route::get('/pupils/{student}', [NurseryWorkspaceController::class, 'pupilProfile'])->name('pupils.show');
+            Route::post('/pupils/{student}/correction-requests', [NurseryWorkspaceController::class, 'storeCorrectionRequest'])->name('pupils.correction-requests.store');
+            Route::post('/lessons', [NurseryWorkspaceController::class, 'storeLesson'])->name('lessons.store');
+            Route::put('/lessons/{lesson}', [NurseryWorkspaceController::class, 'updateLesson'])->name('lessons.update');
+            Route::delete('/lessons/{lesson}', [NurseryWorkspaceController::class, 'destroyLesson'])->name('lessons.destroy');
+            Route::post('/curriculum-progress', [NurseryWorkspaceController::class, 'storeCurriculumProgress'])->name('curriculum-progress.store');
+            Route::post('/activities', [NurseryWorkspaceController::class, 'storeActivity'])->name('activities.store');
+            Route::delete('/activities/{activity}', [NurseryWorkspaceController::class, 'destroyActivity'])->name('activities.destroy');
+            Route::get('/activities/{activity}/attachment', [NurseryWorkspaceController::class, 'downloadActivityAttachment'])->name('activities.attachment');
+            Route::put('/profile', [NurseryWorkspaceController::class, 'updateProfile'])->name('profile.update');
+            Route::post('/profile/password', [NurseryWorkspaceController::class, 'updatePassword'])->name('profile.password');
+            Route::put('/profile/recovery', [NurseryWorkspaceController::class, 'updateRecovery'])->name('profile.recovery');
+        });
         Route::get('/report-cards', [TeacherOpsController::class, 'reportCards'])->name('report-cards.index');
         Route::post('/report-cards/draft', [TeacherOpsController::class, 'savePreparation'])->name('report-cards.draft');
         Route::post('/report-cards/submit', [TeacherOpsController::class, 'submitPreparation'])->name('report-cards.submit');
@@ -480,7 +541,9 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::post('/ops/corrections/{correction}/decide', [OpsReviewController::class, 'decideCorrection'])->name('ops.corrections.decide');
         Route::post('/ops/issues/{issue}/decide', [OpsReviewController::class, 'decideIssue'])->name('ops.issues.decide');
         Route::post('/ops/submissions/{submission}/return', [OpsReviewController::class, 'returnSubmission'])->name('ops.submissions.return');
+        Route::post('/ops/submissions/{submission}/approve', [OpsReviewController::class, 'approveSubmission'])->name('ops.submissions.approve');
         Route::post('/ops/preparations/{preparation}/return', [OpsReviewController::class, 'returnPreparation'])->name('ops.preparations.return');
+        Route::post('/ops/preparations/{preparation}/approve', [OpsReviewController::class, 'approvePreparation'])->name('ops.preparations.approve');
         Route::get('/students', [LevelAdminStudentController::class, 'index'])->name('students.index');
         Route::put('/students/{student}/class', [LevelAdminStudentController::class, 'assignClass'])->name('students.assign-class');
         Route::post('/students/{student}/portal-account', [LevelAdminStudentController::class, 'issuePortalAccount'])->name('students.portal-account');

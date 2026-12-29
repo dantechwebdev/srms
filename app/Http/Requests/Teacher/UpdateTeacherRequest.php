@@ -29,6 +29,11 @@ class UpdateTeacherRequest extends FormRequest
             'status'        => ['required', Rule::enum(TeacherStatus::class)],
             'qualification' => ['nullable', 'string', 'max:200'],
             'specialization'=> ['nullable', 'string', 'max:200'],
+            'emergency_contact_name' => ['nullable', 'string', 'max:200'],
+            'emergency_contact_phone' => ['nullable', 'string', 'max:40'],
+            'next_of_kin' => ['nullable', 'string', 'max:200'],
+            'years_of_experience' => ['nullable', 'integer', 'min:0', 'max:70'],
+            'employment_type' => ['nullable', 'in:full_time,part_time,contract,volunteer'],
             'external_registration_number' => [
                 'nullable', 'string', 'max:50',
                 Rule::unique('teachers', 'external_registration_number')->whereNull('deleted_at')->ignore($teacherId),

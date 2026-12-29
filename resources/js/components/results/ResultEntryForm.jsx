@@ -6,7 +6,7 @@ import { useLearnerTerms } from '../../hooks/useLabels'
  * Score-entry sheet shared by the admin and teacher screens. URLs come from
  * the server (`urls.save`, `urls.back`) — see AttendanceRegister for why.
  */
-export default function ResultEntryForm({ session, subject, students, existing, streamId, urls, header, locked: lockedProp = false }) {
+export default function ResultEntryForm({ session, subject, students, existing, streamId, urls, header, locked: lockedProp = false, components = [], component_scores = {}, rating_options = [] }) {
     const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const initEntries = () => Object.fromEntries(
         students.map(s => [s.id, {
@@ -15,6 +15,10 @@ export default function ResultEntryForm({ session, subject, students, existing, 
             exam_score: existing[s.id]?.exam_score ?? '',
             is_absent: existing[s.id]?.is_absent ?? false,
             remarks:   existing[s.id]?.remarks ?? '',
+            components: Object.fromEntries(components.map(c => [c.id, {
+                score: component_scores[s.id]?.[c.id]?.score ?? '',
+                rating: component_scores[s.id]?.[c.id]?.rating ?? '',
+            }])),
         }])
     )
 
@@ -45,6 +49,18 @@ export default function ResultEntryForm({ session, subject, students, existing, 
         setData('entries', { ...data.entries, [studentId]: entry })
     }
 
+    // Component entry: total is the sum of configured components
+    // (server derives and enforces each maximum the same way).
+    const setComponent = (studentId, componentId, field, value) => {
+        const entry = { ...data.entries[studentId] }
+        entry.components = { ...entry.components, [componentId]: { ...entry.components[componentId], [field]: value } }
+        const filled = Object.values(entry.components).filter(c => c.score !== '' && c.score !== null)
+        entry.score = filled.length ? String(filled.reduce((sum, c) => sum + (Number(c.score) || 0), 0)) : ''
+        entry.ca_score = ''
+        entry.exam_score = ''
+        setData('entries', { ...data.entries, [studentId]: entry })
+    }
+
     const submit = e => { e.preventDefault(); post(urls.save) }
 
     const passingCount = Object.values(data.entries).filter(e =>
@@ -63,7 +79,9 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                     <div className="page-header">
                         <div>
                             <h2 className="page-title">{subject.name}</h2>
-                            <p className="page-subtitle">{session.name} · Max: {subject.max_mark} · Pass: {subject.pass_mark} · Enter a single total, or CA + exam and the total is their sum.</p>
+                            <p className="page-subtitle">{session.name} · Max: {subject.max_mark} · Pass: {subject.pass_mark} · {components.length
+                            ? `Enter each component (maxima shown); the total is their sum.`
+                            : 'Enter a single total, or CA + exam and the total is their sum.'}</p>
                         </div>
                         <div className="flex gap-3">
                             <Link href={urls.back} className="btn-secondary">← Back</Link>
@@ -94,8 +112,12 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                     <tr>
                                         <th className="w-8">#</th>
                                         <th>{learnerLabel}</th>
-                                        <th className="w-28 text-center">CA <span className="font-normal text-slate-400">(optional)</span></th>
-                                        <th className="w-28 text-center">Exam <span className="font-normal text-slate-400">(optional)</span></th>
+                                        {components.length ? components.map(c => (
+                                            <th key={c.id} className="w-32 text-center">{c.name} <span className="font-normal text-slate-400">/ {c.max_score}</span></th>
+                                        )) : (<>
+                                            <th className="w-28 text-center">CA <span className="font-normal text-slate-400">(optional)</span></th>
+                                            <th className="w-28 text-center">Exam <span className="font-normal text-slate-400">(optional)</span></th>
+                                        </>)}
                                         <th className="w-32 text-center">Total / {subject.max_mark}</th>
                                         <th className="w-20 text-center">Absent</th>
                                         <th>Remarks</th>
@@ -115,6 +137,29 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                     <p className="font-medium text-slate-800">{student.full_name}</p>
                                                     <p className="text-xs text-slate-400 font-mono">{student.admission_number}</p>
                                                 </td>
+                                                {components.length ? components.map(c => (
+                                                    <td key={c.id} className="text-center">
+                                                        <input type="number" min={0} max={c.max_score} step="0.5"
+                                                            aria-label={`${c.name} score for ${student.full_name}`}
+                                                            disabled={entry.is_absent || locked}
+                                                            value={entry.components?.[c.id]?.score ?? ''}
+                                                            onChange={e => setComponent(student.id, c.id, 'score', e.target.value)}
+                                                            className="input min-h-11 w-20 text-center font-mono" />
+                                                        {!!rating_options.length && (
+                                                            <select aria-label={`${c.name} rating for ${student.full_name}`}
+                                                                disabled={entry.is_absent || locked}
+                                                                value={entry.components?.[c.id]?.rating ?? ''}
+                                                                onChange={e => setComponent(student.id, c.id, 'rating', e.target.value)}
+                                                                className="input mt-1 min-h-11 w-24 text-xs">
+                                                                <option value="">Rating</option>
+                                                                {rating_options.map(r => <option key={r.code} value={r.code}>{r.label}</option>)}
+                                                            </select>
+                                                        )}
+                                                        {errors[`entries.${student.id}.components.${c.id}.score`] && (
+                                                            <span className="mt-1 block text-xs text-red-600" role="alert">{errors[`entries.${student.id}.components.${c.id}.score`]}</span>
+                                                        )}
+                                                    </td>
+                                                )) : (<>
                                                 <td className="text-center">
                                                     <input type="number" min={0} max={subject.max_mark} step="0.5"
                                                         aria-label={`CA score for ${student.full_name}`}
@@ -134,10 +179,11 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                         onChange={e => setEntry(student.id, 'exam_score', e.target.value)}
                                                         className="input w-20 text-center font-mono" />
                                                 </td>
+                                                </>)}
                                                 <td className="text-center">
                                                     <input type="number" min={0} max={subject.max_mark} step="0.5"
                                                         aria-label={`Total score for ${student.full_name}`}
-                                                        disabled={entry.is_absent || locked || entry.ca_score !== '' || entry.exam_score !== ''}
+                                                        disabled={entry.is_absent || locked || entry.ca_score !== '' || entry.exam_score !== '' || (components.length > 0 && Object.values(entry.components ?? {}).some(c => c.score !== ''))}
                                                         title={entry.ca_score !== '' || entry.exam_score !== '' ? 'Total is CA + exam' : undefined}
                                                         value={entry.score ?? ''}
                                                         onChange={e => setEntry(student.id, 'score', e.target.value)}

@@ -10,7 +10,7 @@ final readonly class SaveResultsDTO
         public ?int  $streamId,
         public int   $subjectId,
         public int   $enteredBy,
-        /** @var array<int, array{score: float|null, ca_score: float|null, exam_score: float|null, is_absent: bool, remarks: string|null}> */
+        /** @var array<int, array{score: float|null, ca_score: float|null, exam_score: float|null, is_absent: bool, remarks: string|null, components: array<int, array{score: float|null, rating: string|null}>, rating: string|null, amendment_reason: string|null}> */
         public array $entries,
     ) {}
 
@@ -24,6 +24,14 @@ final readonly class SaveResultsDTO
                 'exam_score' => isset($row['exam_score']) && $row['exam_score'] !== '' ? (float) $row['exam_score'] : null,
                 'is_absent' => (bool) ($row['is_absent'] ?? false),
                 'remarks'   => $row['remarks'] ?? null,
+                'components' => collect($row['components'] ?? [])->mapWithKeys(fn ($c, $id) => [
+                    (int) $id => [
+                        'score' => isset($c['score']) && $c['score'] !== '' ? (float) $c['score'] : null,
+                        'rating' => $c['rating'] ?? null,
+                    ],
+                ])->all(),
+                'rating' => $row['rating'] ?? null,
+                'amendment_reason' => $row['amendment_reason'] ?? null,
             ];
         }
 

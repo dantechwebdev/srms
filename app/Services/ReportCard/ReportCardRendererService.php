@@ -19,6 +19,9 @@ class ReportCardRendererService
         $student = $snap['student'] ?? [];
         $results = $snap['results'] ?? [];
         $att     = $snap['attendance'] ?? [];
+        $developmental = $snap['developmental'] ?? null;
+        $cardRemarks = $snap['remarks'] ?? [];
+        $isNursery = (bool) ($snap['is_nursery'] ?? false);
 
         $subjects    = $results['subjects']    ?? [];
         $meanGrade   = $results['mean_grade']  ?? '—';
@@ -52,11 +55,14 @@ class ReportCardRendererService
             $maxMark     = $esc($row['max_mark'] ?? '—');
             $remark      = $esc($row['remark'] ?? $row['remarks'] ?? '');
 
+            $ca = $esc($row['ca_score'] ?? '—');
+            $exam = $esc($row['exam_score'] ?? '—');
             $subjectRows .= "
             <tr style='background:{$bg}'>
                 <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0'>{$subjectName}</td>
-                <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0;text-align:center'>{$maxMark}</td>
-                <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0;text-align:center;font-family:monospace'>{$score}</td>
+                <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0;text-align:center'>{$ca}</td>
+                <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0;text-align:center'>{$exam}</td>
+                <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0;text-align:center;font-family:monospace'>{$score} / {$maxMark}</td>
                 <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:700;color:{$color}'>{$grade}</td>
                 <td style='padding:7px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:12px'>{$remark}</td>
             </tr>";
@@ -90,6 +96,36 @@ class ReportCardRendererService
         $avgScoreEsc = $esc($avgScore);
         $contentHash = $esc($card->content_hash);
 
+        $devHtml = '';
+        if ($developmental && ! empty($developmental['areas'])) {
+            $devHtml = "<div style='padding:16px 24px;border-top:1px solid #e2e8f0'><h2 style='font-size:15px;margin:0 0 10px'>Developmental Progress</h2>";
+            foreach ($developmental['areas'] as $area) {
+                $devHtml .= "<h3 style='font-size:13px;margin:12px 0 4px'>" . $esc($area['name'] ?? '') . "</h3>";
+                foreach ($area['milestones'] ?? [] as $m) {
+                    $devHtml .= "<p style='margin:2px 0;font-size:13px'>" . $esc($m['statement'] ?? '')
+                        . " — <strong>" . $esc(ucfirst((string) ($m['progress'] ?? ''))) . "</strong></p>";
+                }
+                foreach ($area['observations'] ?? [] as $o) {
+                    $devHtml .= "<p style='margin:2px 0;font-size:13px;color:#475569'>" . $esc($o['summary'] ?? '') . "</p>";
+                }
+            }
+            $devHtml .= "</div>";
+        }
+        $remarksHtml = '';
+        foreach (['teacher' => 'Class Teacher Remark', 'admin' => 'Head Teacher Remark', 'progression' => 'Progression'] as $key => $label) {
+            if (! empty($cardRemarks[$key])) {
+                $remarksHtml .= "<p style='margin:4px 0;font-size:13px'><strong>{$label}:</strong> " . $esc($cardRemarks[$key]) . "</p>";
+            }
+        }
+        if ($remarksHtml) {
+            $remarksHtml = "<div style='padding:16px 24px;border-top:1px solid #e2e8f0'>{$remarksHtml}</div>";
+        }
+        $photoHtml = ! empty($student['photo_url'])
+            ? "<img src='" . $esc($student['photo_url']) . "' alt='' style='width:72px;height:72px;object-fit:cover;border-radius:8px;float:right'>"
+            : '';
+        $academicSession = $esc($snap['academic_session'] ?? '');
+        $termName = $esc($snap['term_name'] ?? $session['term'] ?? '');
+
         return <<<HTML
 <!DOCTYPE html>
 <html lang="en">
@@ -118,6 +154,7 @@ class ReportCardRendererService
   .summary-label { font-size: 11px; opacity: 0.8; margin-top: 2px; }
   .footer { padding: 12px 24px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; }
   @media print { body { padding: 0; background: #fff; } .card { border: none; border-radius: 0; } }
+  @media (max-width: 640px) { body { padding: 8px; } .meta { grid-template-columns: 1fr; } .summary { flex-wrap: wrap; gap: 16px; } table { font-size: 12px; } th, td { padding: 6px !important; } }
 </style>
 </head>
 <body>
@@ -131,6 +168,7 @@ class ReportCardRendererService
   <div class="meta">
     <div class="meta-section">
       <div class="meta-label">{$learnerLabel} Information</div>
+      {$photoHtml}
       <div class="meta-row"><span>Name</span><span><strong>{$studentName}</strong></span></div>
       <div class="meta-row"><span>Adm. No.</span><span>{$admissionNo}</span></div>
       <div class="meta-row"><span>Class</span><span>{$studentClass}</span></div>
@@ -138,8 +176,9 @@ class ReportCardRendererService
     </div>
     <div class="meta-section">
       <div class="meta-label">Examination Details</div>
-      <div class="meta-row"><span>Session</span><span><strong>{$sessionName}</strong></span></div>
-      <div class="meta-row"><span>Term</span><span>{$sessionTerm}</span></div>
+      <div class="meta-row"><span>Session</span><span><strong>{$academicSession}</strong></span></div>
+      <div class="meta-row"><span>Assessment</span><span>{$sessionName}</span></div>
+      <div class="meta-row"><span>Term</span><span>{$termName}</span></div>
       <div class="meta-row"><span>Year</span><span>{$sessionYear}</span></div>
       <div class="meta-row"><span>Type</span><span>{$examType}</span></div>
     </div>
@@ -158,6 +197,8 @@ class ReportCardRendererService
     <tbody>{$subjectRows}</tbody>
   </table>
 
+  {$devHtml}
+  {$remarksHtml}
   <div class="summary">
     <div class="summary-item">
       <div class="summary-value">{$meanGradeEsc}</div>

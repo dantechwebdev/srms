@@ -30,7 +30,8 @@ const moduleNav = (learnerLabel, moduleCode) => [
             { label: 'Attendance', href: '/admin/attendance', icon: CheckIcon },
             { label: 'Results',    href: '/admin/results',    icon: ChartIcon },
             ...(moduleCode === 'nursery'
-                ? [{ label: 'Nursery Framework', href: '/admin/nursery-framework', icon: CheckIcon }]
+                ? [{ label: 'Nursery Management', href: '/admin/nursery', icon: CheckIcon },
+                   { label: 'Nursery Framework', href: '/admin/nursery-framework', icon: CheckIcon }]
                 : []),
             ...(moduleCode === 'secondary'
                 ? [{ label: 'Timetable', href: '/admin/timetable', icon: CalendarIcon }]
@@ -74,7 +75,8 @@ const teacherNav = (moduleCode) => [
             { label: 'Results Entry', href: '/teacher/results',      icon: ChartIcon },
             { label: 'Report Cards',  href: '/teacher/report-cards', icon: DocumentIcon },
             ...(moduleCode === 'nursery'
-                ? [{ label: 'Nursery Observations', href: '/teacher/nursery-observations', icon: CheckIcon }]
+                ? [{ label: 'Nursery Workspace', href: '/teacher/nursery', icon: HomeIcon },
+                   { label: 'Nursery Observations', href: '/teacher/nursery-observations', icon: CheckIcon }]
                 : []),
             ...(moduleCode === 'secondary'
                 ? [{ label: 'My Timetable', href: '/teacher/timetable', icon: CalendarIcon }]

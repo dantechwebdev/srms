@@ -26,6 +26,13 @@ class SaveResultsRequest extends FormRequest
             'entries.*.exam_score' => ['nullable', 'numeric', 'min:0'],
             'entries.*.is_absent'  => ['boolean'],
             'entries.*.remarks'    => ['nullable', 'string', 'max:255'],
+            // Component-level entry (Nursery configured components);
+            // maxima + ownership enforced in ResultService.
+            'entries.*.components' => ['nullable', 'array'],
+            'entries.*.components.*.score' => ['nullable', 'numeric', 'min:0'],
+            'entries.*.components.*.rating' => ['nullable', 'string', 'max:40'],
+            'entries.*.rating' => ['nullable', 'string', 'max:40'],
+            'entries.*.amendment_reason' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

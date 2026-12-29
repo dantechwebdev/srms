@@ -15,7 +15,7 @@ class ReportCardPreparation extends Model
     protected $fillable = [
         'exam_session_id', 'class_id', 'teacher_id', 'status',
         'class_teacher_comment', 'submitted_at', 'returned_at',
-        'return_reason', 'reviewed_by',
+        'return_reason', 'reviewed_by', 'admin_remark', 'progression',
     ];
 
     protected function casts(): array

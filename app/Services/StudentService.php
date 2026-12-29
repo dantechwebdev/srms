@@ -43,13 +43,14 @@ class StudentService
             $student = Student::create([
                 'user_id'                => null,
             'school_level_id'        => $dto->schoolLevelId,
-                'admission_number'       => $this->generateAdmissionNumber(),
+                'admission_number'       => app(NurseryFoundationService::class)->nextAdmissionNumber(
+                    \App\Models\SchoolLevel::find($dto->schoolLevelId)),
                 'first_name'             => $dto->firstName,
                 'last_name'              => $dto->lastName,
                 'middle_name'            => $dto->middleName,
                 'date_of_birth'          => $dto->dateOfBirth,
                 'gender'                 => $dto->gender,
-                'status'                 => StudentStatus::Active,
+                'status'                 => isset($dto->profile['status']) ? StudentStatus::from($dto->profile['status']) : StudentStatus::Active,
                 'admission_date'         => $dto->admissionDate,
                 'guardian_name'          => $dto->guardianName,
                 'guardian_phone'         => $dto->guardianPhone,
@@ -58,7 +59,20 @@ class StudentService
                 'address'                => $dto->address,
                 'external_registration_number'           => $dto->externalRegistrationNumber,
                 'birth_certificate_number' => $dto->birthCertificateNumber,
+                ...array_diff_key($dto->profile, ['status' => true]),
             ]);
+
+            // Session enrollment history from day one; a mid-session
+            // admission enrolls on the admission date, never earlier.
+            $session = \App\Models\AcademicSession::withoutGlobalScope('level_module')
+                ->where('school_level_id', $dto->schoolLevelId)->where('is_current', true)->first();
+            if ($session && $student->class_id) {
+                \App\Models\Enrollment::firstOrCreate(
+                    ['student_id' => $student->id, 'academic_session_id' => $session->id],
+                    ['class_id' => $student->class_id, 'status' => 'active',
+                     'enrolled_on' => $dto->admissionDate->toDateString(), 'is_returning' => false],
+                );
+            }
 
             return $student->load(['class', 'stream', 'user']);
         });
@@ -90,6 +104,7 @@ class StudentService
             'external_registration_number'           => $dto->externalRegistrationNumber,
             'birth_certificate_number' => $dto->birthCertificateNumber,
             'status'                 => $dto->status,
+            ...array_diff_key($dto->profile, ['status' => true]),
         ]);
 
         return $student->fresh(['class', 'stream', 'user']);
@@ -151,21 +166,4 @@ class StudentService
         });
     }
 
-    /**
-     * Generate a unique sequential admission number.
-     * Format: ADM-YYYY-NNNN
-     */
-    private function generateAdmissionNumber(): string
-    {
-        $year  = now()->year;
-        $last  = Student::withTrashed()
-            ->where('admission_number', 'like', "ADM-{$year}-%")
-            ->orderByDesc('admission_number')
-            ->lockForUpdate()
-            ->value('admission_number');
-
-        $sequence = $last ? ((int) Str::afterLast($last, '-')) + 1 : 1;
-
-        return sprintf('ADM-%d-%04d', $year, $sequence);
-    }
 }

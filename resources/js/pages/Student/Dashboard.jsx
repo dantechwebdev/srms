@@ -4,7 +4,7 @@ import { Panel, Ring } from '../../components/dashboard/MetricSections'
 
 const PROGRESS_LABEL = { emerging: 'Emerging', developing: 'Developing', secure: 'Secure' }
 
-export default function StudentDashboard({ student, report_cards, developmental_reports = [], nursery_term_summaries = [], attendance, portal_context = {} }) {
+export default function StudentDashboard({ student, report_cards, developmental_reports = [], nursery_term_summaries = [], attendance, portal_context = {}, pupil_home = null }) {
     const learnerTerm = portal_context.learner_term ?? 'learner'
     const learnerLabel = `${learnerTerm.charAt(0).toUpperCase()}${learnerTerm.slice(1)} Portal`
     const levelCode = portal_context.level_code
@@ -37,9 +37,16 @@ export default function StudentDashboard({ student, report_cards, developmental_
                     {/* Profile card */}
                     {student ? (
                         <div className="panel flex items-center gap-4 px-5 py-5">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold text-white" style={{ background: 'var(--ink-800)' }}>
+                            {pupil_home?.school?.logo_url && (
+                                <img src={pupil_home.school.logo_url} alt="" className="h-12 w-12 shrink-0 rounded-full object-contain" />
+                            )}
+                            {student.photo_url ? (
+                                <img src={student.photo_url} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+                            ) : (
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-base font-bold text-white" style={{ background: 'var(--ink-800)' }}>
                                 {student.first_name?.[0]}{student.last_name?.[0]}
                             </div>
+                            )}
                             <div>
                                 <div>
                                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{portal_context.level_name ?? (levelCode === 'nursery' ? 'Nursery' : levelCode === 'primary' ? 'Primary' : levelCode === 'secondary' ? 'Secondary' : 'School')}</p>
@@ -49,7 +56,10 @@ export default function StudentDashboard({ student, report_cards, developmental_
                                 <p className="text-sm text-slate-500">
                                     {student.class?.name ?? '—'}
                                     {student.stream ? ` · ${student.stream.name}` : ''}
+                                    {pupil_home?.session ? ` · ${pupil_home.session.name}` : ''}
+                                    {pupil_home?.term ? ` · ${pupil_home.term.name}` : ''}
                                 </p>
+                                {pupil_home?.school?.name && <p className="text-sm text-slate-500">{pupil_home.school.name}</p>}
                             </div>
                         </div>
                     ) : (
@@ -62,15 +72,87 @@ export default function StudentDashboard({ student, report_cards, developmental_
                     {attendance && (
                         <div className="panel px-5 py-5">
                             <h3 className="panel-title mb-4">Attendance</h3>
-                            <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
+                            <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-10">
                                 <Ring percent={attendance.percentage} label="Attendance rate" sub="Last 90 days" />
-                                <dl className="grid flex-1 grid-cols-3 gap-4">
+                                <dl className="grid w-full flex-1 grid-cols-3 gap-2 sm:gap-4">
                                     <div><dt className="kpi-label">Days present</dt><dd className="kpi-value !text-xl text-green-700">{attendance.present}</dd></div>
                                     <div><dt className="kpi-label">Days absent</dt><dd className="kpi-value !text-xl text-red-700">{attendance.absent}</dd></div>
                                     <div><dt className="kpi-label">Total days</dt><dd className="kpi-value !text-xl">{attendance.total}</dd></div>
                                 </dl>
                             </div>
                         </div>
+                    )}
+
+                    {levelCode === 'nursery' && pupil_home && (
+                        <>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <Link href="/portal/pin" className="btn-primary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">
+                                    My Results (PIN)
+                                </Link>
+                                <a href="#my-news" className="btn-secondary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">School News</a>
+                                <a href="#my-calendar" className="btn-secondary flex min-h-16 items-center justify-center rounded-2xl px-5 text-base font-semibold">My Calendar</a>
+                            </div>
+                            <p className="text-sm text-slate-500">Ask a grown-up to help you open your results with the PIN from school.</p>
+
+                            <div id="my-news" className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">School news</h3>
+                                {pupil_home.announcements.length ? pupil_home.announcements.map(a => (
+                                    <article key={a.id} className="mb-3 rounded-xl border border-slate-200 px-4 py-3">
+                                        <p className="font-semibold text-slate-800">{a.title}{a.targeted && <span className="ml-2 badge-blue">my class</span>}</p>
+                                        <p className="mt-1 whitespace-pre-wrap text-slate-600">{a.body}</p>
+                                    </article>
+                                )) : <p className="text-sm text-slate-500">No news right now.</p>}
+                                {!!pupil_home.activities.length && (<>
+                                    <h4 className="mb-2 mt-4 font-semibold text-slate-800">Activities & homework</h4>
+                                    {pupil_home.activities.map(a => (
+                                        <article key={a.id} className="mb-2 rounded-xl border border-slate-100 px-4 py-3">
+                                            <p className="font-medium text-slate-800">{a.title} <span className="badge-gray">{a.kind}</span></p>
+                                            <p className="mt-1 text-slate-600">{a.instructions}</p>
+                                            {a.due_on && <p className="text-xs text-slate-400">Due {a.due_on}</p>}
+                                        </article>
+                                    ))}
+                                </>)}
+                            </div>
+
+                            <div id="my-calendar" className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">My calendar</h3>
+                                <ul className="space-y-2 text-sm">
+                                    {pupil_home.calendar_terms.map(t => (
+                                        <li key={t.id}><strong>{t.name}</strong>{t.is_current && <span className="ml-2 badge-green">now</span>}
+                                            <span className="block text-slate-500">
+                                                {t.resumption_date ? `School resumes ${t.resumption_date} · ` : ''}
+                                                {t.start_date} – {t.end_date}
+                                                {t.result_publication_date ? ` · Results ${t.result_publication_date}` : ''}
+                                            </span></li>
+                                    ))}
+                                    {pupil_home.events.map(e => (
+                                        <li key={e.id}><strong>{e.title}</strong> <span className="badge-gray">{e.category}</span>
+                                            {e.is_school_closed && <span className="ml-1 badge-red">school closed</span>}
+                                            <span className="block text-slate-500">{e.starts_on}{e.ends_on !== e.starts_on ? ` – ${e.ends_on}` : ''}</span></li>
+                                    ))}
+                                </ul>
+                                {!pupil_home.calendar_terms.length && !pupil_home.events.length && (
+                                    <p className="text-sm text-slate-500">No calendar dates published yet.</p>
+                                )}
+                            </div>
+
+                            <div className="panel px-5 py-5">
+                                <h3 className="panel-title mb-4">My results & history</h3>
+                                {pupil_home.published_results.length ? pupil_home.published_results.map(r => (
+                                    <p key={r.id} className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                                        <span>{r.session_name} · {String(r.term ?? '').replace('_', ' ')} {r.year}</span>
+                                        <Link href="/portal/pin" className="btn-secondary btn-sm min-h-11">Open with PIN</Link>
+                                    </p>
+                                )) : <p className="text-sm text-slate-500">No published results yet. Your teacher will tell you when they are ready.</p>}
+                                {!!pupil_home.history.length && (
+                                    <ul className="mt-3 space-y-1 text-sm text-slate-600">
+                                        {pupil_home.history.map(h => (
+                                            <li key={h.id}>{h.session_name ?? 'Session'} · {h.class_name ?? 'Class'} · {h.status}</li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        </>
                     )}
 
                     {levelCode === 'nursery' ? (

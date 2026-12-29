@@ -22,6 +22,7 @@ final readonly class CreateStudentDTO
         public ?string        $address,
         public ?string        $externalRegistrationNumber,
         public ?string        $birthCertificateNumber,
+        public array          $profile = [],
     ) {}
 
     public static function fromRequest(array $data): self
@@ -41,6 +42,7 @@ final readonly class CreateStudentDTO
             address:               $data['address'] ?? null,
             externalRegistrationNumber: $data['external_registration_number'] ?? null,
             birthCertificateNumber: $data['birth_certificate_number'] ?? null,
+            profile: array_intersect_key($data, array_flip(['medical_conditions','allergies','medication_notes','blood_group','emergency_contact_name','emergency_contact_phone','authorized_pickup_persons','previous_school','status'])),
         );
     }
 }

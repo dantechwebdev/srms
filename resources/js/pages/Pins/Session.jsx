@@ -4,7 +4,8 @@ import AdminLayout from '../../components/layout/AdminLayout'
 import { ConfirmModal } from '../../components/ui'
 import { useLearnerTerms } from '../../hooks/useLabels'
 
-export default function PinSession({ session, pins }) {
+export default function PinSession({ session, pins, plainPins = [] }) {
+    const plainByStudent = Object.fromEntries(plainPins.map(p => [p.student_id, p.pin]))
     const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [revokeAll, setRevokeAll] = useState(false)
     const [revokeTarget, setRevoke] = useState(null)
@@ -54,6 +55,8 @@ export default function PinSession({ session, pins }) {
                                     <th className="text-center">PIN</th>
                                     <th className="text-center">Status</th>
                                     <th>Used at</th>
+                                    <th className="text-center">Uses / Failed</th>
+                                    <th>Expires</th>
                                     <th className="text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -66,7 +69,7 @@ export default function PinSession({ session, pins }) {
                                         </td>
                                         <td className="text-center">
                                             <code className="text-sm bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono tracking-widest">
-                                                {pin.is_revoked ? '••••••••' : pin.pin}
+                                                {pin.is_revoked ? '••••••••' : (plainByStudent[pin.student_id] ?? '•••••••• (hashed)')}
                                             </code>
                                         </td>
                                         <td className="text-center">
@@ -80,12 +83,17 @@ export default function PinSession({ session, pins }) {
                                         <td className="text-xs text-slate-500">
                                             {pin.used_at ? new Date(pin.used_at).toLocaleString() : '—'}
                                         </td>
+                                        <td className="text-center text-xs text-slate-500">{pin.use_count ?? 0} / {pin.failed_attempts ?? 0}</td>
+                                        <td className="text-xs text-slate-500">{pin.expires_at ? new Date(pin.expires_at).toLocaleDateString() : '—'}</td>
                                         <td className="text-right">
-                                            {!pin.is_revoked && (
+                                            {!pin.is_revoked && (<>
+                                                <button onClick={() => router.post(`/admin/pins/${pin.id}/replace`)} className="btn-ghost px-2 py-1 text-xs">
+                                                    Replace
+                                                </button>
                                                 <button onClick={() => setRevoke(pin)} className="btn-ghost px-2 py-1 text-xs text-red-600">
                                                     Revoke
                                                 </button>
-                                            )}
+                                            </>)}
                                         </td>
                                     </tr>
                                 ))}

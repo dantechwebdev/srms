@@ -22,6 +22,7 @@ final readonly class UpdateTeacherDTO
         public ?string       $nationalId,
         public ?string       $address,
         public TeacherStatus $status,
+        public array       $profile = [],
     ) {}
 
     public static function fromRequest(array $data): self
@@ -40,6 +41,7 @@ final readonly class UpdateTeacherDTO
             nationalId:      $data['national_id'] ?? null,
             address:         $data['address'] ?? null,
             status:          TeacherStatus::from($data['status']),
+            profile: array_intersect_key($data, array_flip(['emergency_contact_name','emergency_contact_phone','next_of_kin','years_of_experience','employment_type'])),
         );
     }
 }

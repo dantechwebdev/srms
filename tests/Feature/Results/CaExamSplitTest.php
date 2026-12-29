@@ -150,11 +150,11 @@ class CaExamSplitTest extends TestCase
             ->build($this->student->fresh(['class']), $this->session);
 
         $row = $snapshot['results']['subjects'][0];
-        // Snapshot still carries the single total only — no component
-        // keys, so existing snapshots/hashes/rendering are untouched.
+        // Nursery hardening Phase A: snapshot now also carries CA/exam
+        // components for report-card completeness; total is unchanged.
         $this->assertSame('75.00', (string) $row['raw_score']);
-        $this->assertArrayNotHasKey('ca_score', $row);
-        $this->assertArrayNotHasKey('exam_score', $row);
+        $this->assertArrayHasKey('ca_score', $row);
+        $this->assertArrayHasKey('exam_score', $row);
         $this->assertSame('student', $snapshot['student']['learner_term']);
     }
 }

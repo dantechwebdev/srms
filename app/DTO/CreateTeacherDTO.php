@@ -23,6 +23,7 @@ final readonly class CreateTeacherDTO
         // Portal account
         public string        $email,
         public ?string       $password,
+        public array       $profile = [],
     ) {}
 
     public static function fromRequest(array $data): self
@@ -42,6 +43,7 @@ final readonly class CreateTeacherDTO
             address:         $data['address'] ?? null,
             email:           $data['email'],
             password:        $data['password'] ?? null,
+            profile: array_intersect_key($data, array_flip(['emergency_contact_name','emergency_contact_phone','next_of_kin','years_of_experience','employment_type'])),
         );
     }
 }

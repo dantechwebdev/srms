@@ -19,29 +19,39 @@ class CmsService
 
     public function createAnnouncement(array $data, int $userId): Announcement
     {
+        $status = $data['status'] ?? (($data['is_published'] ?? false) ? 'published' : 'draft');
         return Announcement::create([
             'title'        => $data['title'],
             'body'         => $data['body'],
             'audience'     => $data['audience'] ?? 'all',
-            'is_published' => (bool) ($data['is_published'] ?? false),
-            'published_at' => ($data['is_published'] ?? false) ? now() : null,
+            'status'       => $status,
+            'is_published' => in_array($status, ['published', 'scheduled'], true),
+            'published_at' => $status === 'published' ? now() : null,
+            'scheduled_for' => $data['scheduled_for'] ?? null,
             'expires_at'   => $data['expires_at'] ?? null,
+            'target_class_id' => $data['target_class_id'] ?? null,
+            'attachment_path' => $data['attachment_path'] ?? null,
+            'attachment_name' => $data['attachment_name'] ?? null,
             'created_by'   => $userId,
         ]);
     }
 
     public function updateAnnouncement(Announcement $announcement, array $data): Announcement
     {
-        $wasPublished = $announcement->is_published;
-        $nowPublished = (bool) ($data['is_published'] ?? false);
-
+        $status = $data['status'] ?? (($data['is_published'] ?? false) ? 'published' : 'draft');
         $announcement->update([
             'title'        => $data['title'],
             'body'         => $data['body'],
             'audience'     => $data['audience'] ?? 'all',
-            'is_published' => $nowPublished,
-            'published_at' => (!$wasPublished && $nowPublished) ? now() : $announcement->published_at,
+            'status'       => $status,
+            'is_published' => in_array($status, ['published', 'scheduled'], true),
+            'published_at' => $status === 'published' ? ($announcement->published_at ?? now()) : $announcement->published_at,
+            'scheduled_for' => $data['scheduled_for'] ?? null,
+            'archived_at'  => $status === 'archived' ? now() : null,
             'expires_at'   => $data['expires_at'] ?? null,
+            'target_class_id' => $data['target_class_id'] ?? null,
+            'attachment_path' => $data['attachment_path'] ?? $announcement->attachment_path,
+            'attachment_name' => $data['attachment_name'] ?? $announcement->attachment_name,
         ]);
 
         return $announcement->fresh();

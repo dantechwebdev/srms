@@ -8,6 +8,8 @@ const DEFAULTS = {
     school_level_id: '',
     guardian_name: '', guardian_phone: '', guardian_email: '', guardian_relationship: '',
     address: '', external_registration_number: '', birth_certificate_number: '',
+    medical_conditions: '', allergies: '', medication_notes: '', blood_group: '',
+    emergency_contact_name: '', emergency_contact_phone: '', previous_school: '', authorized_pickup_persons: [], status: 'active',
 }
 
 export default function StudentsCreate({ schoolLevels = [] }) {

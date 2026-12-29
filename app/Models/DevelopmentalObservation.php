@@ -26,6 +26,7 @@ class DevelopmentalObservation extends Model
         'next_steps',
         'private_notes',
         'public_summary',
+        'rating',
         'status',
         'published_at',
         'published_by',

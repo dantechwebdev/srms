@@ -118,8 +118,13 @@ class PinTest extends TestCase
         $this->assertNotNull($result);
         $this->assertEquals($student->id, $result['student']->id);
 
-        // After use, used_at should be set
-        $this->assertDatabaseHas('report_pins', ['pin' => 'VALID123', 'used_by_ip' => '127.0.0.1']);
+        // After use, used_at should be set. The PIN itself is stored
+        // only as an HMAC hash (Nursery hardening Phase A).
+        $this->assertDatabaseHas('report_pins', [
+            'pin' => \App\Services\PinService::hashPin('VALID123'),
+            'used_by_ip' => '127.0.0.1',
+        ]);
+        $this->assertDatabaseMissing('report_pins', ['pin' => 'VALID123']);
     }
 
     /**

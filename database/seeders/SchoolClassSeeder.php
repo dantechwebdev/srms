@@ -24,6 +24,7 @@ class SchoolClassSeeder extends Seeder
         $structure = [
             ['name' => 'Nursery 1', 'level' => 'Nursery',  'arms' => ['A', 'B']],
             ['name' => 'Nursery 2', 'level' => 'Nursery',  'arms' => ['A', 'B']],
+            ['name' => 'Nursery 3', 'level' => 'Nursery',  'arms' => ['A', 'B']],
             ['name' => 'Primary 1', 'level' => 'Primary',  'arms' => ['A', 'B']],
             ['name' => 'Primary 2', 'level' => 'Primary',  'arms' => ['A', 'B']],
             ['name' => 'Primary 3', 'level' => 'Primary',  'arms' => ['A', 'B']],
@@ -46,10 +47,12 @@ class SchoolClassSeeder extends Seeder
                 'Primary' => 'primary',
                 default => 'secondary',
             };
+            // section is NOT NULL (default 'general') since
+            // 2026_12_20_000005; passing null crashed the seeder.
             $section = match ($entry['level']) {
                 'Junior Secondary' => 'junior',
                 'Senior Secondary' => 'senior',
-                default => null,
+                default => 'general',
             };
             $class = SchoolClass::firstOrCreate(
                 ['name' => $entry['name']],

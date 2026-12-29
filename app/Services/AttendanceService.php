@@ -70,10 +70,20 @@ class AttendanceService
             ->get()
             ->keyBy('student_id');
 
+        $registerState = \Illuminate\Support\Facades\Schema::hasTable('attendance_register_states')
+            ? (\App\Models\AttendanceRegisterState::withoutGlobalScope('level_module')
+                ->where('class_id', $classId)->whereDate('date', $date)->value('status') ?? 'open')
+            : 'open';
+        $schoolClosed = $class->school_level_id
+            ? app(NurseryFoundationService::class)->isSchoolClosedOn((int) $class->school_level_id, $date)
+            : null;
+
         return [
             'class'    => $class,
             'date'     => $date,
             'calendar' => $calendarInfo,
+            'register_state' => $registerState,
+            'school_closed' => $schoolClosed ? $schoolClosed->title : null,
             'students' => $students,
             'records'  => $existing,
             'recorded' => $existing->isNotEmpty(),
@@ -119,6 +129,16 @@ class AttendanceService
         $isAdmin = $actor->role === UserRole::LevelAdmin;
 
         $dateString = $dto->date->toDateString();
+        // Admin-locked register day: teachers cannot change it (even via
+        // correction queue) until an admin reopens the day. Admins pass.
+        if (! $isAdmin && \Illuminate\Support\Facades\Schema::hasTable('attendance_register_states')) {
+            $locked = \App\Models\AttendanceRegisterState::withoutGlobalScope('level_module')
+                ->where('class_id', $dto->classId)->whereDate('date', $dateString)
+                ->where('status', 'locked')->exists();
+            if ($locked) {
+                throw AttendanceException::registerLocked($dateString);
+            }
+        }
         $term = $this->calendar->termForDate($dto->date, $class->schoolLevel);
         if ($term && $class->schoolLevel) {
             $levelCalendar = $this->calendar->calendarForLevel($term, $class->schoolLevel);
@@ -127,15 +147,29 @@ class AttendanceService
                 throw AttendanceException::holidayNotAllowed($dateString);
             }
         }
+        // Calendar events marked school-closed block attendance too.
+        if ($class->school_level_id) {
+            $closed = app(NurseryFoundationService::class)
+                ->isSchoolClosedOn((int) $class->school_level_id, $dateString);
+            if ($closed && ! ($dto->allowNonSchoolDay && filled($dto->overrideReason))) {
+                throw AttendanceException::holidayNotAllowed($dateString);
+            }
+        }
 
         // Integrity guard (see ResultService::saveResults for the same
         // reasoning): every submitted student must actually be in this
         // class — and stream, when one is given.
         $submittedIds = array_keys($dto->entries);
+        // Active pupils, plus pupils who have since withdrawn/transferred
+        // but were enrolled on the register date (historical registers
+        // stay completable; dates after withdrawal are refused below).
         $students = Student::query()
             ->where('class_id', $dto->classId)
             ->when($dto->streamId, fn ($q) => $q->where('stream_id', $dto->streamId))
-            ->active()
+            ->where(fn ($q) => $q->active()
+                ->orWhereHas('enrollments', fn ($e) => $e->where('class_id', $dto->classId)
+                    ->where(fn ($w) => $w->whereNull('enrolled_on')->orWhereDate('enrolled_on', '<=', $dateString))
+                    ->where(fn ($w) => $w->whereNull('left_on')->orWhereDate('left_on', '>=', $dateString))))
             ->whereIn('id', $submittedIds)
             ->get()
             ->keyBy('id');
@@ -146,10 +180,16 @@ class AttendanceService
         }
 
         // Enrollment-date guard.
+        // Earliest enrollment in this class that has already begun. A
+        // future-dated rollover enrollment (next session prepared early)
+        // must not block today's register for a pupil already placed.
         $enrolledOn = Enrollment::query()
             ->whereIn('student_id', $submittedIds)
             ->where('class_id', $dto->classId)
             ->whereNotNull('enrolled_on')
+            ->whereDate('enrolled_on', '<=', today()->toDateString())
+            ->selectRaw('student_id, MIN(enrolled_on) as enrolled_on')
+            ->groupBy('student_id')
             ->pluck('enrolled_on', 'student_id');
         $beforeEnrollment = [];
         foreach ($students as $student) {
@@ -166,6 +206,24 @@ class AttendanceService
         }
         if ($beforeEnrollment !== []) {
             throw AttendanceException::beforeEnrollment($beforeEnrollment, $dateString);
+        }
+        // Withdrawal guard: no register entries after a pupil left.
+        $leftOn = Enrollment::query()
+            ->whereIn('student_id', $submittedIds)
+            ->where('class_id', $dto->classId)
+            ->whereNotNull('left_on')
+            ->selectRaw('student_id, MAX(left_on) as left_on')
+            ->groupBy('student_id')
+            ->pluck('left_on', 'student_id');
+        $afterLeaving = [];
+        foreach ($students as $student) {
+            if ($student->status?->value !== 'active' && isset($leftOn[$student->id])
+                && $dateString > Carbon::parse($leftOn[$student->id])->toDateString()) {
+                $afterLeaving[] = $student->id;
+            }
+        }
+        if ($afterLeaving !== []) {
+            throw AttendanceException::studentsNotInClass($afterLeaving);
         }
 
         $termId = $term?->id;

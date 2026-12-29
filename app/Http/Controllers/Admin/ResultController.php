@@ -87,6 +87,7 @@ class ResultController extends Controller
             'subject'  => \App\Models\Subject::findOrFail($subjectId),
             'students' => $students,
             'existing' => $existing,
+            ...$this->resultService->componentEntryProps($session, $existing),
             'streamId' => $streamId,
             'urls'     => [
                 'save' => route('admin.results.save'),

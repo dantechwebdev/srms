@@ -158,6 +158,37 @@ export default function StudentForm({ student, schoolLevels = [], isEdit = false
                 </div>
             </section>
 
+            {/* Medical, emergency & pickup — administrator only */}
+            <section className="card p-6">
+                <h3 className="font-semibold text-slate-800 mb-4 pb-2 border-b border-slate-100">
+                    Medical, Emergency &amp; Authorized Pickup
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {[['medical_conditions', 'Medical conditions'], ['allergies', 'Allergies'],
+                      ['medication_notes', 'Medication notes'], ['blood_group', 'Blood group'],
+                      ['emergency_contact_name', 'Emergency contact name'], ['emergency_contact_phone', 'Emergency contact phone'],
+                      ['previous_school', 'Previous school']].map(([key, label]) => (
+                        <Field key={key} label={label} error={errors?.[key]}>
+                            <Input name={key} value={student[key] ?? ''} onChange={(e) => onSubmit(key, e.target.value)} />
+                        </Field>
+                    ))}
+                    <Field label="Authorized pickup (names, comma separated)">
+                        <Input name="authorized_pickup_names"
+                            value={Array.isArray(student.authorized_pickup_persons) ? student.authorized_pickup_persons.map(x => x.name).join(', ') : ''}
+                            onChange={(e) => onSubmit('authorized_pickup_persons',
+                                e.target.value.split(',').map(n => n.trim()).filter(Boolean).map(name => ({ name })))}
+                            placeholder="e.g. Mary Doe, John Doe" />
+                    </Field>
+                    {isEdit && (
+                        <Field label="Status" error={errors?.status}>
+                            <Select name="status" value={student.status ?? 'active'} onChange={(e) => onSubmit('status', e.target.value)}>
+                                {['pending', 'active', 'suspended', 'withdrawn', 'transferred', 'graduated', 'inactive', 'archived'].map(s => <option key={s}>{s}</option>)}
+                            </Select>
+                        </Field>
+                    )}
+                </div>
+            </section>
+
             {/* Identifiers */}
             <section className="card p-6">
                 <h3 className="font-semibold text-slate-800 mb-4 pb-2 border-b border-slate-100">

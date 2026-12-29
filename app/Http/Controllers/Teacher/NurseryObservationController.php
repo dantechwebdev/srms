@@ -90,7 +90,7 @@ class NurseryObservationController extends Controller
                 ->get([
                     'id', 'student_id', 'class_id', 'teacher_id', 'observed_on',
                     'learning_area', 'learning_area_id', 'observation', 'strengths', 'next_steps',
-                    'private_notes', 'public_summary', 'status', 'published_at',
+                    'private_notes', 'public_summary', 'rating', 'status', 'published_at',
                 ])
             : collect();
 
@@ -137,6 +137,9 @@ class NurseryObservationController extends Controller
             'selected_class_id' => $selectedClass?->id,
             'observed_on_default' => today()->toDateString(),
             'learning_areas' => $areas,
+            'rating_options' => \App\Models\DevelopmentalRatingOption::query()
+                ->where('school_level_id', $nursery->id)->where('is_active', true)
+                ->orderBy('sort_order')->get(['code', 'label']),
             'terms' => $terms,
             'selected_term_id' => $selectedTerm?->id,
             'milestone_progress' => $progress,
@@ -290,6 +293,7 @@ class NurseryObservationController extends Controller
             'next_steps' => ['nullable', 'string', 'max:3000'],
             'private_notes' => ['nullable', 'string', 'max:3000'],
             'public_summary' => ['nullable', 'string', 'max:3000'],
+            'rating' => ['nullable', 'string', 'max:40'],
         ];
         if ($creating) {
             $rules = [
@@ -300,6 +304,13 @@ class NurseryObservationController extends Controller
         }
 
         $data = $request->validate($rules);
+        if (! empty($data['rating'])) {
+            $nurseryId = SchoolLevel::where('code', SchoolLevel::NURSERY)->value('id');
+            $options = \App\Models\DevelopmentalRatingOption::withoutGlobalScope('level_module')
+                ->where('school_level_id', $nurseryId)->where('is_active', true)->pluck('code');
+            abort_unless($options->isEmpty() || $options->contains($data['rating']), 422,
+                'Choose one of the configured developmental ratings.');
+        }
 
         if (! empty($data['learning_area_id'])) {
             // LevelScoped query: another module's area is invisible here.
@@ -328,6 +339,7 @@ class NurseryObservationController extends Controller
             'next_steps' => $data['next_steps'] ?? null,
             'private_notes' => $data['private_notes'] ?? null,
             'public_summary' => $data['public_summary'] ?? null,
+            'rating' => $data['rating'] ?? null,
         ];
     }
 

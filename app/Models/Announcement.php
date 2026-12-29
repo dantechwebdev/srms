@@ -27,6 +27,12 @@ class Announcement extends Model
         'published_at',
         'expires_at',
         'created_by',
+        'status',
+        'scheduled_for',
+        'archived_at',
+        'attachment_path',
+        'attachment_name',
+        'target_class_id',
     ];
 
     protected function casts(): array
@@ -35,6 +41,8 @@ class Announcement extends Model
             'is_published' => 'boolean',
             'published_at' => 'datetime',
             'expires_at'   => 'datetime',
+            'scheduled_for' => 'datetime',
+            'archived_at' => 'datetime',
         ];
     }
 
@@ -45,7 +53,12 @@ class Announcement extends Model
 
     public function scopePublished($query)
     {
+        // Legacy rows: is_published true with default 'draft' status
+        // still count as published. Archived and future-scheduled never do.
         return $query->where('is_published', true)
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'archived'))
+            ->where(fn ($q) => $q->where('status', '!=', 'scheduled')
+                ->orWhereNull('scheduled_for')->orWhere('scheduled_for', '<=', now()))
             ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', now()));
     }
 

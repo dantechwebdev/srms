@@ -143,6 +143,16 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
                     )}
 
 
+                    {register?.register_state === 'locked' && (
+                        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+                            This register day is locked by your administrator. Changes are refused until they reopen it.
+                        </div>
+                    )}
+                    {register?.school_closed && (
+                        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+                            School is closed on this date ({register.school_closed}). Recording needs the override below with a reason.
+                        </div>
+                    )}
                     {register?.calendar && (
                         <div className="rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm text-slate-600">
                             <span className="font-medium text-slate-800">Academic calendar: {register.calendar.term_name}</span>
@@ -211,7 +221,7 @@ export default function AttendanceRegister({ title, subtitle, classes, register,
                                     </div>
                                 )}
 
-                                {register.calendar?.is_holiday && (
+                                {(register.calendar?.is_holiday || register.school_closed) && (
                                     <div className="px-5 py-3 border-t border-amber-200 bg-amber-50 space-y-2">
                                         <label className="flex items-center gap-2 text-sm text-amber-900">
                                             <input type="checkbox" checked={allowNonSchoolDay}

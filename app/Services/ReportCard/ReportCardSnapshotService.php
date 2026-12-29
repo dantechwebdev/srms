@@ -53,6 +53,8 @@ class ReportCardSnapshotService
                 'max_mark'     => $subject?->max_mark ?? 100,
                 'pass_mark'    => $subject?->pass_mark ?? 40,
                 'raw_score'    => $result->score,
+                'ca_score'     => $result->ca_score,
+                'exam_score'   => $result->exam_score,
                 'percentage'   => $pct,
                 'grade'        => $grade,
                 'points'       => $points,
@@ -97,8 +99,43 @@ class ReportCardSnapshotService
             'code'    => $settings->get('school_code', '', $levelId),
         ];
 
+        // Nursery completeness: developmental summary (published only),
+        // teacher/admin remarks and progression from the approved
+        // preparation, academic session/term names. No ranking, ever.
+        $isNursery = ($student->schoolLevel?->code ?? $student->class?->schoolLevel?->code)
+            === \App\Models\SchoolLevel::NURSERY;
+        $developmental = null;
+        $remarks = ['teacher' => null, 'admin' => null, 'progression' => null];
+        if (\Illuminate\Support\Facades\Schema::hasTable('report_card_preparations')) {
+            $prep = \App\Models\ReportCardPreparation::withoutGlobalScope('level_module')
+                ->where('exam_session_id', $session->id)
+                ->where('class_id', $session->class_id)->first();
+            if ($prep) {
+                $remarks = [
+                    'teacher' => $prep->class_teacher_comment,
+                    'admin' => $prep->admin_remark ?? null,
+                    'progression' => $prep->progression ?? null,
+                ];
+            }
+        }
+        if ($isNursery && $session->term_id) {
+            $summary = \App\Models\NurseryTermSummary::withoutGlobalScope('level_module')
+                ->where('student_id', $student->id)->where('term_id', $session->term_id)
+                ->where('status', 'published')->first();
+            $developmental = $summary?->snapshot;
+            if ($summary?->teacher_comment && ! $remarks['teacher']) {
+                $remarks['teacher'] = $summary->teacher_comment;
+            }
+        }
+        $termModel = $session->term_id ? \App\Models\Term::withoutGlobalScope('level_module')->find($session->term_id) : null;
+
         return [
             'generated_at' => now()->toIso8601String(),
+            'is_nursery' => $isNursery,
+            'academic_session' => $termModel?->academicSession?->name,
+            'term_name' => $termModel?->name,
+            'developmental' => $developmental,
+            'remarks' => $remarks,
             'school'       => $schoolInfo,
             'session'      => [
                 'id'        => $session->id,
@@ -122,6 +159,8 @@ class ReportCardSnapshotService
                 'date_of_birth'    => $student->date_of_birth?->toDateString(),
                 'class'            => $student->class?->name,
                 'stream'           => $student->stream?->name,
+                'photo_path'       => $student->photo_path,
+                'photo_url'        => $student->photo_url,
             ],
             'results' => [
                 'subjects'     => $subjectRows,

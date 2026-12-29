@@ -100,9 +100,78 @@ class ResultService
             throw ResultException::studentsNotInClass($invalid);
         }
 
-        DB::transaction(function () use ($dto, $session, $subject): void {
+        $components = $this->componentsForSession($session);
+        $componentById = $components->keyBy('id');
+
+        DB::transaction(function () use ($dto, $session, $subject, $components, $componentById): void {
             foreach ($dto->entries as $studentId => $row) {
                 $isAbsent = $row['is_absent'];
+                $componentScores = $isAbsent ? [] : ($row['components'] ?? []);
+                $hasComponents = collect($componentScores)
+                    ->contains(fn ($c) => ($c['score'] ?? null) !== null || ! empty($c['rating']));
+
+                if ($hasComponents) {
+                    if ($components->isEmpty()) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "entries.{$studentId}.components" => 'No assessment components are configured for this module.',
+                        ]);
+                    }
+                    $caTotal = 0.0; $examTotal = 0.0; $hasExamComponent = false;
+                    foreach ($componentScores as $componentId => $c) {
+                        $component = $componentById->get((int) $componentId);
+                        if (! $component) {
+                            throw \Illuminate\Validation\ValidationException::withMessages([
+                                "entries.{$studentId}.components" => 'One or more components are not configured for this module.',
+                            ]);
+                        }
+                        if (($c['score'] ?? null) !== null && $c['score'] > (float) $component->max_score) {
+                            throw \Illuminate\Validation\ValidationException::withMessages([
+                                "entries.{$studentId}.components.{$componentId}.score" =>
+                                    "{$component->name} cannot exceed its configured maximum of {$component->max_score}.",
+                            ]);
+                        }
+                        if (! empty($c['rating'])) {
+                            $this->assertRating($session, $c['rating'], "entries.{$studentId}.components.{$componentId}.rating");
+                        }
+                        if ($this->isExamComponent($component)) {
+                            $hasExamComponent = true;
+                            $examTotal += (float) ($c['score'] ?? 0);
+                        } else {
+                            $caTotal += (float) ($c['score'] ?? 0);
+                        }
+                    }
+                    // Component entry derives total + CA/exam split
+                    // server-side; a disagreeing submitted total is refused.
+                    $derived = round($caTotal + $examTotal, 2);
+                    if (($row['score'] ?? null) !== null && abs($row['score'] - $derived) > 0.005) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "entries.{$studentId}.score" => "The total score ({$row['score']}) does not match the component scores (total {$derived}).",
+                        ]);
+                    }
+                    $row['score'] = $derived;
+                    $row['ca_score'] = $hasExamComponent ? round($caTotal, 2) : null;
+                    $row['exam_score'] = $hasExamComponent ? round($examTotal, 2) : null;
+                    if (! $hasExamComponent) {
+                        $row['ca_score'] = null; $row['exam_score'] = null;
+                    }
+                } elseif ($components->isNotEmpty() && ! $isAbsent) {
+                    // Configured maxima also bound CA/exam-split entry.
+                    $caMax = $components->reject(fn ($c) => $this->isExamComponent($c))->sum(fn ($c) => (float) $c->max_score);
+                    $examMax = $components->filter(fn ($c) => $this->isExamComponent($c))->sum(fn ($c) => (float) $c->max_score);
+                    if (($row['ca_score'] ?? null) !== null && $examMax > 0 && $row['ca_score'] > $caMax) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "entries.{$studentId}.ca_score" => "CA cannot exceed the configured CA maximum of {$caMax}.",
+                        ]);
+                    }
+                    if (($row['exam_score'] ?? null) !== null && $examMax > 0 && $row['exam_score'] > $examMax) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            "entries.{$studentId}.exam_score" => "Exam cannot exceed the configured exam maximum of {$examMax}.",
+                        ]);
+                    }
+                }
+                if (! empty($row['rating'] ?? null)) {
+                    $this->assertRating($session, $row['rating'], "entries.{$studentId}.rating");
+                }
 
                 // Optional CA/exam split (phase 5): both components or
                 // neither. When present, the stored score is their sum,
@@ -143,7 +212,9 @@ class ResultService
                 $grade   = ($pct !== null && !$isAbsent) ? $this->grading->grade($pct) : null;
                 $remarks = $row['remarks'] ?? ($pct !== null ? $this->grading->remark($pct) : null);
 
-                Result::updateOrCreate(
+                $existing = Result::where('exam_session_id', $dto->examSessionId)
+                    ->where('student_id', $studentId)->where('subject_id', $dto->subjectId)->first();
+                $result = Result::updateOrCreate(
                     [
                         'exam_session_id' => $dto->examSessionId,
                         'student_id'      => $studentId,
@@ -161,6 +232,41 @@ class ResultService
                         'entered_by' => $dto->enteredBy,
                     ]
                 );
+                // Persist component scores/ratings (draft or final —
+                // submission locking is enforced by callers).
+                if (\Illuminate\Support\Facades\Schema::hasTable('result_component_scores')) {
+                    if ($isAbsent) {
+                        \App\Models\ResultComponentScore::withoutGlobalScope('level_module')
+                            ->where('result_id', $result->id)->delete();
+                    } elseif ($hasComponents) {
+                        foreach ($componentScores as $componentId => $c) {
+                            \App\Models\ResultComponentScore::withoutGlobalScope('level_module')->updateOrCreate(
+                                ['result_id' => $result->id, 'assessment_component_id' => (int) $componentId],
+                                ['school_level_id' => $session->class?->school_level_id,
+                                    'score' => $c['score'] ?? null, 'rating' => $c['rating'] ?? null],
+                            );
+                        }
+                    }
+                }
+                // Amendment audit: any change to an existing mark is
+                // recorded (old/new/by) — history is never silently lost.
+                if ($existing && \Illuminate\Support\Facades\Schema::hasTable('result_amendments')) {
+                    foreach (['score', 'ca_score', 'exam_score', 'remarks', 'is_absent'] as $field) {
+                        $old = $existing->{$field};
+                        $new = $result->{$field};
+                        if ((string) $old !== (string) $new) {
+                            \App\Models\ResultAmendment::withoutGlobalScope('level_module')->create([
+                                'school_level_id' => $session->class?->school_level_id,
+                                'result_id' => $result->id,
+                                'changed_by' => $dto->enteredBy,
+                                'field' => $field,
+                                'old_value' => $old === null ? null : (string) $old,
+                                'new_value' => $new === null ? null : (string) $new,
+                                'reason' => $row['amendment_reason'] ?? null,
+                            ]);
+                        }
+                    }
+                }
             }
         });
     }
@@ -233,11 +339,13 @@ class ResultService
             $rank++;
         }
 
+        $isNursery = $session->class?->schoolLevel?->code === \App\Models\SchoolLevel::NURSERY;
         return [
             'session'   => $session->load('class'),
             'subjects'  => $subjects->values(),
+            // Nursery pupils are never ranked.
             'rows'      => $sorted->map(fn($row) => array_merge($row, [
-                'position' => $positions[$row['student']->id] ?? null,
+                'position' => $isNursery ? null : ($positions[$row['student']->id] ?? null),
             ])),
         ];
     }
@@ -257,6 +365,81 @@ class ResultService
         return [
             'student'  => Student::with(['class', 'stream'])->findOrFail($studentId),
             'sessions' => $sessions,
+        ];
+    }
+
+    // ── Configured components (Nursery) ─────────────────────────────────
+
+    /** Active assessment components for a Nursery exam session. */
+    public function componentsForSession(ExamSession $session): \Illuminate\Support\Collection
+    {
+        $levelId = $session->class?->school_level_id;
+        if (! $levelId || ! \Illuminate\Support\Facades\Schema::hasTable('assessment_components')) {
+            return collect();
+        }
+        $isNursery = \App\Models\SchoolLevel::whereKey($levelId)
+            ->where('code', \App\Models\SchoolLevel::NURSERY)->exists();
+        if (! $isNursery) {
+            return collect();
+        }
+
+        return \App\Models\AssessmentComponent::withoutGlobalScope('level_module')
+            ->where('school_level_id', $levelId)->where('is_active', true)
+            ->orderBy('sequence')->get();
+    }
+
+    public function isExamComponent($component): bool
+    {
+        $code = strtolower((string) $component->code);
+
+        return str_contains($code, 'exam') || str_contains($code, 'end_of_term') || str_contains($code, 'end-of-term');
+    }
+
+    private function assertRating(ExamSession $session, string $rating, string $key): void
+    {
+        $levelId = $session->class?->school_level_id;
+        if (! $levelId || ! \Illuminate\Support\Facades\Schema::hasTable('developmental_rating_options')) {
+            return;
+        }
+        $options = \App\Models\DevelopmentalRatingOption::withoutGlobalScope('level_module')
+            ->where('school_level_id', $levelId)->where('is_active', true)->pluck('code');
+        if ($options->isNotEmpty() && ! $options->contains($rating)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                $key => 'Choose one of the configured developmental ratings.',
+            ]);
+        }
+    }
+
+    /** Entry-sheet props: components, existing component scores, ratings. */
+    public function componentEntryProps(ExamSession $session, $existing): array
+    {
+        $components = $this->componentsForSession($session);
+        $scores = [];
+        if ($components->isNotEmpty() && \Illuminate\Support\Facades\Schema::hasTable('result_component_scores')) {
+            $resultIds = collect($existing)->pluck('id')->all();
+            foreach (\App\Models\ResultComponentScore::withoutGlobalScope('level_module')
+                ->whereIn('result_id', $resultIds ?: [0])->get() as $row) {
+                $studentId = collect($existing)->firstWhere('id', $row->result_id)?->student_id;
+                if ($studentId) {
+                    $scores[$studentId][$row->assessment_component_id] = [
+                        'score' => $row->score, 'rating' => $row->rating,
+                    ];
+                }
+            }
+        }
+        $levelId = $session->class?->school_level_id;
+
+        return [
+            'components' => $components->map(fn ($c) => [
+                'id' => $c->id, 'name' => $c->name, 'code' => $c->code,
+                'max_score' => (float) $c->max_score,
+            ])->all(),
+            'component_scores' => $scores,
+            'rating_options' => $levelId && \Illuminate\Support\Facades\Schema::hasTable('developmental_rating_options')
+                ? \App\Models\DevelopmentalRatingOption::withoutGlobalScope('level_module')
+                    ->where('school_level_id', $levelId)->where('is_active', true)
+                    ->orderBy('sort_order')->get(['code', 'label'])->all()
+                : [],
         ];
     }
 }

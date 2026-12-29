@@ -69,6 +69,25 @@ export default function TeacherForm({ data, setData, errors, isEdit = false }) {
                     <Field label="External Registration Number" error={errors?.external_registration_number}>
                         <Input name="external_registration_number" value={data.external_registration_number ?? ''} onChange={e => setData('external_registration_number', e.target.value)} placeholder="Government/Board Registration No." />
                     </Field>
+                    <Field label="Years of experience" error={errors?.years_of_experience}>
+                        <Input type="number" min="0" max="70" name="years_of_experience" value={data.years_of_experience ?? ''} onChange={e => setData('years_of_experience', e.target.value)} />
+                    </Field>
+                    <Field label="Employment type" error={errors?.employment_type}>
+                        <Select name="employment_type" value={data.employment_type ?? ''} onChange={e => setData('employment_type', e.target.value)}>
+                            <option value="">Select type</option>
+                            <option value="full_time">Full time</option><option value="part_time">Part time</option>
+                            <option value="contract">Contract</option><option value="volunteer">Volunteer</option>
+                        </Select>
+                    </Field>
+                    <Field label="Emergency contact name" error={errors?.emergency_contact_name}>
+                        <Input name="emergency_contact_name" value={data.emergency_contact_name ?? ''} onChange={e => setData('emergency_contact_name', e.target.value)} />
+                    </Field>
+                    <Field label="Emergency contact phone" error={errors?.emergency_contact_phone}>
+                        <Input name="emergency_contact_phone" value={data.emergency_contact_phone ?? ''} onChange={e => setData('emergency_contact_phone', e.target.value)} />
+                    </Field>
+                    <Field label="Next of kin" error={errors?.next_of_kin}>
+                        <Input name="next_of_kin" value={data.next_of_kin ?? ''} onChange={e => setData('next_of_kin', e.target.value)} />
+                    </Field>
                     <Field label="National ID" error={errors?.national_id}>
                         <Input name="national_id" value={data.national_id ?? ''} onChange={e => setData('national_id', e.target.value)} />
                     </Field>

@@ -165,6 +165,31 @@ class OpsReviewController extends Controller
         return back()->with('success', 'Marks returned to the teacher for correction.');
     }
 
+    public function approveSubmission(Request $request, ResultSubmission $submission): RedirectResponse
+    {
+        try {
+            $this->ops->approveResults($request->user(), $submission);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+        return back()->with('success', 'Marks approved.');
+    }
+
+    public function approvePreparation(Request $request, ReportCardPreparation $preparation): RedirectResponse
+    {
+        $data = $request->validate([
+            'admin_remark' => ['nullable', 'string', 'max:1000'],
+            'progression' => ['nullable', 'string', 'max:200'],
+        ]);
+        try {
+            $this->ops->approvePreparation($request->user(), $preparation,
+                $data['admin_remark'] ?? null, $data['progression'] ?? null);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+        return back()->with('success', 'Report-card preparation approved.');
+    }
+
     public function returnPreparation(Request $request, ReportCardPreparation $preparation): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);

@@ -4,19 +4,21 @@ import AdminLayout from '../../components/layout/AdminLayout'
 import { ConfirmModal } from '../../components/ui'
 import { useLearnerTerms } from '../../hooks/useLabels'
 
-export default function Announcements({ announcements }) {
+export default function Announcements({ announcements, classes = [] }) {
     const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const [editTarget, setEdit]     = useState(null)
     const [deleteTarget, setDelete] = useState(null)
     const [showCreate, setCreate]   = useState(false)
 
-    const createForm = useForm({ title: '', body: '', audience: 'all', is_published: false, expires_at: '' })
-    const editForm   = useForm({ title: '', body: '', audience: 'all', is_published: false, expires_at: '' })
+    const createForm = useForm({ title: '', body: '', audience: 'all', is_published: false, expires_at: '', status: 'draft', scheduled_for: '', attachment: null, target_class_id: '' })
+    const editForm   = useForm({ title: '', body: '', audience: 'all', is_published: false, expires_at: '', status: 'draft', scheduled_for: '', attachment: null, target_class_id: '' })
 
     const openEdit = (a) => {
         setEdit(a)
         editForm.setData({ title: a.title, body: a.body, audience: a.audience,
-            is_published: a.is_published, expires_at: a.expires_at?.split('T')[0] ?? '' })
+            is_published: a.is_published, expires_at: a.expires_at?.split('T')[0] ?? '',
+            status: a.status ?? (a.is_published ? 'published' : 'draft'),
+            scheduled_for: a.scheduled_for?.slice(0, 16) ?? '', attachment: null, target_class_id: a.target_class_id ?? '' })
     }
 
     const AudienceBadge = ({ audience }) => {
@@ -49,6 +51,7 @@ export default function Announcements({ announcements }) {
                                 <option value="students">{learnerLabels} only</option>
                                 <option value="teachers">Teachers only</option>
                                 <option value="parents">Parents only</option>
+                                <option value="public">Public website</option>
                             </select>
                         </div>
                         <div>
@@ -57,12 +60,35 @@ export default function Announcements({ announcements }) {
                                 onChange={e => form.setData('expires_at', e.target.value)} />
                         </div>
                     </div>
-                    <label className="flex items-center gap-2 text-sm text-slate-700">
-                        <input type="checkbox" className="w-4 h-4 rounded border-slate-300 text-blue-600"
-                            checked={form.data.is_published}
-                            onChange={e => form.setData('is_published', e.target.checked)} />
-                        Publish immediately
-                    </label>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label className="label">Status</label>
+                            <select className="input" value={form.data.status ?? 'draft'}
+                                onChange={e => form.setData({ ...form.data, status: e.target.value, is_published: ['published', 'scheduled'].includes(e.target.value) })}>
+                                <option value="draft">Draft</option>
+                                <option value="scheduled">Scheduled</option>
+                                <option value="published">Published</option>
+                                <option value="archived">Archived</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="label">Schedule for</label>
+                            <input type="datetime-local" className="input" value={form.data.scheduled_for ?? ''}
+                                onChange={e => form.setData('scheduled_for', e.target.value)} />
+                        </div>
+                    </div>
+                    <div>
+                        <label className="label">Target class (optional)</label>
+                        <select className="input" value={form.data.target_class_id ?? ''}
+                            onChange={e => form.setData('target_class_id', e.target.value)}>
+                            <option value="">All classes</option>
+                            {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="label">Attachment (optional, max 5 MB)</label>
+                        <input type="file" className="input" onChange={e => form.setData('attachment', e.target.files[0] ?? null)} />
+                    </div>
                     <div className="flex gap-3 justify-end pt-2">
                         <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
                         <button type="submit" disabled={form.processing} className="btn-primary">
@@ -105,7 +131,7 @@ export default function Announcements({ announcements }) {
                                             <td><AudienceBadge audience={a.audience} /></td>
                                             <td>
                                                 <span className={a.is_published ? 'badge-green' : 'badge-gray'}>
-                                                    {a.is_published ? 'Published' : 'Draft'}
+                                                    {a.status ? a.status[0].toUpperCase() + a.status.slice(1) : (a.is_published ? 'Published' : 'Draft')}
                                                 </span>
                                             </td>
                                             <td className="text-slate-500 text-xs">
@@ -114,6 +140,8 @@ export default function Announcements({ announcements }) {
                                             <td className="text-right">
                                                 <div className="flex gap-1 justify-end">
                                                     <button onClick={() => openEdit(a)} className="btn-ghost px-2 py-1 text-xs">Edit</button>
+                                                    {a.attachment_path && <a href={`/admin/cms/announcements/${a.id}/attachment`} className="btn-ghost px-2 py-1 text-xs">Attachment</a>}
+                                                    {a.status !== 'archived' && <button onClick={() => router.post(`/admin/cms/announcements/${a.id}/archive`, {}, { preserveScroll: true })} className="btn-ghost px-2 py-1 text-xs">Archive</button>}
                                                     <button onClick={() => setDelete(a)} className="btn-ghost px-2 py-1 text-xs text-red-600">Delete</button>
                                                 </div>
                                             </td>
@@ -137,7 +165,7 @@ export default function Announcements({ announcements }) {
                     <AnnouncementForm
                         form={editForm}
                         title="Edit Announcement"
-                        onSubmit={e => { e.preventDefault(); editForm.put(`/admin/cms/announcements/${editTarget.id}`, { onSuccess: () => setEdit(null) }) }}
+                        onSubmit={e => { e.preventDefault(); router.post(`/admin/cms/announcements/${editTarget.id}`, { ...editForm.data, _method: 'put' }, { forceFormData: true, onSuccess: () => setEdit(null) }) }}
                         onClose={() => setEdit(null)}
                     />
                 )}

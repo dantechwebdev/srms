@@ -21,6 +21,10 @@ export default function StudentsEdit({ student, schoolLevels = [] }) {
         external_registration_number:             student.external_registration_number ?? '',
         birth_certificate_number: student.birth_certificate_number ?? '',
         status:                   student.status,
+        medical_conditions: student.medical_conditions ?? '', allergies: student.allergies ?? '',
+        medication_notes: student.medication_notes ?? '', blood_group: student.blood_group ?? '',
+        emergency_contact_name: student.emergency_contact_name ?? '', emergency_contact_phone: student.emergency_contact_phone ?? '',
+        previous_school: student.previous_school ?? '', authorized_pickup_persons: student.authorized_pickup_persons ?? [],
     })
 
     const submit = (e) => {

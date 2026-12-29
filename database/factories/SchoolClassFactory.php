@@ -21,6 +21,7 @@ class SchoolClassFactory extends Factory
             )->id,
             'name'      => 'Form ' . $counter,
             'level'     => 'Form ' . $counter,
+            'section'   => 'general',
             'capacity'  => 40,
             'is_active' => true,
         ];

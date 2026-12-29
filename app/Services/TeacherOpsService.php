@@ -216,7 +216,7 @@ class TeacherOpsService
         }
 
         $submission = $this->submissionFor($examSessionId, $subjectId, $streamId);
-        if ($submission && $submission->status === 'submitted') {
+        if ($submission && in_array($submission->status, ['submitted', 'approved'], true)) {
             throw ValidationException::withMessages([
                 'general' => 'These marks have been submitted for review and cannot be edited until your Level Admin returns them for correction.',
             ]);
@@ -288,6 +288,33 @@ class TeacherOpsService
         ]);
 
         return $submission->fresh();
+    }
+
+    public function approveResults(User $reviewer, ResultSubmission $submission): ResultSubmission
+    {
+        $session = $submission->examSession()->with('class')->firstOrFail();
+        $this->assertReviewerScope($reviewer, $session->class?->school_level_id);
+        if ($submission->status !== 'submitted') {
+            throw ValidationException::withMessages([
+                'submission' => 'Only submitted marks can be approved.',
+            ]);
+        }
+        $submission->update(['status' => 'approved', 'approved_at' => now(), 'reviewed_by' => $reviewer->id]);
+        return $submission->fresh();
+    }
+
+    public function approvePreparation(User $reviewer, ReportCardPreparation $prep, ?string $adminRemark = null, ?string $progression = null): ReportCardPreparation
+    {
+        $class = SchoolClass::findOrFail($prep->class_id);
+        $this->assertReviewerScope($reviewer, $class->school_level_id);
+        if ($prep->status !== 'submitted') {
+            throw ValidationException::withMessages([
+                'preparation' => 'Only a submitted preparation can be approved.',
+            ]);
+        }
+        $prep->update(['status' => 'approved', 'reviewed_by' => $reviewer->id,
+            'admin_remark' => $adminRemark, 'progression' => $progression]);
+        return $prep->fresh();
     }
 
     // ── Report-card preparation ─────────────────────────────────────────

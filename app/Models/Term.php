@@ -30,6 +30,13 @@ class Term extends Model
         'start_date',
         'end_date',
         'is_current',
+        'status',
+        'resumption_date',
+        'assessment_start_date',
+        'assessment_end_date',
+        'result_publication_date',
+        'closed_at',
+        'closed_by',
     ];
 
     protected function casts(): array
@@ -39,6 +46,11 @@ class Term extends Model
             'start_date' => 'date',
             'end_date'   => 'date',
             'is_current' => 'boolean',
+            'resumption_date' => 'date',
+            'assessment_start_date' => 'date',
+            'assessment_end_date' => 'date',
+            'result_publication_date' => 'date',
+            'closed_at' => 'datetime',
         ];
     }
 

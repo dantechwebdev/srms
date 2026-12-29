@@ -30,6 +30,9 @@ class AcademicSession extends Model
         'start_date',
         'end_date',
         'is_current',
+        'status',
+        'closed_at',
+        'closed_by',
     ];
 
     protected function casts(): array
@@ -38,6 +41,7 @@ class AcademicSession extends Model
             'start_date' => 'date',
             'end_date'   => 'date',
             'is_current' => 'boolean',
+            'closed_at' => 'datetime',
         ];
     }
 

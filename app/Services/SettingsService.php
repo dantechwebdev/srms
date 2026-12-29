@@ -204,13 +204,19 @@ class SettingsService
             Term::query()->lockForUpdate()->get();
             AcademicSession::query()->lockForUpdate()->get();
 
-            $term = Term::findOrFail($termId);
+            $term = Term::withoutGlobalScope('level_module')->findOrFail($termId);
 
-            Term::query()->update(['is_current' => false]);
-            $term->update(['is_current' => true]);
+            // Module-scoped: activating this module's term must never
+            // deactivate another module's current term/session.
+            Term::withoutGlobalScope('level_module')
+                ->where('school_level_id', $term->school_level_id)
+                ->update(['is_current' => false]);
+            $term->update(['is_current' => true, 'status' => 'active']);
 
-            AcademicSession::query()->update(['is_current' => false]);
-            $term->academicSession()->update(['is_current' => true]);
+            AcademicSession::withoutGlobalScope('level_module')
+                ->where('school_level_id', $term->school_level_id)
+                ->update(['is_current' => false]);
+            $term->academicSession()->update(['is_current' => true, 'status' => 'active']);
         });
 
         Cache::forget(self::CACHE_KEY);
@@ -237,6 +243,8 @@ class SettingsService
             ['key' => 'current_year',     'value' => date('Y'),            'label' => 'Current Academic Year', 'group' => 'academic'],
             ['key' => 'current_term',     'value' => 'First Term',          'label' => 'Current Term',          'group' => 'academic'],
             ['key' => 'pass_mark',        'value' => '40',                 'label' => 'Default Pass Mark',     'group' => 'academic'],
+            ['key' => 'admission_number_format', 'value' => '',            'label' => 'Admission Number Format ({YYYY} {SEQ:3})', 'group' => 'academic'],
+            ['key' => 'pin_expiry_days',  'value' => '90',                 'label' => 'Report PIN Expiry (days)', 'group' => 'report_cards'],
             // Terminology / presentation labels (mandate Section 12)
             ['key' => 'label_class',      'value' => 'Class',              'label' => 'Label: Class',        'group' => 'terminology'],
             ['key' => 'label_stream',     'value' => 'Arm',                'label' => 'Label: Arm/Stream',   'group' => 'terminology'],

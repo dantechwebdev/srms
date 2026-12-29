@@ -18,10 +18,12 @@ class CmsController extends Controller
         private readonly SharedSettingsService $shared,
     ) {}
 
-    public function announcements(): Response
+    public function announcements(\Illuminate\Http\Request $request): Response
     {
         return Inertia::render('Cms/Announcements', [
             'announcements' => $this->cms->listAnnouncements(),
+            'classes' => \App\Models\SchoolClass::where('school_level_id', $request->user()->school_level_id)
+                ->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -30,12 +32,21 @@ class CmsController extends Controller
         $request->validate([
             'title'        => ['required', 'string', 'max:200'],
             'body'         => ['required', 'string'],
-            'audience'     => ['required', 'in:all,students,teachers,parents'],
+            'audience'     => ['required', 'in:all,students,pupils,teachers,parents,public'],
             'is_published' => ['boolean'],
+            'status' => ['nullable', 'in:draft,scheduled,published,archived'],
+            'scheduled_for' => ['nullable', 'date', 'required_if:status,scheduled'],
+            'target_class_id' => ['nullable', \App\Support\LevelModule::existsInModule('school_classes')],
+            'attachment' => ['nullable', 'file', 'max:5120', 'mimes:pdf,doc,docx,jpg,jpeg,png,webp,txt'],
             'expires_at'   => ['nullable', 'date', 'after:today'],
         ]);
 
-        $this->cms->createAnnouncement($request->all(), $request->user()->id);
+        $data = $request->except('attachment');
+        if ($request->hasFile('attachment')) {
+            $data['attachment_path'] = $request->file('attachment')->store('announcements', 'local');
+            $data['attachment_name'] = $request->file('attachment')->getClientOriginalName();
+        }
+        $this->cms->createAnnouncement($data, $request->user()->id);
 
         return back()->with('success', 'Announcement created.');
     }
@@ -45,15 +56,39 @@ class CmsController extends Controller
         $request->validate([
             'title'        => ['required', 'string', 'max:200'],
             'body'         => ['required', 'string'],
-            'audience'     => ['required', 'in:all,students,teachers,parents'],
+            'audience'     => ['required', 'in:all,students,pupils,teachers,parents,public'],
             'is_published' => ['boolean'],
+            'status' => ['nullable', 'in:draft,scheduled,published,archived'],
+            'scheduled_for' => ['nullable', 'date', 'required_if:status,scheduled'],
+            'target_class_id' => ['nullable', \App\Support\LevelModule::existsInModule('school_classes')],
+            'attachment' => ['nullable', 'file', 'max:5120', 'mimes:pdf,doc,docx,jpg,jpeg,png,webp,txt'],
             'expires_at'   => ['nullable', 'date'],
         ]);
 
         $this->authorizeAnnouncement($request, $announcement);
-        $this->cms->updateAnnouncement($announcement, $request->all());
+        $data = $request->except('attachment');
+        if ($request->hasFile('attachment')) {
+            $data['attachment_path'] = $request->file('attachment')->store('announcements', 'local');
+            $data['attachment_name'] = $request->file('attachment')->getClientOriginalName();
+        }
+        $this->cms->updateAnnouncement($announcement, $data);
 
         return back()->with('success', 'Announcement updated.');
+    }
+
+    public function archiveAnnouncement(Request $request, Announcement $announcement): RedirectResponse
+    {
+        $this->authorizeAnnouncement($request, $announcement);
+        $announcement->update(['status' => 'archived', 'is_published' => false, 'archived_at' => now()]);
+        return back()->with('success', 'Announcement archived.');
+    }
+
+    public function downloadAttachment(Request $request, Announcement $announcement): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $this->authorizeAnnouncement($request, $announcement);
+        abort_unless($announcement->attachment_path, 404);
+        return \Illuminate\Support\Facades\Storage::disk('local')
+            ->download($announcement->attachment_path, $announcement->attachment_name);
     }
 
     public function destroyAnnouncement(Request $request, Announcement $announcement): RedirectResponse

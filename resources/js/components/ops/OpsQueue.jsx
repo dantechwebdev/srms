@@ -21,6 +21,24 @@ function ReturnForm({ url, label }) {
  * (/level-admin/ops). `base_url` comes from the server; the server
  * re-checks level scope on every decision.
  */
+function ApprovePreparation({ baseUrl, preparation }) {
+    const [adminRemark, setAdminRemark] = useState('')
+    const [progression, setProgression] = useState('')
+    return (
+        <form className="flex flex-wrap gap-2 mt-2" onSubmit={e => {
+            e.preventDefault()
+            router.post(`${baseUrl}/preparations/${preparation.id}/approve`,
+                { admin_remark: adminRemark, progression }, { preserveScroll: true })
+        }}>
+            <input className="input flex-1 min-w-48 text-sm" placeholder="Head teacher remark (report card)"
+                value={adminRemark} onChange={e => setAdminRemark(e.target.value)} />
+            <input className="input flex-1 min-w-40 text-sm" placeholder="Progression e.g. Promoted to Nursery 2"
+                value={progression} onChange={e => setProgression(e.target.value)} />
+            <button className="btn-primary text-sm">Approve preparation</button>
+        </form>
+    )
+}
+
 export default function OpsQueue({ corrections = [], issues = [], submissions = [], preparations = [], base_url }) {
     const decide = (url, data) => router.post(url, data, { preserveScroll: true })
 
@@ -74,6 +92,9 @@ export default function OpsQueue({ corrections = [], issues = [], submissions = 
                         <div key={s.id} className="border border-slate-200 rounded-lg p-3 text-sm">
                             <p className="font-medium text-slate-800">{s.subject_name} · {s.class_name}{s.stream_name ? ` · ${s.stream_name}` : ''}</p>
                             <p className="text-slate-600 mt-1">{s.exam_session} · max mark {s.max_mark} · submitted by {s.teacher ?? 'teacher'}{s.submitted_at ? ` · ${s.submitted_at}` : ''}</p>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                <button className="btn-primary text-sm" onClick={() => decide(`${base_url}/submissions/${s.id}/approve`, {})}>Approve marks</button>
+                            </div>
                             <ReturnForm url={`${base_url}/submissions/${s.id}/return`} label="Return for correction" />
                         </div>
                     ))}
@@ -92,6 +113,7 @@ export default function OpsQueue({ corrections = [], issues = [], submissions = 
                                 {p.missing_entries ? ` · ${p.missing_entries} missing` : ''}
                             </p>
                             {p.class_teacher_comment && <p className="text-slate-500 mt-1">Comment: {p.class_teacher_comment}</p>}
+                            <ApprovePreparation baseUrl={base_url} preparation={p} />
                             <ReturnForm url={`${base_url}/preparations/${p.id}/return`} label="Return to class teacher" />
                         </div>
                     ))}

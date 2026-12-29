@@ -14,6 +14,7 @@ export default function TeachersEdit({ teacher }) {
         phone:          teacher.phone,
         qualification:  teacher.qualification ?? '',
         specialization: teacher.specialization ?? '',
+        emergency_contact_name: teacher.emergency_contact_name ?? '', emergency_contact_phone: teacher.emergency_contact_phone ?? '', next_of_kin: teacher.next_of_kin ?? '', years_of_experience: teacher.years_of_experience ?? '', employment_type: teacher.employment_type ?? '',
         external_registration_number:     teacher.external_registration_number ?? '',
         national_id:    teacher.national_id ?? '',
         address:        teacher.address ?? '',

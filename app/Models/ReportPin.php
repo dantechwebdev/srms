@@ -17,6 +17,9 @@ class ReportPin extends Model
 
     protected $appends = ['is_used'];
 
+    /** Plaintext, set only on the instance returned at generation/replace. Never persisted. */
+    public ?string $plain_pin = null;
+
     protected $fillable = [
         'pin',
         'student_id',
@@ -27,7 +30,25 @@ class ReportPin extends Model
         'is_revoked',
         'revoked_at',
         'revoked_by',
+        'batch_id',
+        'expires_at',
+        'use_count',
+        'last_used_at',
+        'failed_attempts',
+        'last_failed_at',
+        'replaced_by_id',
     ];
+
+    /** Plaintext PINs are never stored: any value set here is hashed. */
+    protected function pin(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            set: fn ($value) => $value === null
+                || (strlen((string) $value) === 64 && ctype_xdigit((string) $value))
+                ? $value
+                : \App\Services\PinService::hashPin((string) $value),
+        );
+    }
 
     protected $hidden = ['pin'];
 
@@ -37,6 +58,9 @@ class ReportPin extends Model
             'used_at'    => 'datetime',
             'revoked_at' => 'datetime',
             'is_revoked' => 'boolean',
+            'expires_at' => 'datetime',
+            'last_used_at' => 'datetime',
+            'last_failed_at' => 'datetime',
         ];
     }
 
@@ -62,7 +86,8 @@ class ReportPin extends Model
 
     public function scopeActive($query)
     {
-        return $query->where('is_revoked', false);
+        return $query->where('is_revoked', false)
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 
     public function scopeUsed($query)

@@ -14,12 +14,12 @@ class ResultSubmission extends Model
     public $levelScopeRelation = 'examSession.class';
     protected $fillable = [
         'exam_session_id', 'subject_id', 'stream_id', 'teacher_id', 'status',
-        'submitted_at', 'returned_at', 'return_reason', 'reviewed_by',
+        'submitted_at', 'returned_at', 'return_reason', 'reviewed_by', 'approved_at',
     ];
 
     protected function casts(): array
     {
-        return ['submitted_at' => 'datetime', 'returned_at' => 'datetime'];
+        return ['submitted_at' => 'datetime', 'returned_at' => 'datetime', 'approved_at' => 'datetime'];
     }
 
     public function examSession(): BelongsTo
