@@ -64,10 +64,14 @@ return new class extends Migration
 
         foreach ($this->levelTables as $table) {
             if (! Schema::hasColumn($table, 'school_level_id')) {
-                Schema::table($table, function (Blueprint $blueprint) {
-                    $blueprint->foreignId('school_level_id')->nullable()
-                        ->constrained('school_levels')->restrictOnDelete()
-                        ->index();
+                Schema::table($table, function (Blueprint $blueprint) use ($table) {
+                    // Declare the column/index and FK separately. Chaining
+                    // index() after constrained() can compile an invalid
+                    // MySQL FK name ("1") and collide across tables.
+                    $blueprint->unsignedBigInteger('school_level_id')->nullable();
+                    $blueprint->index('school_level_id', $table.'_school_level_id_index');
+                    $blueprint->foreign('school_level_id', $table.'_school_level_id_foreign')
+                        ->references('id')->on('school_levels')->restrictOnDelete();
                 });
             }
         }
