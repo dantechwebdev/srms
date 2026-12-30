@@ -252,9 +252,10 @@ class SettingsService
             ['key' => 'promotion_conditional_min_average', 'value' => '35','label' => 'Conditional Promotion Minimum Average', 'group' => 'academic'],
             ['key' => 'promotion_min_subjects_passed', 'value' => '0',     'label' => 'Promotion Minimum Subjects Passed', 'group' => 'academic'],
             // Secondary hardening Phase 1 (module-owned copies)
-            ['key' => 'secondary_min_subjects', 'value' => '8',           'label' => 'Secondary Minimum Subjects per Student', 'group' => 'academic'],
-            ['key' => 'secondary_max_subjects', 'value' => '12',          'label' => 'Secondary Maximum Subjects per Student', 'group' => 'academic'],
+            ['key' => 'secondary_min_subjects', 'value' => '8',           'label' => 'Secondary Minimum Subjects per Class Curriculum', 'group' => 'academic'],
+            ['key' => 'secondary_max_subjects', 'value' => '12',          'label' => 'Secondary Maximum Subjects per Class Curriculum', 'group' => 'academic'],
             ['key' => 'secondary_max_periods_per_week', 'value' => '30',  'label' => 'Secondary Max Teaching Periods per Week', 'group' => 'academic'],
+            ['key' => 'secondary_inclinations', 'value' => '["Science","Arts","Commercial","General"]', 'label' => 'Secondary Inclinations (JSON list, custom names allowed)', 'group' => 'academic'],
             ['key' => 'secondary_subject_period_attendance', 'value' => '1', 'label' => 'Secondary Subject-Period Attendance (1=on, 0=off)', 'group' => 'academic'],
             ['key' => 'secondary_promotion_min_average', 'value' => '40', 'label' => 'Secondary Promotion Minimum Average %', 'group' => 'academic'],
             ['key' => 'secondary_promotion_conditional_min_average', 'value' => '35', 'label' => 'Secondary Conditional Promotion Minimum Average %', 'group' => 'academic'],

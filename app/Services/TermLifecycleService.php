@@ -139,10 +139,32 @@ class TermLifecycleService
         $expected = 0;
         $missingByClass = [];
         foreach ($examSessions as $examSession) {
-            $students = Student::active()->where('class_id', $examSession->class_id)->count();
-            $subjects = DB::table('class_subjects')->where('class_id', $examSession->class_id)->count();
-            $entered  = Result::where('exam_session_id', $examSession->id)->count();
-            $want     = $students * $subjects;
+            $roster = app(SubjectRosterService::class);
+            if ($roster->isSecondaryClass((int) $examSession->class_id)) {
+                // Class-derived: each placement's students x its
+                // curriculum subjects; entered counts only applicable
+                // subject results for those students.
+                $want = 0;
+                $entered = 0;
+                $byPlacement = Student::active()
+                    ->where('class_id', $examSession->class_id)
+                    ->get(['id', 'stream_id'])
+                    ->groupBy(fn ($st) => $st->stream_id ?? 0);
+                foreach ($byPlacement as $sid => $group) {
+                    $applicable = $roster->applicableSubjectIds(
+                        (int) $examSession->class_id, $sid === 0 ? null : (int) $sid);
+                    $want += $group->count() * count($applicable);
+                    $entered += Result::where('exam_session_id', $examSession->id)
+                        ->whereIn('student_id', $group->pluck('id')->all() ?: [0])
+                        ->when($applicable !== [], fn ($q) => $q->whereIn('subject_id', $applicable))
+                        ->count();
+                }
+            } else {
+                $students = Student::active()->where('class_id', $examSession->class_id)->count();
+                $subjects = DB::table('class_subjects')->where('class_id', $examSession->class_id)->count();
+                $entered  = Result::where('exam_session_id', $examSession->id)->count();
+                $want     = $students * $subjects;
+            }
             $expected += $want;
             if ($want > $entered) {
                 $missingByClass[] = [

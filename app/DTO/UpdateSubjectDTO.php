@@ -17,6 +17,7 @@ final readonly class UpdateSubjectDTO
         public bool            $isCompulsory,
         public int             $passMark,
         public int             $maxMark,
+        public ?string         $inclination = null,
     ) {}
 
     public static function fromRequest(array $data): self
@@ -32,6 +33,8 @@ final readonly class UpdateSubjectDTO
             isCompulsory: (bool) ($data['is_compulsory'] ?? false),
             passMark:     (int) ($data['pass_mark'] ?? 40),
             maxMark:      (int) ($data['max_mark'] ?? 100),
+            inclination:  isset($data['inclination']) && trim((string) $data['inclination']) !== ''
+                ? trim((string) $data['inclination']) : null,
         );
     }
 }

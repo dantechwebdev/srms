@@ -130,12 +130,6 @@ class Student extends Model
      * denormalized primary-contact convenience kept in sync by
      * GuardianService, not a competing source of truth.
      */
-    /** Secondary subject enrollments (combination history). */
-    public function subjectEnrollments(): HasMany
-    {
-        return $this->hasMany(StudentSubjectEnrollment::class);
-    }
-
     public function guardians(): BelongsToMany
     {
         return $this->belongsToMany(Guardian::class, 'student_guardian')

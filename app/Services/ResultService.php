@@ -112,8 +112,9 @@ class ResultService
         }
 
         $submittedIds = array_keys($dto->entries);
-        // Secondary: expected = subject-enrolled students (backfill-safe
-        // for legacy classes without enrollment data). Other modules:
+        // Secondary: expected = every student in the class placement
+        // when the subject is in its curriculum, nobody when it is
+        // not. Other modules:
         // every active student in the class/stream, as before.
         $validIds = app(SubjectRosterService::class)->expectedStudentIds(
             (int) $session->class_id, $dto->streamId, $dto->subjectId,
@@ -379,8 +380,9 @@ class ResultService
 
         // Per-class subject configuration (report order, max/pass).
         // Rows are grouped by subject: the governing row for a student
-        // is their stream's row when one exists, else the class-wide
-        // row (SS combinations may carry different max/pass per stream).
+        // is their placement's row when one exists, else the class-wide
+        // row. Secondary averages/positions count only subjects in
+        // the student's class curriculum (see below).
         $configRows = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
             ? DB::table('class_subjects')->where('class_id', $session->class_id)
                 ->get()->groupBy('subject_id')
@@ -397,7 +399,7 @@ class ResultService
                 }
             }
 
-            return $rows->first(fn ($r) => ($r->stream_id ?? null) === null) ?? $rows->first();
+            return $rows->first(fn ($r) => ($r->stream_id ?? null) === null);
         };
         $config = $subjects->mapWithKeys(fn ($subject) => [
             $subject->id => $governing($subject->id, null),
@@ -411,8 +413,28 @@ class ResultService
             $matrix[$r->student_id][$r->subject_id] = $r;
         }
 
-        $rows = $students->map(function ($student) use ($matrix, $subjects, $governing) {
+        $isSecondary = $session->class?->schoolLevel?->code
+            === \App\Models\SchoolLevel::SECONDARY;
+        $applicableByStream = [];
+        $rows = $students->map(function ($student) use ($matrix, $subjects, $governing, $isSecondary, $session, &$applicableByStream) {
             $studentResults = $matrix[$student->id] ?? [];
+            if ($isSecondary) {
+                $key = $student->stream_id ?? 0;
+                if (! array_key_exists($key, $applicableByStream)) {
+                    $curriculum = collect(app(SubjectRosterService::class)
+                        ->curriculum((int) $session->class_id, $student->stream_id));
+                    $applicableByStream[$key] = $curriculum->isEmpty() ? null
+                        : $curriculum->where('is_offered', true)
+                            ->pluck('subject_id')->all();
+                }
+                if ($applicableByStream[$key] !== null) {
+                    $studentResults = array_filter(
+                        $studentResults,
+                        fn ($subjectId) => in_array(
+                            (int) $subjectId, $applicableByStream[$key], true),
+                        ARRAY_FILTER_USE_KEY);
+                }
+            }
             $scores = [];
             $points = [];
             $totalScore = 0.0;

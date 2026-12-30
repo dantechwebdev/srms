@@ -175,7 +175,7 @@ class TeacherOpsService
      */
     public function assessmentProgress(ExamSession $session, int $subjectId, ?int $streamId): array
     {
-        // Secondary: subject-enrolled students only (backfill-safe).
+        // Secondary: class-placement roster for a curriculum subject.
         $students = app(SubjectRosterService::class)->expectedStudents(
             (int) $session->class_id, $streamId, $subjectId,
             $session->academic_session_id ? (int) $session->academic_session_id : null,
@@ -432,27 +432,31 @@ class TeacherOpsService
      */
     public function reportCardCompleteness(ExamSession $session, int $classId, ?int $streamId = null): array
     {
-        $students = Student::active()->where('class_id', $classId)
-            ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))->count();
-        $subjectIds = DB::table('class_subjects')->where('class_id', $classId)
-            ->when(Schema::hasColumn('class_subjects', 'is_offered'),
-                fn ($q) => $q->where('is_offered', true))
-            ->when($streamId && Schema::hasColumn('class_subjects', 'stream_id'),
-                fn ($q) => $q->where(fn ($w) => $w->whereNull('stream_id')
-                    ->orWhere('stream_id', $streamId)))
-            ->pluck('subject_id')->unique()->values();
-        // Secondary: expected entries follow subject enrollment
-        // (backfill-safe), not students x subjects. Other modules keep
-        // the students x configured-subjects expectation.
         $roster = app(SubjectRosterService::class);
         $isSecondary = $roster->isSecondaryClass($classId);
-        $expectedBySubject = [];
+        $studentRows = Student::active()->where('class_id', $classId)
+            ->when($streamId, fn ($q) => $q->where('stream_id', $streamId))
+            ->get(['id', 'stream_id']);
+        $students = $studentRows->count();
+
         if ($isSecondary) {
-            foreach ($subjectIds as $subjectId) {
-                $expectedBySubject[(int) $subjectId] = $roster->expectedStudentIds(
-                    $classId, $streamId, (int) $subjectId,
-                    $session->academic_session_id ? (int) $session->academic_session_id : null);
+            // Expected entries follow each placement's class
+            // curriculum (explicit config + inclination inheritance):
+            // every student in the placement x its applicable
+            // subjects. Whole-class scope groups by placement, so an
+            // Arts subject never expects Science students.
+            $expectedBySubject = [];
+            foreach ($studentRows->groupBy(fn ($st) => $st->stream_id ?? 0) as $sid => $group) {
+                $curriculum = collect($roster->curriculum(
+                    $classId, $sid === 0 ? null : (int) $sid))
+                    ->where('is_offered', true);
+                foreach ($curriculum as $row) {
+                    $expectedBySubject[$row['subject_id']] = array_merge(
+                        $expectedBySubject[$row['subject_id']] ?? [],
+                        $group->pluck('id')->all());
+                }
             }
+            $subjectIds = collect(array_keys($expectedBySubject));
             $expected = collect($expectedBySubject)->sum(fn ($ids) => count($ids));
             $entered = 0;
             foreach ($expectedBySubject as $subjectId => $ids) {
@@ -464,6 +468,14 @@ class TeacherOpsService
                     ->count();
             }
         } else {
+            $subjectIds = DB::table('class_subjects')->where('class_id', $classId)
+                ->when(Schema::hasColumn('class_subjects', 'is_offered'),
+                    fn ($q) => $q->where('is_offered', true))
+                ->when($streamId && Schema::hasColumn('class_subjects', 'stream_id'),
+                    fn ($q) => $q->where(fn ($w) => $w->whereNull('stream_id')
+                        ->orWhere('stream_id', $streamId)))
+                ->pluck('subject_id')->unique()->values();
+            $expectedBySubject = [];
             $expected = $students * $subjectIds->count();
             $entered = Result::where('exam_session_id', $session->id)
                 ->when($subjectIds->isNotEmpty(), fn ($q) => $q->whereIn('subject_id', $subjectIds))

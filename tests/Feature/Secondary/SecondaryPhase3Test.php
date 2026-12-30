@@ -17,7 +17,6 @@ use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
 use App\Models\StudentPromotion;
-use App\Models\StudentSubjectEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\Term;
@@ -35,7 +34,7 @@ use Tests\TestCase;
  *
  * F: preview → batch confirm JSS1→…→SS3 with promoted/conditional/
  * retained/exceptional/transferred/withdrawn/graduated, JSS3→SS1
- * pathway + combination assignment, SS3 completion, rollover history
+ * pathway class choice (subjects inherited), SS3 completion, history
  * preserved, atomic refusal (capacity, missing pathway, duplicate).
  * G: student portal profile/subjects/calendar/announcements/events/
  * published results+history/attendance, audience-scoped notices for
@@ -103,15 +102,15 @@ class SecondaryPhase3Test extends TestCase
         foreach (['JSS1', 'JSS2', 'JSS3'] as $name) {
             $this->configure($this->classes[$name], $this->jMaths, null, 'compulsory');
             $this->configure($this->classes[$name], $this->jEnglish, null, 'compulsory');
-            $this->configure($this->classes[$name], $this->jBasicScience, null, 'elective');
+            $this->configure($this->classes[$name], $this->jBasicScience, null, 'optional');
         }
         foreach (['SS1', 'SS2', 'SS3'] as $name) {
             $this->configure($this->classes[$name], $this->sMaths, null, 'compulsory');
             $this->configure($this->classes[$name], $this->sEnglish, null, 'compulsory');
             $this->configure($this->classes[$name], $this->sBiology,
-                $this->stream($name, 'Science')->id, 'elective');
+                $this->stream($name, 'Science')->id, 'optional');
             $this->configure($this->classes[$name], $this->sLiterature,
-                $this->stream($name, 'Arts')->id, 'elective');
+                $this->stream($name, 'Arts')->id, 'optional');
         }
         // Small-school rules for the tests (also proves configurability).
         app(SettingsService::class)->update([
@@ -155,8 +154,8 @@ class SecondaryPhase3Test extends TestCase
         ]);
     }
 
-    /** @param Subject[] $subjects */
-    private function student(string $first, string $className, ?Stream $stream, array $subjects): Student
+    /** Subjects inherited from class; $subjects kept for call-site clarity. */
+    private function student(string $first, string $className, ?Stream $stream, array $subjects = []): Student
     {
         $class = $this->classes[$className];
         $student = Student::factory()->create([
@@ -171,16 +170,6 @@ class SecondaryPhase3Test extends TestCase
             'class_id' => $class->id, 'stream_id' => $stream?->id,
             'status' => 'active', 'enrolled_on' => '2026-09-01',
         ]);
-        foreach ($subjects as $subject) {
-            StudentSubjectEnrollment::withoutGlobalScope('level_module')->create([
-                'school_level_id' => $this->secondary->id, 'student_id' => $student->id,
-                'subject_id' => $subject->id, 'class_id' => $class->id,
-                'stream_id' => $stream?->id, 'academic_session_id' => $this->session->id,
-                'requirement' => $subject->is_compulsory ? 'compulsory' : 'elective',
-                'status' => 'active', 'enrolled_on' => '2026-09-01',
-            ]);
-        }
-
         return $student;
     }
 
@@ -245,14 +234,15 @@ class SecondaryPhase3Test extends TestCase
         $this->assertSame($this->nextSession->id, $preview['to_session']['id']);
     }
 
-    public function test_preview_jss3_is_pathway_with_stream_combinations(): void
+    public function test_preview_jss3_is_pathway_with_destination_class_curricula(): void
     {
         $this->juniorStudent('Adaeze', 'JSS3');
         $preview = $this->progression->preview($this->secondary, $this->classes['JSS3']);
         $this->assertTrue($preview['pathway_required']);
         $this->assertSame('SS1', $preview['next_class']['name']);
         $science = collect($preview['next_streams'])->firstWhere('name', 'Science');
-        $names = collect($science['offered_subjects'])->pluck('name')->all();
+        $this->assertSame('Science', $science['inclination']);
+        $names = collect($science['curriculum_subjects'])->pluck('name')->all();
         $this->assertContains('Biology', $names);
         $this->assertNotContains('Literature in English', $names);
     }
@@ -286,13 +276,12 @@ class SecondaryPhase3Test extends TestCase
             ->where('academic_session_id', $this->session->id)->value('status'));
         $this->assertSame('active', Enrollment::where('student_id', $ada->id)
             ->where('academic_session_id', $this->nextSession->id)->value('status'));
-        // Subject history: old completed, carried combination active next session.
-        $this->assertSame(3, StudentSubjectEnrollment::where('student_id', $ada->id)
-            ->where('academic_session_id', $this->session->id)
-            ->where('status', 'completed')->count());
-        $this->assertSame(3, StudentSubjectEnrollment::where('student_id', $ada->id)
-            ->where('academic_session_id', $this->nextSession->id)
-            ->where('status', 'active')->count());
+        // Inherited destination curriculum snapshotted on the promotion.
+        $adaPromotion = StudentPromotion::withoutGlobalScope('level_module')
+            ->where('student_id', $ada->id)->firstOrFail();
+        $this->assertEqualsCanonicalizing(
+            [$this->jMaths->id, $this->jEnglish->id, $this->jBasicScience->id],
+            $adaPromotion->subject_ids);
         // One batch, audited.
         $promotions = StudentPromotion::withoutGlobalScope('level_module')->get();
         $this->assertCount(3, $promotions);
@@ -307,68 +296,56 @@ class SecondaryPhase3Test extends TestCase
         $this->assertSame($this->classes['JSS2']->id, $ada->fresh()->class_id);
     }
 
-    public function test_jss3_to_ss1_requires_pathway_and_combination_atomically(): void
+    public function test_jss3_to_ss1_requires_destination_class_and_inherits_curriculum(): void
     {
         $ada = $this->juniorStudent('Adaeze', 'JSS3');
         $bola = $this->juniorStudent('Bola', 'JSS3');
         $science = $this->stream('SS1', 'Science');
+        $this->examWithScores($this->classes['JSS3'], [
+            $ada->id => [$this->jBasicScience->id => 66],
+        ]);
 
-        // No pathway stream: refused, nobody moves.
+        // No destination class chosen: refused, nobody moves.
         $this->actingAs($this->admin)
             ->post("/admin/secondary/classes/{$this->classes['JSS3']->id}/progression", [
                 'decisions' => [
                     $ada->id => ['decision' => 'promoted'],
-                    $bola->id => ['decision' => 'promoted', 'to_stream_id' => $science->id,
-                        'subject_ids' => [$this->sMaths->id, $this->sEnglish->id, $this->sBiology->id]],
+                    $bola->id => ['decision' => 'promoted', 'to_stream_id' => $science->id],
                 ],
             ])->assertSessionHasErrors('decisions');
         $this->assertSame($this->classes['JSS3']->id, $ada->fresh()->class_id);
         $this->assertSame($this->classes['JSS3']->id, $bola->fresh()->class_id);
         $this->assertSame(0, StudentPromotion::withoutGlobalScope('level_module')->count());
 
-        // Pathway without combination: refused.
-        $this->actingAs($this->admin)
-            ->post("/admin/secondary/classes/{$this->classes['JSS3']->id}/progression", [
-                'decisions' => [$ada->id => ['decision' => 'promoted',
-                    'to_stream_id' => $science->id]],
-            ])->assertSessionHasErrors('decisions');
-
-        // Combination missing a compulsory subject: refused.
-        $this->actingAs($this->admin)
-            ->post("/admin/secondary/classes/{$this->classes['JSS3']->id}/progression", [
-                'decisions' => [$ada->id => ['decision' => 'promoted',
-                    'to_stream_id' => $science->id,
-                    'subject_ids' => [$this->sBiology->id, $this->sEnglish->id]]],
-            ])->assertSessionHasErrors('subject_ids');
-
-        // Arts subject in a Science pathway: refused.
-        $this->actingAs($this->admin)
-            ->post("/admin/secondary/classes/{$this->classes['JSS3']->id}/progression", [
-                'decisions' => [$ada->id => ['decision' => 'promoted',
-                    'to_stream_id' => $science->id,
-                    'subject_ids' => [$this->sMaths->id, $this->sEnglish->id, $this->sLiterature->id]]],
-            ])->assertSessionHasErrors('subject_ids');
-
-        // Correct pathway + combination applies.
+        // A per-student subject selection is prohibited, not required.
         $this->actingAs($this->admin)
             ->post("/admin/secondary/classes/{$this->classes['JSS3']->id}/progression", [
                 'decisions' => [$ada->id => ['decision' => 'promoted',
                     'to_stream_id' => $science->id,
                     'subject_ids' => [$this->sMaths->id, $this->sEnglish->id, $this->sBiology->id]]],
+            ])->assertSessionHasErrors('decisions.'.$ada->id.'.subject_ids');
+
+        // Destination class alone applies; subjects are inherited.
+        $this->actingAs($this->admin)
+            ->post("/admin/secondary/classes/{$this->classes['JSS3']->id}/progression", [
+                'decisions' => [$ada->id => ['decision' => 'promoted',
+                    'to_stream_id' => $science->id]],
             ])->assertRedirect()->assertSessionHas('success');
         $ada->refresh();
         $this->assertSame($this->classes['SS1']->id, $ada->class_id);
         $this->assertSame($science->id, $ada->stream_id);
-        $this->assertSame(3, StudentSubjectEnrollment::where('student_id', $ada->id)
-            ->where('academic_session_id', $this->nextSession->id)
-            ->where('status', 'active')->count());
-        $this->assertSame(3, StudentSubjectEnrollment::where('student_id', $ada->id)
-            ->where('academic_session_id', $this->session->id)
-            ->where('status', 'completed')->count());
+        $status = $this->svc->curriculumStatus($this->secondary, $ada);
+        $this->assertSame('Science', $status['inclination']);
+        $this->assertEqualsCanonicalizing(
+            [$this->sMaths->id, $this->sEnglish->id, $this->sBiology->id],
+            $status['subject_ids']);
         $promotion = StudentPromotion::withoutGlobalScope('level_module')->firstOrFail();
         $this->assertEqualsCanonicalizing(
             [$this->sMaths->id, $this->sEnglish->id, $this->sBiology->id],
             $promotion->subject_ids);
+        // Junior results preserved, never deleted by the move.
+        $this->assertSame(1, Result::where('student_id', $ada->id)
+            ->where('subject_id', $this->jBasicScience->id)->count());
     }
 
     public function test_ss3_graduation_completion_and_no_promotion_beyond_ss3(): void
@@ -462,12 +439,11 @@ class SecondaryPhase3Test extends TestCase
         $science->update(['capacity' => 1]);
         $ada = $this->juniorStudent('Adaeze', 'JSS3');
         $bola = $this->juniorStudent('Bola', 'JSS3');
-        $combo = [$this->sMaths->id, $this->sEnglish->id, $this->sBiology->id];
         $this->actingAs($this->admin)
             ->post("/admin/secondary/classes/{$this->classes['JSS3']->id}/progression", [
                 'decisions' => [
-                    $ada->id => ['decision' => 'promoted', 'to_stream_id' => $science->id, 'subject_ids' => $combo],
-                    $bola->id => ['decision' => 'promoted', 'to_stream_id' => $science->id, 'subject_ids' => $combo],
+                    $ada->id => ['decision' => 'promoted', 'to_stream_id' => $science->id],
+                    $bola->id => ['decision' => 'promoted', 'to_stream_id' => $science->id],
                 ],
             ])->assertSessionHasErrors('decisions');
         $this->assertSame($this->classes['JSS3']->id, $ada->fresh()->class_id);
@@ -505,7 +481,8 @@ class SecondaryPhase3Test extends TestCase
     {
         $ada = $this->juniorStudent('Adaeze');
         $this->progression->apply($this->secondary, $this->admin, $this->classes['JSS1'],
-            [$ada->id => ['decision' => 'promoted']]);
+            [$ada->id => ['decision' => 'promoted',
+                'to_stream_id' => $this->stream('JSS2', 'JSS2A')->id]]);
         $json = $this->actingAs($this->admin)
             ->getJson('/admin/secondary/progression-history?per_page=500')
             ->assertOk()->json();
@@ -605,6 +582,8 @@ class SecondaryPhase3Test extends TestCase
                 ->where('portal_context.learner_term', 'student')
                 ->where('pupil_home.profile.class_name', 'SS1')
                 ->where('pupil_home.profile.stream_name', 'Science')
+                ->where('pupil_home.profile.inclination', 'Science')
+                ->where('pupil_home.curriculum.inclination', 'Science')
                 ->has('pupil_home.subjects', 3)
                 ->where('pupil_home.attendance_summary.total', 1)
                 ->where('pupil_home.attendance_summary.present', 1)
@@ -740,21 +719,28 @@ class SecondaryPhase3Test extends TestCase
                 ->has('progressionHistory.data'));
     }
 
-    public function test_curriculum_change_after_enrollment_flags_combination_in_preview(): void
+    public function test_curriculum_change_updates_derived_subjects_and_preserves_results(): void
     {
         $ada = $this->juniorStudent('Adaeze');
-        // Admin makes Basic Science compulsory-only stream change: un-offer
-        // it for JSS1 after enrollment (curriculum/availability change).
+        $this->examWithScores($this->classes['JSS1'], [
+            $ada->id => [$this->jMaths->id => 70, $this->jEnglish->id => 65,
+                $this->jBasicScience->id => 60],
+        ]);
+        app(SettingsService::class)->update(
+            ['secondary_min_subjects' => '3'], $this->secondary->id);
+        // Admin removes Basic Science from the JSS1 class curriculum.
         $this->svc->configureClassSubject($this->secondary, $this->admin,
             $this->classes['JSS1'], $this->jBasicScience, [
-                'stream_id' => null, 'requirement' => 'elective', 'is_offered' => false,
+                'stream_id' => null, 'requirement' => 'optional', 'is_offered' => false,
             ]);
+        $status = $this->svc->curriculumStatus($this->secondary, $ada->fresh());
+        $this->assertNotContains($this->jBasicScience->id, $status['subject_ids']);
         $preview = $this->progression->preview($this->secondary, $this->classes['JSS1']);
         $row = collect($preview['rows'])->firstWhere('student_id', $ada->id);
-        $this->assertStringContainsString('no longer offered', implode(' ', $row['warnings']));
-        // History is not rewritten by the change.
-        $this->assertSame('active', StudentSubjectEnrollment::where('student_id', $ada->id)
-            ->where('subject_id', $this->jBasicScience->id)->value('status'));
+        $this->assertStringContainsString('needs attention', implode(' ', $row['warnings']));
+        // Historical result is preserved, never deleted.
+        $this->assertSame(1, Result::where('student_id', $ada->id)
+            ->where('subject_id', $this->jBasicScience->id)->count());
     }
 
     public function test_full_secondary_lifecycle_jss1_to_ss3_graduation(): void
@@ -765,14 +751,14 @@ class SecondaryPhase3Test extends TestCase
             $sessions[$year] = $this->makeSession($year, false);
         }
         $ada = $this->juniorStudent('Adaeze', 'JSS1');
-        $scienceCombo = [$this->sMaths->id, $this->sEnglish->id, $this->sBiology->id];
         $journey = [
-            // from class => decision input (stream chosen at pathway)
-            'JSS1' => ['decision' => 'promoted'],
-            'JSS2' => ['decision' => 'promoted'],
+            // from class => decision input (destination class each year)
+            'JSS1' => ['decision' => 'promoted',
+                'to_stream_id' => $this->stream('JSS2', 'JSS2A')->id],
+            'JSS2' => ['decision' => 'promoted',
+                'to_stream_id' => $this->stream('JSS3', 'JSS3A')->id],
             'JSS3' => ['decision' => 'promoted',
-                'to_stream_id' => $this->stream('SS1', 'Science')->id,
-                'subject_ids' => $scienceCombo],
+                'to_stream_id' => $this->stream('SS1', 'Science')->id],
             'SS1' => ['decision' => 'promoted',
                 'to_stream_id' => $this->stream('SS2', 'Science')->id],
             'SS2' => ['decision' => 'promoted',
@@ -788,7 +774,7 @@ class SecondaryPhase3Test extends TestCase
                 ->update(['is_current' => true]);
             $ada->refresh();
             $this->assertSame($this->classes[$from]->id, $ada->class_id, "in {$from}");
-            // Enrollment + subject enrollment for the current session.
+            // Enrollment for the current session (subjects inherited).
             Enrollment::withoutGlobalScope('level_module')->updateOrCreate(
                 ['student_id' => $ada->id, 'academic_session_id' => $sessions[$year]->id],
                 ['class_id' => $ada->class_id, 'stream_id' => $ada->stream_id,

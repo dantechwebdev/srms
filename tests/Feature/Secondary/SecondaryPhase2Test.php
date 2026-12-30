@@ -18,7 +18,6 @@ use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
-use App\Models\StudentSubjectEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\Term;
@@ -100,8 +99,8 @@ class SecondaryPhase2Test extends TestCase
             'name' => 'SS1', 'level' => 'Senior Secondary', 'section' => 'senior',
             'school_level_id' => $this->secondary->id, 'capacity' => 40, 'is_active' => true,
         ]);
-        $this->science = $this->makeStream('Science');
-        $this->arts = $this->makeStream('Arts');
+        $this->science = $this->makeStream('Science', 'Science');
+        $this->arts = $this->makeStream('Arts', 'Arts');
         $this->maths = $this->makeSubject('Mathematics', 'MATH', true);
         $this->english = $this->makeSubject('English Language', 'ENG', true);
         $this->biology = $this->makeSubject('Biology', 'BIO');
@@ -109,8 +108,8 @@ class SecondaryPhase2Test extends TestCase
         $this->svc = app(SecondaryFoundationService::class);
         $this->configure($this->maths, null, 'compulsory');
         $this->configure($this->english, null, 'compulsory');
-        $this->configure($this->biology, $this->science->id, 'elective');
-        $this->configure($this->literature, $this->arts->id, 'elective');
+        $this->configure($this->biology, $this->science->id, 'optional');
+        $this->configure($this->literature, $this->arts->id, 'optional');
         $this->exam = ExamSession::withoutGlobalScope('level_module')->create([
             'name' => 'First Term Exam', 'exam_type' => 'end_term', 'term' => 'term_1',
             'year' => 2026, 'class_id' => $this->ss1->id, 'term_id' => $this->term->id,
@@ -140,10 +139,11 @@ class SecondaryPhase2Test extends TestCase
         $this->legacy = $this->student('Legacy', $this->science, []);
     }
 
-    private function makeStream(string $name): Stream
+    private function makeStream(string $name, ?string $inclination = null): Stream
     {
         return Stream::withoutGlobalScope('level_module')->create([
             'class_id' => $this->ss1->id, 'name' => $name,
+            'inclination' => $inclination,
             'capacity' => 40, 'is_active' => true,
         ]);
     }
@@ -193,10 +193,10 @@ class SecondaryPhase2Test extends TestCase
         return [$user, $teacher];
     }
 
-    /** @param Subject[] $subjects */
-    private function student(string $first, Stream $stream, array $subjects): Student
+    /** Subjects are inherited from the class; nothing is assigned here. */
+    private function student(string $first, Stream $stream, array $subjects = []): Student
     {
-        $student = Student::factory()->create([
+        return Student::factory()->create([
             'school_level_id' => $this->secondary->id, 'class_id' => $this->ss1->id,
             'stream_id' => $stream->id, 'status' => 'active',
             'first_name' => $first, 'admission_date' => '2026-09-01',
@@ -204,18 +204,6 @@ class SecondaryPhase2Test extends TestCase
             'guardian_phone' => '08030000000',
             'guardian_email' => 'guardian@example.com',
         ]);
-        foreach ($subjects as $subject) {
-            StudentSubjectEnrollment::withoutGlobalScope('level_module')->create([
-                'school_level_id' => $this->secondary->id,
-                'student_id' => $student->id, 'subject_id' => $subject->id,
-                'class_id' => $this->ss1->id, 'stream_id' => $stream->id,
-                'academic_session_id' => $this->session->id,
-                'requirement' => $subject->is_compulsory ? 'compulsory' : 'elective',
-                'status' => 'active', 'enrolled_on' => '2026-09-01',
-            ]);
-        }
-
-        return $student;
     }
 
     private function saveMarks(User $user, Subject $subject, array $entries, ?Stream $stream = null)
@@ -229,7 +217,7 @@ class SecondaryPhase2Test extends TestCase
 
     // ── D: distinct workspaces ──────────────────────────────────────────
 
-    public function test_workspace_shows_distinct_scopes_and_enrollment_roster(): void
+    public function test_workspace_shows_distinct_scopes_and_class_derived_roster(): void
     {
         $this->actingAs($this->subjectUser)->get('/teacher/secondary')
             ->assertOk()
@@ -237,7 +225,7 @@ class SecondaryPhase2Test extends TestCase
                 ->component('Teacher/Secondary/Workspace')
                 ->has('subject_allocations', 2)
                 ->has('class_scopes', 0)
-                ->where('subject_allocations.0.roster_count', 2)); // Ada + Legacy, not Bola/Chidi
+                ->where('subject_allocations.0.roster_count', 3)); // whole SS1 Science class
 
         $this->actingAs($this->classUser)->get('/teacher/secondary')
             ->assertOk()
@@ -310,8 +298,8 @@ class SecondaryPhase2Test extends TestCase
             'reason' => 'Ada arrived after the period',
         ]);
 
-        // Student not enrolled in Biology (Bola) and other-stream (Chidi) refused.
-        foreach ([$this->bola, $this->chidi] as $outsider) {
+        // Bola inherits Biology from SS1 Science; Arts student refused.
+        foreach ([$this->chidi] as $outsider) {
             $bad = $payload;
             $bad['entries'] = [$outsider->id => ['status' => 'present']];
             $this->actingAs($this->subjectUser)
@@ -426,7 +414,7 @@ class SecondaryPhase2Test extends TestCase
                 ->missing('profile.student.guardian_email')
                 ->missing('profile.student.date_of_birth')
                 ->missing('profile.student.address'));
-        // Chidi is not enrolled in this teacher's subjects.
+        // Chidi's Arts class does not include this teacher's subjects.
         $this->actingAs($this->subjectUser)
             ->get("/teacher/secondary/students/{$this->chidi->id}")
             ->assertForbidden();
@@ -544,14 +532,18 @@ class SecondaryPhase2Test extends TestCase
         $this->assertSame(0, Result::where('student_id', $this->legacy->id)->count());
     }
 
-    public function test_score_entry_enrollment_backfill_and_states(): void
+    public function test_score_entry_class_derived_roster_and_states(): void
     {
-        // Bola is not enrolled in Biology.
+        // Chidi (SS1 Arts) does not inherit Biology: refused.
         $this->saveMarks($this->subjectUser, $this->biology,
-            [$this->bola->id => ['score' => 55]])->assertSessionHasErrors('general');
-        $this->assertSame(0, Result::where('student_id', $this->bola->id)->count());
+            [$this->chidi->id => ['score' => 55]])->assertSessionHasErrors('general');
+        $this->assertSame(0, Result::where('student_id', $this->chidi->id)->count());
+        // Bola inherits Biology from her class with no individual assignment.
+        $this->saveMarks($this->subjectUser, $this->biology,
+            [$this->bola->id => ['score' => 55]])
+            ->assertRedirect()->assertSessionHas('success');
 
-        // Legacy (no enrollment data) still works; genuine zero is scored.
+        // Genuine zero is scored, distinct from absent.
         $this->saveMarks($this->subjectUser, $this->biology, [
             $this->ada->id => ['score_state' => 'absent'],
             $this->legacy->id => ['score' => 0, 'score_state' => 'scored'],
@@ -572,13 +564,14 @@ class SecondaryPhase2Test extends TestCase
             'old_value' => '0.00', 'new_value' => '41.00',
         ]);
 
-        // Dropped subject excludes the student.
-        StudentSubjectEnrollment::withoutGlobalScope('level_module')
-            ->where('student_id', $this->ada->id)
-            ->where('subject_id', $this->biology->id)
-            ->update(['status' => 'dropped']);
+        // Removing Biology from the class curriculum excludes the class.
+        $this->svc->configureClassSubject($this->secondary, $this->admin,
+            $this->ss1, $this->biology, [
+                'stream_id' => $this->science->id, 'requirement' => 'optional',
+                'is_offered' => false, 'report_order' => 1,
+            ]);
         $this->saveMarks($this->subjectUser, $this->biology,
-            [$this->ada->id => ['score' => 60]])->assertSessionHasErrors('general');
+            [$this->ada->id => ['score' => 60]])->assertForbidden();
     }
 
     public function test_missing_marks_block_submission_until_states_complete(): void
@@ -591,8 +584,10 @@ class SecondaryPhase2Test extends TestCase
             'stream_id' => $this->science->id,
         ])->assertSessionHasErrors('general');
 
-        $this->saveMarks($this->subjectUser, $this->biology,
-            [$this->legacy->id => ['score_state' => 'exempt']])->assertRedirect();
+        $this->saveMarks($this->subjectUser, $this->biology, [
+            $this->bola->id => ['score_state' => 'exempt'],
+            $this->legacy->id => ['score_state' => 'exempt'],
+        ])->assertRedirect();
         $this->actingAs($this->subjectUser)->post('/teacher/results/submit', [
             'exam_session_id' => $this->exam->id,
             'subject_id' => $this->biology->id,
@@ -610,6 +605,7 @@ class SecondaryPhase2Test extends TestCase
     {
         $this->saveMarks($this->subjectUser, $this->biology, [
             $this->ada->id => ['score' => 70],
+            $this->bola->id => ['score' => 60],
             $this->legacy->id => ['score' => 55],
         ])->assertRedirect();
         $this->actingAs($this->subjectUser)->post('/teacher/results/submit', [
@@ -745,6 +741,14 @@ class SecondaryPhase2Test extends TestCase
             'ca_score' => 15, 'exam_score' => 20, 'grade' => 'F',
             'score_state' => 'scored',
         ]);
+        // Historical Literature result (not in SS1 Science) is preserved
+        // in the database but excluded from this class's report card.
+        Result::create([
+            'exam_session_id' => $this->exam->id, 'student_id' => $this->ada->id,
+            'subject_id' => $this->literature->id, 'class_id' => $this->ss1->id,
+            'stream_id' => $this->science->id, 'score' => 90,
+            'grade' => 'A', 'score_state' => 'scored',
+        ]);
         // Daily + period attendance: snapshot counts daily only.
         Attendance::create([
             'student_id' => $this->ada->id, 'class_id' => $this->ss1->id,
@@ -774,6 +778,10 @@ class SecondaryPhase2Test extends TestCase
         $card = ReportCard::where('student_id', $this->ada->id)
             ->where('exam_session_id', $this->exam->id)->firstOrFail();
         $snap = $card->snapshot;
+        $this->assertCount(3, $snap['results']['subjects']);
+        $this->assertNull(collect($snap['results']['subjects'])
+            ->firstWhere('subject_name', 'Literature in English'));
+        $this->assertSame('Science', $snap['student']['inclination']);
         $biology = collect($snap['results']['subjects'])
             ->firstWhere('subject_name', 'Biology');
         $this->assertSame(34.0, (float) $biology['ca_score']);

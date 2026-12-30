@@ -24,6 +24,7 @@ class Subject extends Model
         'code',
         'school_level_id',
         'section',
+        'inclination',
         'category',
         'description',
         'is_active',

@@ -131,9 +131,14 @@ class ClassService
             throw ClassException::streamNameExists($dto->name, $class->name);
         }
 
+        $identity = $this->secondaryIdentity($class, $dto->name);
+        $this->assertNoDuplicatePlacement($class, $dto->name, $identity);
+
         return Stream::create([
             'class_id'  => $dto->classId,
             'name'      => $dto->name,
+            'arm' => $identity['arm'] ?? null,
+            'inclination' => $identity['inclination'] ?? null,
             'capacity'  => $dto->capacity,
             'is_active' => $dto->isActive,
         ]);
@@ -154,13 +159,63 @@ class ClassService
             throw ClassException::streamNameExists($dto->name, $stream->class->name);
         }
 
+        $class = $stream->class;
+        $identity = $class ? $this->secondaryIdentity($class, $dto->name) : [];
+        if ($class) {
+            $this->assertNoDuplicatePlacement($class, $dto->name, $identity, $stream->id);
+        }
+
         $stream->update([
             'name'      => $dto->name,
+            'arm' => array_key_exists('arm', $identity) ? $identity['arm'] : $stream->arm,
+            'inclination' => array_key_exists('inclination', $identity)
+                ? $identity['inclination'] : $stream->inclination,
             'capacity'  => $dto->capacity,
             'is_active' => $dto->isActive,
         ]);
 
         return $stream->fresh();
+    }
+
+    /**
+     * Secondary placement identity derived from a display name, so the
+     * generic stream screens cannot create a duplicate class identity
+     * (same arm + inclination) or leave identity implicit. Nursery and
+     * Primary streams have no arm/inclination and are untouched.
+     *
+     * @return array{arm: ?string, inclination: ?string}
+     */
+    private function secondaryIdentity(SchoolClass $class, string $name): array
+    {
+        if ($class->schoolLevel?->code !== SchoolLevel::SECONDARY) {
+            return [];
+        }
+        $candidate = new Stream(['name' => $name]);
+        $candidate->setRelation('class', $class);
+
+        return [
+            'arm' => $candidate->effectiveArm(),
+            'inclination' => $candidate->effectiveInclination(),
+        ];
+    }
+
+    private function assertNoDuplicatePlacement(
+        SchoolClass $class, string $name, array $identity, ?int $ignoreId = null): void
+    {
+        if ($identity === []) {
+            return;
+        }
+        $duplicate = Stream::withoutGlobalScope('level_module')
+            ->with('class:id,name,section')
+            ->where('class_id', $class->id)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->get()
+            ->contains(fn (Stream $existing) =>
+                strtolower((string) $existing->effectiveArm()) === strtolower((string) ($identity['arm'] ?? ''))
+                && strtolower((string) $existing->effectiveInclination()) === strtolower((string) ($identity['inclination'] ?? '')));
+        if ($duplicate) {
+            throw ClassException::streamNameExists($name, $class->name);
+        }
     }
 
     /**

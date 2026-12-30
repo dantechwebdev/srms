@@ -21,6 +21,9 @@ class UpdateSubjectRequest extends FormRequest
             if ($level?->code === 'secondary' && ! in_array($this->input('section'), ['junior', 'senior'], true)) {
                 $validator->errors()->add('section', 'Choose Junior or Senior for a Secondary subject.');
             }
+            if ($level && $level->code !== 'secondary' && filled($this->input('inclination'))) {
+                $validator->errors()->add('inclination', 'Inclination applies to Secondary subjects only.');
+            }
             if ($level && $level->code !== 'secondary' && $this->input('section') !== 'general') {
                 $validator->errors()->add('section', 'Nursery and Primary subjects use the General section.');
             }
@@ -36,6 +39,9 @@ class UpdateSubjectRequest extends FormRequest
             'code'          => ['required', 'string', 'max:20', Rule::unique('subjects', 'code')->where(fn ($query) => $query->where('school_level_id', $this->input('school_level_id'))->where('section', $this->input('section')))->whereNull('deleted_at')->ignore($subjectId)],
             'school_level_id' => ['required', 'integer', Rule::in([(int) $this->user()->school_level_id])],
             'section' => ['required', Rule::in(['general', 'junior', 'senior'])],
+            // Secondary catalogue inclination (Science/Arts/Commercial/
+            // General/custom); null = explicit class curriculum only.
+            'inclination' => ['nullable', 'string', 'max:50'],
             'category'      => ['required', Rule::enum(SubjectCategory::class)],
             'description'   => ['nullable', 'string', 'max:500'],
             'is_active'     => ['boolean'],

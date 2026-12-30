@@ -243,17 +243,19 @@ class TeacherAccessService
             return false;
         }
 
-        // Secondary Phase 2: a subject teacher sees a student's profile
-        // only when the student is enrolled in one of their allocated
-        // subjects. Backfill-safe: a student with no enrollment data
-        // yet (legacy) stays visible to their allocated teachers.
-        if ($this->isSecondaryClass((int) $student->class_id)
-            && Schema::hasTable('student_subject_enrollments')) {
-            $enrollments = DB::table('student_subject_enrollments')
-                ->where('student_id', $student->id)->get(['subject_id', 'status']);
-            if ($enrollments->isNotEmpty()) {
-                return $enrollments->contains(fn ($r) => $r->status === 'active'
-                    && in_array((int) $r->subject_id, $allocatedSubjectIds, true));
+        // Secondary (2026-12-30): a subject teacher sees a student's
+        // profile only when an allocated subject is in the student's
+        // class curriculum (subjects are class-derived). A placement
+        // with no curriculum configured yet keeps legacy visibility.
+        if ($this->isSecondaryClass((int) $student->class_id)) {
+            $roster = app(SubjectRosterService::class);
+            $curriculum = $roster->curriculum(
+                (int) $student->class_id, $student->stream_id);
+            if ($curriculum !== []) {
+                $applicable = collect($curriculum)->where('is_offered', true)
+                    ->pluck('subject_id')->all();
+
+                return array_intersect($allocatedSubjectIds, $applicable) !== [];
             }
         }
 
@@ -388,36 +390,56 @@ class TeacherAccessService
     }
 
     /**
-     * Secondary availability guard: if subject availability is
-     * configured for the class, the governing row (stream-specific
-     * wins over class-wide) must be offered. No configuration at all
-     * keeps legacy allocations working (pre-Phase-1 data).
+     * Secondary curriculum guard: the subject must be in the class
+     * placement's curriculum (explicit class config or inclination
+     * inheritance). A class-wide allocation (no stream) is valid
+     * when the subject applies to the level generally or to any of
+     * its placements. No curriculum configured at all keeps legacy
+     * allocations working (hub indicators flag the class).
      */
     public function subjectOfferedForStream(int $classId, int $subjectId, ?int $streamId): bool
     {
-        if (! Schema::hasColumn('class_subjects', 'stream_id')) {
+        $roster = app(SubjectRosterService::class);
+        if (! $roster->isSecondaryClass($classId)) {
+            // Nursery keeps the legacy guard exactly as before.
+            if (! Schema::hasColumn('class_subjects', 'stream_id')) {
+                return true;
+            }
+            $rows = DB::table('class_subjects')
+                ->where('class_id', $classId)->where('subject_id', $subjectId)->get();
+            if ($rows->isEmpty()) {
+                return true;
+            }
+            $governing = null;
+            if ($streamId !== null) {
+                $governing = $rows->first(fn ($r) => (int) ($r->stream_id ?? 0) === $streamId);
+            }
+            $governing ??= $rows->first(fn ($r) => $r->stream_id === null);
+            if (! $governing) {
+                return false;
+            }
+
+            return ! Schema::hasColumn('class_subjects', 'is_offered')
+                || (bool) $governing->is_offered;
+        }
+        if ($roster->subjectApplicable($classId, $streamId, $subjectId)) {
             return true;
         }
-        $rows = DB::table('class_subjects')
-            ->where('class_id', $classId)->where('subject_id', $subjectId)->get();
-        if ($rows->isEmpty()) {
-            return true;
-        }
-        $governing = null;
         if ($streamId !== null) {
-            $governing = $rows->first(fn ($r) => (int) ($r->stream_id ?? 0) === $streamId);
+            return false;
         }
-        $governing ??= $rows->first(fn ($r) => $r->stream_id === null);
-        if (! $governing) {
-            return false; // configured only for another stream's combination
+        foreach (DB::table('streams')->where('class_id', $classId)
+            ->where('is_active', true)->pluck('id') as $placementId) {
+            if ($roster->subjectApplicable($classId, (int) $placementId, $subjectId)) {
+                return true;
+            }
         }
 
-        return ! Schema::hasColumn('class_subjects', 'is_offered')
-            || (bool) $governing->is_offered;
+        return false;
     }
 
     /**
-     * The (subject, stream) combinations this user may enter results for
+     * The (subject, class placement) pairs this user may enter results for
      * in a given class — used to build the teacher's entry-sheet picker so
      * the UI only ever offers what the server would actually accept.
      *

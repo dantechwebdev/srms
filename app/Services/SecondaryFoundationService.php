@@ -14,8 +14,6 @@ use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
-use App\Models\StudentSubjectEnrollment;
-use App\Models\StudentSubjectEnrollmentChange;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
@@ -40,12 +38,19 @@ use Illuminate\Validation\ValidationException;
  *    with eligibility (section + subject), offered-to-stream checks,
  *    coverage-conflict refusal, workload (periods/week) caps and
  *    history-preserving end/replace.
- *  - The catalogue is shared once per module, split junior/senior.
- *    Class availability (class_subjects) may be class-wide
- *    (stream_id null) or stream-specific — the SS combination model —
- *    and carries compulsory/elective requirement.
- *  - Student subject enrollment is explicit per session and validated
- *    against availability for the student's own stream.
+ *  - A class is the academic placement unit: class name (JSS1–SS3) +
+ *    arm (A/B/C/D or custom) + inclination (Science/Arts/Commercial/
+ *    General or custom), carried by the stream record. SS1 may be
+ *    General or specialised — the school decides, nothing hardcodes it.
+ *  - The catalogue is shared once per module, split junior/senior,
+ *    with an optional inclination per subject. A placement inherits
+ *    its inclination's subjects (plus General subjects); explicit
+ *    class_subjects rows are the per-class curriculum override with
+ *    compulsory/optional requirement.
+ *  - Students NEVER select subjects (2026-12-30 correction): their
+ *    subjects are derived from their class placement. Transfer or
+ *    promotion changes the placement and inherits the new curriculum;
+ *    previous results are preserved, never deleted.
  *
  * Session/term/calendar/availability/rollover/admission-number/audit
  * engines are the level-neutral Nursery foundation reused as-is; the
@@ -55,15 +60,31 @@ use Illuminate\Validation\ValidationException;
  */
 class SecondaryFoundationService
 {
-    /** name => [section, level label, default streams] */
+    /** Class names an admin registers placements under, in order. */
+    public const CLASS_NAMES = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
+
+    public const DEFAULT_INCLINATIONS = ['Science', 'Arts', 'Commercial', 'General'];
+
+    public const SUGGESTED_ARMS = ['A', 'B', 'C', 'D'];
+
+    /** name => [section, level label, default placements [name, arm, inclination]] */
     public const SECONDARY_CLASSES = [
-        'JSS1' => ['junior', 'Junior Secondary', ['JSS1A', 'JSS1B']],
-        'JSS2' => ['junior', 'Junior Secondary', ['JSS2A', 'JSS2B']],
-        'JSS3' => ['junior', 'Junior Secondary', ['JSS3A', 'JSS3B']],
-        'SS1' => ['senior', 'Senior Secondary', ['Science', 'Arts', 'Commercial']],
-        'SS2' => ['senior', 'Senior Secondary', ['Science', 'Arts', 'Commercial']],
-        'SS3' => ['senior', 'Senior Secondary', ['Science', 'Arts', 'Commercial']],
+        'JSS1' => ['junior', 'Junior Secondary', [['JSS1A', 'A', 'General'], ['JSS1B', 'B', 'General']]],
+        'JSS2' => ['junior', 'Junior Secondary', [['JSS2A', 'A', 'General'], ['JSS2B', 'B', 'General']]],
+        'JSS3' => ['junior', 'Junior Secondary', [['JSS3A', 'A', 'General'], ['JSS3B', 'B', 'General']]],
+        'SS1' => ['senior', 'Senior Secondary', [['Science', null, 'Science'], ['Arts', null, 'Arts'], ['Commercial', null, 'Commercial']]],
+        'SS2' => ['senior', 'Senior Secondary', [['Science', null, 'Science'], ['Arts', null, 'Arts'], ['Commercial', null, 'Commercial']]],
+        'SS3' => ['senior', 'Senior Secondary', [['Science', null, 'Science'], ['Arts', null, 'Arts'], ['Commercial', null, 'Commercial']]],
     ];
+
+    public static function sectionForClassName(string $name): ?string
+    {
+        return match (strtoupper(trim($name))) {
+            'JSS1', 'JSS2', 'JSS3' => 'junior',
+            'SS1', 'SS2', 'SS3' => 'senior',
+            default => null,
+        };
+    }
 
     public function __construct(
         private readonly NurseryFoundationService $foundation,
@@ -89,12 +110,44 @@ class SecondaryFoundationService
         return ($value === null || $value === '') ? $default : $value;
     }
 
-    /** Configurable combination/workload rules (module settings). */
+    /** Admin-configurable inclination names (custom names included). */
+    public function inclinations(SchoolLevel $level): array
+    {
+        $raw = $this->setting($level, 'secondary_inclinations', null);
+        $list = is_string($raw) ? json_decode($raw, true) : $raw;
+        if (! is_array($list) || $list === []) {
+            return self::DEFAULT_INCLINATIONS;
+        }
+
+        return array_values(array_unique(array_filter(array_map(
+            fn ($v) => trim((string) $v), $list))));
+    }
+
+    /** Remember a custom inclination so it is offered next time. */
+    public function ensureInclination(SchoolLevel $level, ?string $inclination): void
+    {
+        $inclination = trim((string) $inclination);
+        if ($inclination === '') {
+            return;
+        }
+        $list = $this->inclinations($level);
+        if (! collect($list)->contains(
+            fn ($v) => strtolower($v) === strtolower($inclination))) {
+            $list[] = $inclination;
+            app(SettingsService::class)->update(
+                ['secondary_inclinations' => json_encode($list)], $level->id);
+        }
+    }
+
+    /** Configurable curriculum-size/workload rules (module settings). */
     public function rules(SchoolLevel $level): array
     {
         return [
             'min_subjects' => (int) $this->setting($level, 'secondary_min_subjects', 8),
             'max_subjects' => (int) $this->setting($level, 'secondary_max_subjects', 12),
+            'inclinations' => $this->inclinations($level),
+            'suggested_arms' => self::SUGGESTED_ARMS,
+            'class_names' => self::CLASS_NAMES,
             'max_periods_per_week' => (int) $this->setting($level, 'secondary_max_periods_per_week', 30),
             'assessment_total' => (float) $this->setting($level, 'assessment_total', 100),
             'subject_period_attendance' => (string) $this->setting(
@@ -224,10 +277,11 @@ class SecondaryFoundationService
                 ['level' => $label, 'section' => $section, 'capacity' => 40, 'is_active' => true],
             );
             if ($class->wasRecentlyCreated) {
-                foreach ($streams as $streamName) {
+                foreach ($streams as [$streamName, $arm, $inclination]) {
                     Stream::withoutGlobalScope('level_module')->firstOrCreate(
                         ['class_id' => $class->id, 'name' => $streamName],
-                        ['capacity' => 40, 'is_active' => true],
+                        ['arm' => $arm, 'inclination' => $inclination,
+                            'capacity' => 40, 'is_active' => true],
                     );
                 }
             }
@@ -256,7 +310,7 @@ class SecondaryFoundationService
             ]);
         }
         $session = $this->currentSession($level);
-        $capacity = $class->capacity;
+        $availability = null;
         if ($session) {
             $availability = DB::table('class_session_availability')
                 ->where('class_id', $class->id)
@@ -266,17 +320,22 @@ class SecondaryFoundationService
                     'class_id' => "{$class->name} is not available in {$session->name}.",
                 ]);
             }
-            $capacity = $availability->capacity ?? $capacity;
         }
-        $activeInClass = Student::withoutGlobalScope('level_module')
-            ->where('class_id', $class->id)->where('status', StudentStatus::Active->value)
-            ->when($excludeStudentId, fn ($q) => $q->whereKeyNot($excludeStudentId))
-            ->count();
-        if ($capacity && $activeInClass + $additional > $capacity) {
-            throw ValidationException::withMessages([
-                'class_id' => "{$class->name} is at capacity ({$capacity})"
-                    .($session ? " for {$session->name}" : '').'.',
-            ]);
+        // The placement (arm/inclination) capacity binds. The class
+        // capacity binds only a streamless placement, or when the
+        // admin explicitly set a whole-level capacity for the session.
+        $capacity = $availability->capacity ?? ($stream ? null : $class->capacity);
+        if ($capacity) {
+            $activeInClass = Student::withoutGlobalScope('level_module')
+                ->where('class_id', $class->id)->where('status', StudentStatus::Active->value)
+                ->when($excludeStudentId, fn ($q) => $q->whereKeyNot($excludeStudentId))
+                ->count();
+            if ($activeInClass + $additional > $capacity) {
+                throw ValidationException::withMessages([
+                    'class_id' => "{$class->name} is at capacity ({$capacity})"
+                        .($session ? " for {$session->name}" : '').'.',
+                ]);
+            }
         }
         if ($stream && $stream->capacity) {
             $activeInStream = Student::withoutGlobalScope('level_module')
@@ -286,6 +345,91 @@ class SecondaryFoundationService
             if ($activeInStream + $additional > $stream->capacity) {
                 throw ValidationException::withMessages([
                     'stream_id' => "{$class->name} {$stream->name} is at capacity ({$stream->capacity}).",
+                ]);
+            }
+        }
+    }
+
+    // ── Class registration (placement = name + arm + inclination) ─────
+
+    /** Display name for a placement: "Science A", "A", "Gold", "Science". */
+    public static function placementName(?string $arm, ?string $inclination): string
+    {
+        $arm = trim((string) $arm);
+        $inclination = trim((string) $inclination);
+        if ($arm !== '' && $inclination !== ''
+            && strtolower($inclination) !== 'general'
+            && strtolower($arm) !== strtolower($inclination)) {
+            return "{$inclination} {$arm}";
+        }
+
+        return $arm !== '' ? $arm : $inclination;
+    }
+
+    /**
+     * Register one class placement: select the class name
+     * (JSS1–SS3), an arm (A/B/C/D suggested, custom allowed) and an
+     * inclination (Science/Arts/Commercial/General or custom —
+     * custom names join the admin-configured list). SS1 may be
+     * General or specialised; the school decides. A duplicate active
+     * identity (same class + arm + inclination) is refused, so the
+     * same placement cannot be registered twice in a session.
+     */
+    public function registerClassPlacement(
+        SchoolLevel $level, User $user, array $data,
+    ): Stream {
+        $name = strtoupper(trim((string) ($data['name'] ?? '')));
+        $section = self::sectionForClassName($name);
+        if ($section === null) {
+            throw ValidationException::withMessages([
+                'name' => 'Choose a class name: JSS1, JSS2, JSS3, SS1, SS2 or SS3.',
+            ]);
+        }
+        $arm = trim((string) ($data['arm'] ?? '')) ?: null;
+        $inclination = trim((string) ($data['inclination'] ?? '')) ?: 'General';
+        $class = SchoolClass::withoutGlobalScope('level_module')->firstOrCreate(
+            ['school_level_id' => $level->id, 'name' => $name],
+            ['level' => $section === 'junior' ? 'Junior Secondary' : 'Senior Secondary',
+                'section' => $section, 'capacity' => 40, 'is_active' => true],
+        );
+        if (! $class->is_active) {
+            throw ValidationException::withMessages([
+                'name' => "{$name} is archived; reactivate it before registering a class.",
+            ]);
+        }
+        $this->assertNoDuplicatePlacement($class, $arm, $inclination);
+        $this->ensureInclination($level, $inclination);
+        $stream = Stream::withoutGlobalScope('level_module')->create([
+            'class_id' => $class->id,
+            'name' => self::placementName($arm, $inclination),
+            'arm' => $arm,
+            'inclination' => $inclination,
+            'capacity' => $data['capacity'] ?? 40,
+            'is_active' => true,
+        ]);
+        $this->audit($user, 'class.registered', $stream, [
+            'class_id' => $class->id, 'class_name' => $name,
+            'arm' => $arm, 'inclination' => $inclination,
+        ]);
+
+        return $stream->load('class');
+    }
+
+    /** Duplicate active placement identity within one class level. */
+    public function assertNoDuplicatePlacement(
+        SchoolClass $class, ?string $arm, ?string $inclination, ?int $exceptStreamId = null,
+    ): void {
+        $streams = Stream::withoutGlobalScope('level_module')
+            ->where('class_id', $class->id)->where('is_active', true)
+            ->when($exceptStreamId, fn ($q) => $q->whereKeyNot($exceptStreamId))
+            ->with('class:id,name,section')->get();
+        foreach ($streams as $existing) {
+            if (strtolower((string) $existing->effectiveArm()) === strtolower((string) $arm)
+                && strtolower((string) $existing->effectiveInclination())
+                    === strtolower((string) $inclination)) {
+                throw ValidationException::withMessages([
+                    'arm' => "{$class->name} ".self::placementName($arm, $inclination)
+                        .' already exists this session — a class identity cannot be registered twice.',
                 ]);
             }
         }
@@ -341,7 +485,14 @@ class SecondaryFoundationService
             if (! empty($data['stream_id'])) {
                 $stream = Stream::withoutGlobalScope('level_module')->find($data['stream_id']);
                 abort_unless($stream && (int) $stream->class_id === (int) $class->id, 422,
-                    'Choose a stream/arm of this class.');
+                    'Choose an existing class (arm/inclination) of this level.');
+            } elseif (Stream::withoutGlobalScope('level_module')
+                ->where('class_id', $class->id)->where('is_active', true)->exists()) {
+                // The class placement determines arm, inclination and
+                // subjects — it must be selected, never guessed.
+                throw ValidationException::withMessages([
+                    'stream_id' => "Select the existing {$class->name} class (arm/inclination) for this student.",
+                ]);
             }
             if (($data['status'] ?? 'active') === 'active') {
                 $this->assertCapacity($level, $class, $stream);
@@ -398,6 +549,9 @@ class SecondaryFoundationService
             $this->audit($user, 'student.registered', $student, [
                 'admission_number' => $student->admission_number,
                 'class_id' => $class?->id, 'stream_id' => $stream?->id,
+                'arm' => $stream?->effectiveArm(),
+                'inclination' => $stream?->effectiveInclination(),
+                'session_id' => $this->currentSession($level)?->id,
             ]);
 
             return $student->refresh()->load(['class', 'stream', 'guardians']);
@@ -442,20 +596,10 @@ class SecondaryFoundationService
         SchoolLevel $level, User $user, Student $student,
         StudentStatus $status, ?string $reason,
     ): Student {
-        // Level-neutral engine; audit wording stays module-correct via
-        // the entity. Subject enrollments of a leaving student are
-        // completed, never deleted.
-        $updated = $this->classTeacherEngine->setPupilStatus(
+        // Level-neutral engine. Leaving changes status/enrollment
+        // history only — previous subject results are never deleted.
+        return $this->classTeacherEngine->setPupilStatus(
             $level, $user, $student, $status, $reason);
-        if (in_array($status, [StudentStatus::Withdrawn, StudentStatus::Transferred,
-            StudentStatus::Graduated, StudentStatus::Archived], true)
-            && Schema::hasTable('student_subject_enrollments')) {
-            StudentSubjectEnrollment::withoutGlobalScope('level_module')
-                ->where('student_id', $student->id)->where('status', 'active')
-                ->update(['status' => 'completed', 'updated_at' => now()]);
-        }
-
-        return $updated;
     }
 
     /** Class/stream transfer preserving scores and subject history. */
@@ -473,13 +617,14 @@ class SecondaryFoundationService
             $level, $user, $student, $toClass, $toStreamId, $reason);
     }
 
-    // ── Catalogue availability / combinations (C) ───────────────────────
+    // ── Catalogue / class curriculum (C) ────────────────────────────────
 
     /**
-     * Configure one catalogue subject's availability for a class,
-     * optionally one stream only (SS combination), with
-     * compulsory/elective requirement. Section must match the class
-     * (junior subject ↔ JSS class, senior ↔ SS class).
+     * Configure one catalogue subject in a class curriculum,
+     * optionally for one placement only (e.g. SS2 Science A), with
+     * compulsory/optional requirement. Section must match the class
+     * (junior subject ↔ JSS class, senior ↔ SS class). This is the
+     * explicit override on top of inclination inheritance.
      */
     public function configureClassSubject(
         SchoolLevel $level, User $user, SchoolClass $class, Subject $subject, array $data,
@@ -498,8 +643,10 @@ class SecondaryFoundationService
             abort_unless($stream && (int) $stream->class_id === (int) $class->id, 422,
                 'Choose a stream/arm of this class.');
         }
-        $requirement = $data['requirement']
-            ?? ($subject->is_compulsory ? 'compulsory' : 'elective');
+        $requirement = ($data['requirement'] ?? null) === 'elective'
+            ? 'optional'
+            : ($data['requirement']
+                ?? ($subject->is_compulsory ? 'compulsory' : 'optional'));
         $max = $data['max_score'] ?? null;
         $pass = $data['pass_mark'] ?? null;
         if ($max !== null && $pass !== null && (float) $pass > (float) $max) {
@@ -536,260 +683,70 @@ class SecondaryFoundationService
     }
 
     /**
-     * Availability row governing a subject for a class/stream: a
-     * stream-specific row wins over the class-wide row. Null = the
-     * subject is not configured for this class at all.
+     * Curriculum row governing a subject for a class placement:
+     * explicit class_subjects config (placement row wins over
+     * class-wide) or inclination inheritance. Null = the subject is
+     * not in this placement's curriculum.
      */
     public function availabilityFor(int $classId, int $subjectId, ?int $streamId): ?object
     {
-        $rows = DB::table('class_subjects')
-            ->where('class_id', $classId)->where('subject_id', $subjectId)->get();
-        if ($rows->isEmpty()) {
-            return null;
-        }
-        if ($streamId) {
-            $specific = $rows->first(fn ($r) => (int) ($r->stream_id ?? 0) === $streamId);
-            if ($specific) {
-                return $specific;
-            }
-        }
-
-        return $rows->first(fn ($r) => $r->stream_id === null);
+        return app(SubjectRosterService::class)
+            ->classSubjectConfig($classId, $subjectId, $streamId);
     }
 
-    /** Subjects offered to a class/stream (stream row wins), with requirement. */
+    /** Subjects in a class placement's curriculum, with requirement. */
     public function offeredSubjects(SchoolClass $class, ?int $streamId): array
     {
-        $rows = DB::table('class_subjects')
-            ->join('subjects', 'subjects.id', '=', 'class_subjects.subject_id')
-            ->where('class_subjects.class_id', $class->id)
-            ->where('subjects.is_active', true)->whereNull('subjects.deleted_at')
-            ->get(['class_subjects.*', 'subjects.name', 'subjects.code', 'subjects.section']);
-        $bySubject = [];
-        foreach ($rows as $row) {
-            $specificity = $row->stream_id === null ? 0
-                : ((int) $row->stream_id === (int) $streamId ? 1 : -1);
-            if ($specificity < 0) {
-                continue; // another stream's combination subject
-            }
-            if (! isset($bySubject[$row->subject_id])
-                || $specificity > $bySubject[$row->subject_id]['_specificity']) {
-                $bySubject[$row->subject_id] = [
-                    'subject_id' => (int) $row->subject_id, 'name' => $row->name,
-                    'code' => $row->code, 'section' => $row->section,
-                    'is_offered' => (bool) $row->is_offered,
-                    'requirement' => $row->requirement ?? 'elective',
-                    'report_order' => (int) $row->report_order,
-                    'stream_id' => $row->stream_id !== null ? (int) $row->stream_id : null,
-                    '_specificity' => $specificity,
-                ];
-            }
-        }
-
-        return collect($bySubject)->values()
-            ->map(fn ($r) => collect($r)->except('_specificity')->all())
-            ->sortBy('report_order')->values()->all();
+        return app(SubjectRosterService::class)->curriculum($class->id, $streamId);
     }
 
-    // ── Student subject enrollment (C) ──────────────────────────────────
+    // ── Class-derived curriculum status ─────────────────────────────────
 
     /**
-     * Enroll a student in a set of subjects for a session (their
-     * combination). Validates every subject is offered to the
-     * student's class/stream, compulsory subjects are included, and
-     * the total respects the configured maximum. Subjects no longer
-     * in the set are dropped (history kept) unless compulsory.
-     *
-     * @param  int[]  $subjectIds
-     * @return array{enrolled:int, dropped:int, combination:array}
+     * The subjects a student takes, derived from their class
+     * placement — never selected per student. Completeness is a
+     * property of the class curriculum (configured size within the
+     * admin's min/max), so every student in the placement shares it.
      */
-    public function setStudentSubjects(
-        SchoolLevel $level, User $user, Student $student, array $subjectIds,
-        ?AcademicSession $session = null, ?string $reason = null,
-    ): array {
-        $this->assertOwn($level, $student->school_level_id, 'student');
-        abort_unless($student->class_id, 422, 'Place the student in a class before choosing subjects.');
-        $class = SchoolClass::withoutGlobalScope('level_module')->findOrFail($student->class_id);
-        $session ??= $this->currentSession($level);
-        $offered = collect($this->offeredSubjects($class, $student->stream_id))
-            ->where('is_offered', true)->keyBy('subject_id');
-        $subjectIds = array_values(array_unique(array_map('intval', $subjectIds)));
-
-        foreach ($subjectIds as $subjectId) {
-            if (! $offered->has($subjectId)) {
-                $name = Subject::withoutGlobalScope('level_module')
-                    ->whereKey($subjectId)->value('name') ?? 'That subject';
-                throw ValidationException::withMessages([
-                    'subject_ids' => "{$name} is not offered to {$class->name}"
-                        .($student->stream_id ? ' for this stream' : '').'.',
-                ]);
-            }
-        }
-        $compulsory = $offered->where('requirement', 'compulsory')->keys()
-            ->map(fn ($id) => (int) $id)->all();
-        $missingCompulsory = array_diff($compulsory, $subjectIds);
-        if ($missingCompulsory !== []) {
-            $names = $offered->only($missingCompulsory)->pluck('name')->implode(', ');
-            throw ValidationException::withMessages([
-                'subject_ids' => "Compulsory subject(s) missing from this student's combination: {$names}.",
-            ]);
-        }
-        $rules = $this->rules($level);
-        if (count($subjectIds) > $rules['max_subjects']) {
-            throw ValidationException::withMessages([
-                'subject_ids' => "A student may take at most {$rules['max_subjects']} subjects ("
-                    .count($subjectIds).' chosen). Adjust the limit in Secondary settings if this school allows more.',
-            ]);
-        }
-
-        return DB::transaction(function () use ($level, $user, $student, $class, $session, $subjectIds, $offered, $reason) {
-            $existing = StudentSubjectEnrollment::withoutGlobalScope('level_module')
-                ->where('student_id', $student->id)
-                ->when($session, fn ($q) => $q->where('academic_session_id', $session->id),
-                    fn ($q) => $q->whereNull('academic_session_id'))
-                ->get()->keyBy('subject_id');
-            $enrolled = 0;
-            $dropped = 0;
-            foreach ($subjectIds as $subjectId) {
-                $requirement = $offered[$subjectId]['requirement'];
-                $row = $existing->get($subjectId);
-                if (! $row) {
-                    $row = StudentSubjectEnrollment::withoutGlobalScope('level_module')->create([
-                        'school_level_id' => $level->id,
-                        'student_id' => $student->id,
-                        'subject_id' => $subjectId,
-                        'class_id' => $class->id,
-                        'stream_id' => $student->stream_id,
-                        'academic_session_id' => $session?->id,
-                        'requirement' => $requirement,
-                        'status' => 'active',
-                        'enrolled_on' => today()->toDateString(),
-                        'enrolled_by' => $user->id,
-                    ]);
-                    $this->recordSubjectChange($row, 'enrolled', null,
-                        ['requirement' => $requirement], $reason, $user);
-                    $enrolled++;
-                } elseif ($row->status !== 'active') {
-                    $previous = ['status' => $row->status, 'requirement' => $row->requirement];
-                    $row->update([
-                        'status' => 'active', 'requirement' => $requirement,
-                        'class_id' => $class->id, 'stream_id' => $student->stream_id,
-                        'dropped_on' => null, 'drop_reason' => null,
-                    ]);
-                    $this->recordSubjectChange($row, 'reinstated', $previous,
-                        ['status' => 'active', 'requirement' => $requirement], $reason, $user);
-                    $enrolled++;
-                } elseif ($row->requirement !== $requirement) {
-                    $previous = ['requirement' => $row->requirement];
-                    $row->update(['requirement' => $requirement]);
-                    $this->recordSubjectChange($row, 'requirement_changed', $previous,
-                        ['requirement' => $requirement], $reason, $user);
-                }
-            }
-            foreach ($existing as $subjectId => $row) {
-                if ($row->status === 'active' && ! in_array((int) $subjectId, $subjectIds, true)) {
-                    $row->update([
-                        'status' => 'dropped', 'dropped_on' => today()->toDateString(),
-                        'drop_reason' => $reason,
-                    ]);
-                    $this->recordSubjectChange($row, 'dropped',
-                        ['status' => 'active'], ['status' => 'dropped'], $reason, $user);
-                    $dropped++;
-                }
-            }
-            $this->audit($user, 'student.subjects_set', $student, [
-                'session_id' => $session?->id, 'subject_ids' => $subjectIds,
-                'enrolled' => $enrolled, 'dropped' => $dropped, 'reason' => $reason,
-            ]);
-
-            return [
-                'enrolled' => $enrolled, 'dropped' => $dropped,
-                'combination' => $this->combinationStatus($level, $student, $session),
-            ];
-        });
-    }
-
-    /** Drop one elective subject; compulsory subjects cannot be dropped. */
-    public function dropStudentSubject(
-        SchoolLevel $level, User $user, StudentSubjectEnrollment $enrollment, ?string $reason,
-    ): StudentSubjectEnrollment {
-        $this->assertOwn($level, $enrollment->school_level_id, 'subject enrollment');
-        if ($enrollment->requirement === 'compulsory' && $enrollment->status === 'active') {
-            throw ValidationException::withMessages([
-                'subject_id' => 'This is a compulsory subject for the student\'s class/stream and cannot be dropped. Change the class/stream availability first if the school no longer requires it.',
-            ]);
-        }
-        $enrollment->update([
-            'status' => 'dropped', 'dropped_on' => today()->toDateString(),
-            'drop_reason' => $reason,
-        ]);
-        $this->recordSubjectChange($enrollment, 'dropped',
-            ['status' => 'active'], ['status' => 'dropped'], $reason, $user);
-        $this->audit($user, 'student.subject_dropped', $enrollment->student, [
-            'subject_id' => $enrollment->subject_id, 'reason' => $reason,
-        ]);
-
-        return $enrollment->refresh();
-    }
-
-    private function recordSubjectChange(
-        StudentSubjectEnrollment $enrollment, string $action,
-        ?array $previous, ?array $new, ?string $reason, User $user,
-    ): void {
-        StudentSubjectEnrollmentChange::create([
-            'student_subject_enrollment_id' => $enrollment->id,
-            'action' => $action,
-            'previous_values' => $previous,
-            'new_values' => $new,
-            'reason' => $reason,
-            'changed_by' => $user->id,
-        ]);
-    }
-
-    /**
-     * Combination completeness for one student: compulsory coverage,
-     * total vs configured min/max, subjects no longer offered.
-     */
-    public function combinationStatus(
+    public function curriculumStatus(
         SchoolLevel $level, Student $student, ?AcademicSession $session = null,
     ): array {
-        $session ??= $this->currentSession($level);
-        $active = StudentSubjectEnrollment::withoutGlobalScope('level_module')
-            ->where('student_id', $student->id)->where('status', 'active')
-            ->when($session, fn ($q) => $q->where('academic_session_id', $session->id))
-            ->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
         $class = $student->class_id
             ? SchoolClass::withoutGlobalScope('level_module')->find($student->class_id) : null;
+        $stream = $student->stream_id
+            ? Stream::withoutGlobalScope('level_module')
+                ->with('class:id,name,section')->find($student->stream_id) : null;
         $offered = $class
             ? collect($this->offeredSubjects($class, $student->stream_id))
-                ->where('is_offered', true)->keyBy('subject_id')
+                ->where('is_offered', true)->values()
             : collect();
-        $compulsory = $offered->where('requirement', 'compulsory')->keys()
-            ->map(fn ($id) => (int) $id)->all();
+        $compulsory = $offered->where('requirement', 'compulsory');
         $rules = $this->rules($level);
         $problems = [];
-        $missing = array_diff($compulsory, $active);
-        if ($missing !== []) {
-            $problems[] = 'Missing compulsory: '
-                .$offered->only($missing)->pluck('name')->implode(', ');
+        if ($class && $offered->isEmpty()) {
+            $problems[] = "No subjects are configured for {$class->name}"
+                .($stream ? " {$stream->name}" : '').' yet';
+        } elseif ($offered->count() < $rules['min_subjects']) {
+            $problems[] = "Class curriculum has {$offered->count()} subject(s); minimum is {$rules['min_subjects']}";
         }
-        if (count($active) < $rules['min_subjects']) {
-            $problems[] = count($active)." subject(s) chosen; minimum is {$rules['min_subjects']}";
-        }
-        if (count($active) > $rules['max_subjects']) {
-            $problems[] = count($active)." subject(s) chosen; maximum is {$rules['max_subjects']}";
-        }
-        $stale = array_diff($active, $offered->keys()->map(fn ($id) => (int) $id)->all());
-        if ($stale !== []) {
-            $problems[] = 'Enrolled in subject(s) no longer offered to this class/stream';
+        if ($offered->count() > $rules['max_subjects']) {
+            $problems[] = "Class curriculum has {$offered->count()} subject(s); maximum is {$rules['max_subjects']}";
         }
 
         return [
             'student_id' => $student->id,
-            'subject_ids' => $active,
-            'total' => count($active),
-            'compulsory_total' => count($compulsory),
-            'elective_total' => count(array_diff($active, $compulsory)),
+            'class_id' => $class?->id,
+            'class_name' => $class?->name,
+            'stream_id' => $stream?->id,
+            'arm' => $stream?->effectiveArm(),
+            'inclination' => $stream?->effectiveInclination(),
+            'session_id' => ($session ?? $this->currentSession($level))?->id,
+            'subject_ids' => $offered->pluck('subject_id')
+                ->map(fn ($id) => (int) $id)->all(),
+            'subjects' => $offered->all(),
+            'total' => $offered->count(),
+            'compulsory_total' => $compulsory->count(),
+            'optional_total' => $offered->count() - $compulsory->count(),
             'complete' => $problems === [],
             'problems' => $problems,
         ];
@@ -850,11 +807,23 @@ class SecondaryFoundationService
             abort_unless($termOk, 422, 'The selected term does not belong to this session.');
         }
         $availability = $this->availabilityFor($class->id, $subject->id, $streamId);
+        if ($streamId === null && (! $availability || ! $availability->is_offered)) {
+            // Class-wide allocation: valid when the subject is in any
+            // placement's curriculum (e.g. inherited by inclination).
+            foreach (Stream::withoutGlobalScope('level_module')
+                ->where('class_id', $class->id)->where('is_active', true)->pluck('id') as $pid) {
+                $row = $this->availabilityFor($class->id, $subject->id, (int) $pid);
+                if ($row && $row->is_offered) {
+                    $availability = $row;
+                    break;
+                }
+            }
+        }
         if (! $availability || ! $availability->is_offered) {
             throw ValidationException::withMessages([
                 'subject_id' => "{$subject->name} is not offered to {$class->name}"
                     .($streamId ? ' for this stream' : '')
-                    .'. Configure class/stream subject availability first.',
+                    .'. Add it to the class curriculum (or tag it with the class inclination) first.',
             ]);
         }
         // Eligibility: active, section (junior/senior) and subject.
@@ -1164,16 +1133,22 @@ class SecondaryFoundationService
             }
         }
 
-        // Incomplete student combinations (active students only).
-        $incompleteCombinations = 0;
-        if (Schema::hasTable('student_subject_enrollments')) {
-            $students = Student::withoutGlobalScope('level_module')
-                ->where('school_level_id', $level->id)
-                ->where('status', StudentStatus::Active->value)
-                ->whereNotNull('class_id')->get(['id', 'class_id', 'stream_id', 'school_level_id']);
-            foreach ($students as $student) {
-                if (! $this->combinationStatus($level, $student, $session)['complete']) {
-                    $incompleteCombinations++;
+        // Placements whose class curriculum is outside the configured
+        // size (subjects are class-derived, so this is per class, not
+        // per student).
+        $incompleteCurricula = [];
+        foreach ($classes as $class) {
+            $classStreams = $streams->get($class->id, collect());
+            $scopes = $classStreams->isEmpty()
+                ? [[null, $class->name]]
+                : $classStreams->map(fn ($st) => [$st->id, "{$class->name} {$st->name}"])->all();
+            foreach ($scopes as [$streamId, $label]) {
+                $count = collect($this->offeredSubjects($class, $streamId))
+                    ->where('is_offered', true)->count();
+                $rules = $this->rules($level);
+                if ($count > 0 && ($count < $rules['min_subjects']
+                    || $count > $rules['max_subjects'])) {
+                    $incompleteCurricula[] = "{$label} ({$count} subjects)";
                 }
             }
         }
@@ -1192,7 +1167,7 @@ class SecondaryFoundationService
             'classes_without_offered_subjects' => $withoutSubjects,
             'subjects_without_subject_teacher' => array_values(array_unique($withoutSubjectTeacher)),
             'subjects_without_curriculum_topics' => array_values(array_unique($subjectsWithoutTopics)),
-            'students_with_incomplete_combination' => $incompleteCombinations,
+            'classes_with_incomplete_curriculum' => $incompleteCurricula,
             'teachers_over_workload_cap' => $overloaded,
         ];
     }
@@ -1226,7 +1201,10 @@ class SecondaryFoundationService
                 'subjects_offered' => collect($this->offeredSubjects($class, null))
                     ->where('is_offered', true)->count(),
                 'streams' => $streams->where('class_id', $class->id)->map(fn ($s) => [
-                    'id' => $s->id, 'name' => $s->name, 'capacity' => $s->capacity,
+                    'id' => $s->id, 'name' => $s->name,
+                    'arm' => $s->effectiveArm(),
+                    'inclination' => $s->effectiveInclination(),
+                    'capacity' => $s->capacity,
                     'is_active' => (bool) $s->is_active,
                     'students' => Student::withoutGlobalScope('level_module')
                         ->where('stream_id', $s->id)->where('status', 'active')->count(),
@@ -1234,6 +1212,8 @@ class SecondaryFoundationService
                         ->where('is_offered', true)->count(),
                     'compulsory' => collect($this->offeredSubjects($class, $s->id))
                         ->where('is_offered', true)->where('requirement', 'compulsory')->count(),
+                    'curriculum' => collect($this->offeredSubjects($class, $s->id))
+                        ->where('is_offered', true)->values()->all(),
                 ])->values()->all(),
                 'class_teachers' => $teachers->where('class_id', $class->id)->map(fn ($t) => [
                     'teacher_id' => $t->teacher_id,

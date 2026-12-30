@@ -282,6 +282,7 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
             Route::put('/events/{event}', [SecondaryAdminController::class, 'updateEvent'])->name('events.update');
             Route::delete('/events/{event}', [SecondaryAdminController::class, 'destroyEvent'])->name('events.destroy');
             Route::post('/classes/ensure', [SecondaryAdminController::class, 'ensureClasses'])->name('classes.ensure');
+            Route::post('/classes/register', [SecondaryAdminController::class, 'registerClass'])->name('classes.register');
             Route::post('/classes', [SecondaryAdminController::class, 'storeClass'])->name('classes.store');
             Route::put('/classes/{class}', [SecondaryAdminController::class, 'updateClass'])->name('classes.update');
             Route::post('/classes/{class}/streams', [SecondaryAdminController::class, 'storeStream'])->name('classes.streams.store');
@@ -291,8 +292,6 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
             Route::post('/students', [SecondaryAdminController::class, 'registerStudent'])->name('students.store');
             Route::post('/students/{student}/status', [SecondaryAdminController::class, 'studentStatus'])->name('students.status');
             Route::post('/students/{student}/transfer', [SecondaryAdminController::class, 'studentTransfer'])->name('students.transfer');
-            Route::post('/students/{student}/subjects', [SecondaryAdminController::class, 'setStudentSubjects'])->name('students.subjects');
-            Route::post('/subject-enrollments/{enrollment}/drop', [SecondaryAdminController::class, 'dropStudentSubject'])->name('subject-enrollments.drop');
             Route::post('/rollover', [SecondaryAdminController::class, 'rollover'])->name('rollover');
             Route::post('/subjects', [SecondaryAdminController::class, 'storeSubject'])->name('subjects.store');
             Route::post('/classes/{class}/subject-config', [SecondaryAdminController::class, 'configureClassSubject'])->name('classes.subject-config');

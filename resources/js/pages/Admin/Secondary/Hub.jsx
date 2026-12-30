@@ -21,7 +21,7 @@ function Section({ title, children, hint }) {
 export default function SecondaryHub(props) {
     const { indicators = {}, rules = {}, sessions = [], events = [], classes = [], streams = [],
         teachers = [], subjects = [], curriculum = [], classTeacherAllocations = [],
-        subjectAllocations = [], students = [], subjectEnrollments = [],
+        subjectAllocations = [], students = [],
         transitions = [], auditLogs = [], settings = {},
         assessmentComponents = [], examSessions = [], resultSubmissions = [],
         reportPins = [], announcements = [], progressionRules = {}, progressionHistory = null } = props
@@ -29,8 +29,8 @@ export default function SecondaryHub(props) {
     const sessionForm = useForm({ name: '', start_year: new Date().getFullYear(), end_year: new Date().getFullYear() + 1, start_date: '', end_date: '', activate: false })
     const termForm = useForm({ academic_session_id: sessions[0]?.id ?? '', name: 'First Term', sequence: 1, start_date: '', end_date: '', resumption_date: '', assessment_start_date: '', assessment_end_date: '', result_publication_date: '', activate: false })
     const eventForm = useForm({ title: '', category: 'holiday', starts_on: '', ends_on: '', is_school_closed: true, visibility: 'all', is_published: true, description: '', target_class_id: '', target_stream_id: '' })
-    const classForm = useForm({ name: '', section: 'junior', capacity: 40 })
-    const streamForm = useForm({ class_id: classes[0]?.id ?? '', name: '', capacity: '' })
+    const inclinations = settings.secondary_inclinations ?? rules.inclinations ?? ['Science', 'Arts', 'Commercial', 'General']
+    const classForm = useForm({ name: 'SS1', arm: 'A', custom_arm: '', inclination: 'Science', custom_inclination: '', capacity: 40 })
     const studentForm = useForm({
         first_name: '', last_name: '', middle_name: '', date_of_birth: '', gender: 'female',
         admission_date: '', class_id: classes[0]?.id ?? '', stream_id: '',
@@ -38,8 +38,8 @@ export default function SecondaryHub(props) {
         address: '', nationality: 'Nigerian', state_of_origin: '', previous_school: '',
         confirm_duplicate: false, photo: null,
     })
-    const subjectForm = useForm({ name: '', code: '', section: 'junior', category: 'core', is_compulsory: false, pass_mark: 40, max_mark: 100 })
-    const configForm = useForm({ class_id: classes[0]?.id ?? '', subject_id: subjects[0]?.id ?? '', stream_id: '', requirement: 'elective', is_offered: true, report_order: 1, max_score: '', pass_mark: '', scheme_of_work: '' })
+    const subjectForm = useForm({ name: '', code: '', section: 'senior', inclination: '', custom_inclination: '', category: 'core', is_compulsory: false, pass_mark: 40, max_mark: 100 })
+    const configForm = useForm({ class_id: classes[0]?.id ?? '', subject_id: subjects[0]?.id ?? '', stream_id: '', requirement: 'optional', is_offered: true, report_order: 1, max_score: '', pass_mark: '', scheme_of_work: '' })
     const topicForm = useForm({ subject_id: subjects[0]?.id ?? '', class_id: '', parent_id: '', term_id: '', title: '', objectives: '', resources: '', sequence: 1 })
     const allocForm = useForm({ teacher_id: '', class_id: classes[0]?.id ?? '', subject_id: subjects[0]?.id ?? '', stream_id: '', periods_per_week: 4, force: false })
     const settingsForm = useForm({
@@ -54,6 +54,7 @@ export default function SecondaryHub(props) {
         secondary_promotion_conditional_min_average: progressionRules.conditional_min_average ?? 35,
         secondary_promotion_min_subjects_passed: progressionRules.min_subjects_passed ?? 5,
         secondary_promotion_require_compulsory_pass: !!progressionRules.require_compulsory_pass,
+        secondary_inclinations_text: (settings.secondary_inclinations ?? inclinations).join(', '),
     })
     const announcementForm = useForm({ title: '', body: '', audience: 'students', status: 'published', target_class_id: '', target_stream_id: '', expires_at: '' })
     const [progClass, setProgClass] = useState('')
@@ -72,7 +73,7 @@ export default function SecondaryHub(props) {
         setProgPreview(data)
         const initial = {}
         for (const row of data.rows) {
-            initial[row.student_id] = { decision: row.recommendation, to_stream_id: '', subject_ids: [], reason: '' }
+            initial[row.student_id] = { decision: row.recommendation, to_stream_id: '', reason: '' }
         }
         setProgDecisions(initial)
     }
@@ -81,8 +82,8 @@ export default function SecondaryHub(props) {
     const componentForm = useForm({ name: '', code: '', kind: 'ca', max_score: 10, sequence: 1, is_active: true })
     const [lifecycleReason, setLifecycleReason] = useState({})
     const [classTeacherAlloc, setClassTeacherAlloc] = useState({})
-    const [combinationStudent, setCombinationStudent] = useState('')
-    const [combinationSubjects, setCombinationSubjects] = useState([])
+    const [curriculumStudent, setCurriculumStudent] = useState('')
+    const [transferPlacement, setTransferPlacement] = useState('')
     const [eligibility, setEligibility] = useState({})
     const activeTeachers = teachers.filter(t => t.status === 'active')
     const className = id => classes.find(c => c.id === id)?.name ?? ''
@@ -91,15 +92,18 @@ export default function SecondaryHub(props) {
     const teacherName = id => { const t = teachers.find(x => x.id === id); return t ? `${t.first_name} ${t.last_name}` : '' }
 
     const tabs = [['overview', 'Overview'], ['calendar', 'Sessions, Terms & Events'],
-        ['classes', 'Classes & Class Teachers'], ['students', 'Students & Combinations'],
+        ['classes', 'Classes & Class Teachers'], ['students', 'Students & Curricula'],
         ['subjects', 'Subjects & Curriculum'], ['teachers', 'Subject Teachers & Workload'],
         ['assessment', 'Assessment & Results'], ['progression', 'Progression & Announcements'],
         ['reports', 'Reports, Settings & Audit']]
 
-    // Offered subjects for a class/stream: stream-specific config wins
-    // over class-wide config (SS combinations).
+    // Class curriculum for a placement, resolved server-side
+    // (explicit class config + inclination inheritance). Students
+    // inherit these subjects; they are never selected per student.
     const offeredFor = (classId, streamId) => {
         const cls = classes.find(c => String(c.id) === String(classId))
+        const placement = (cls?.stats?.streams ?? []).find(st => String(st.id) === String(streamId))
+        if (placement?.curriculum) return placement.curriculum
         if (!cls) return []
         const bySubject = {}
         for (const row of cls.subject_config ?? []) {
@@ -113,17 +117,13 @@ export default function SecondaryHub(props) {
         return Object.values(bySubject).filter(r => r.is_offered)
             .sort((a, b) => a.report_order - b.report_order)
     }
-    const combinationTarget = students.find(s => String(s.id) === String(combinationStudent))
-    const combinationOffered = useMemo(
-        () => combinationTarget ? offeredFor(combinationTarget.class_id, combinationTarget.stream_id) : [],
-        [combinationStudent, classes])
-
-    const pickCombinationStudent = id => {
-        setCombinationStudent(id)
-        setCombinationSubjects(subjectEnrollments
-            .filter(e => String(e.student_id) === String(id) && e.status === 'active')
-            .map(e => e.subject_id))
-    }
+    const curriculumTarget = students.find(st => String(st.id) === String(curriculumStudent))
+    const placements = classes.filter(c => c.is_active).flatMap(c =>
+        streams.filter(st => st.class_id === c.id && st.is_active)
+            .map(st => ({ ...st, class_name: c.name, section: c.section })))
+    const placementLabel = st => `${st.class_name} ${st.name}${st.inclination ? ` · ${st.inclination}` : ''}${st.arm ? ` · arm ${st.arm}` : ''}`
+    const selectedPlacement = placements.find(st => String(st.id) === String(studentForm.data.stream_id))
+    const currentSession = sessions.find(x => x.id === props.currentSessionId)
 
     return (
         <>
@@ -152,7 +152,7 @@ export default function SecondaryHub(props) {
                     </div>
 
                     {tab === 'overview' && (<>
-                        <Section title="Needs attention" hint={`Combination rules: ${rules.min_subjects ?? 8}–${rules.max_subjects ?? 12} subjects per student · workload cap ${rules.max_periods_per_week ?? 30} periods/week.`}>
+                        <Section title="Needs attention" hint={`Class curriculum: ${rules.min_subjects ?? 8}–${rules.max_subjects ?? 12} subjects per class · workload cap ${rules.max_periods_per_week ?? 30} periods/week. Students inherit subjects from their class.`}>
                             <ul className="space-y-1.5 text-sm">
                                 <li className={indicators.streams_without_class_teacher?.length ? 'text-amber-700 font-medium' : 'text-slate-600'}>
                                     Streams without a class teacher: {indicators.streams_without_class_teacher?.join(', ') || 'none'}
@@ -163,15 +163,15 @@ export default function SecondaryHub(props) {
                                 </li>
                                 <li>Classes without offered subjects: {indicators.classes_without_offered_subjects?.join(', ') || 'none'}</li>
                                 <li>Subjects without curriculum topics: {indicators.subjects_without_curriculum_topics?.slice(0, 6).join(', ') || 'none'}</li>
-                                <li className={indicators.students_with_incomplete_combination ? 'text-amber-700 font-medium' : 'text-slate-600'}>
-                                    Students with an incomplete subject combination: {indicators.students_with_incomplete_combination ?? 0}
+                                <li className={indicators.classes_with_incomplete_curriculum?.length ? 'text-amber-700 font-medium' : 'text-slate-600'}>
+                                    Classes with curriculum outside the configured size: {indicators.classes_with_incomplete_curriculum?.join(', ') || 'none'}
                                 </li>
                                 <li>Teachers over the workload cap: {indicators.teachers_over_workload_cap?.join(', ') || 'none'}</li>
                             </ul>
                         </Section>
                         <Section title="Classes" hint="Live population, offered subjects and class teachers per class/stream.">
                             <div className="overflow-x-auto"><table className="table">
-                                <thead><tr><th>Class</th><th>Section</th><th>Students</th><th>Boys / Girls</th><th>Subjects offered</th><th>Streams</th><th>Class teacher(s)</th></tr></thead>
+                                <thead><tr><th>Class</th><th>Section</th><th>Students</th><th>Boys / Girls</th><th>Subjects offered</th><th>Classes (arm · inclination)</th><th>Class teacher(s)</th></tr></thead>
                                 <tbody>{classes.map(c => (
                                     <tr key={c.id} className={c.is_active ? '' : 'opacity-50'}>
                                         <td>{c.name}{c.is_active ? '' : ' (archived)'}</td>
@@ -179,7 +179,7 @@ export default function SecondaryHub(props) {
                                         <td>{c.stats?.students ?? 0}{c.capacity ? ` / ${c.capacity}` : ''}</td>
                                         <td>{c.stats?.boys ?? 0} / {c.stats?.girls ?? 0}</td>
                                         <td>{c.stats?.subjects_offered ?? 0}</td>
-                                        <td>{(c.stats?.streams ?? []).map(s => `${s.name} (${s.students})`).join(', ') || '—'}</td>
+                                        <td>{(c.stats?.streams ?? []).map(s => `${s.name}${s.inclination ? ` · ${s.inclination}` : ''}${s.arm ? ` · arm ${s.arm}` : ''} (${s.students})`).join(', ') || '—'}</td>
                                         <td>{c.stats?.class_teachers?.length
                                             ? c.stats.class_teachers.map(t => `${t.name}${t.stream_id ? ` (${streamName(t.stream_id)})` : ''}`).join(', ')
                                             : <span className="text-amber-700 font-medium">None appointed</span>}</td>
@@ -275,28 +275,39 @@ export default function SecondaryHub(props) {
                     </>)}
 
                     {tab === 'classes' && (<>
-                        <Section title="Classes & streams" hint="JSS1–3 and SS1–3 are defaults, not hardcoded: add, rename or archive classes; JSS arms and SS streams (Science/Arts/Commercial or your own) are editable.">
-                            <button className="btn-secondary btn-sm" onClick={() => post('/admin/secondary/classes/ensure')}>Ensure JSS1–SS3</button>
-                            <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={e => { e.preventDefault(); classForm.post('/admin/secondary/classes', { preserveScroll: true }) }}>
-                                <Field label="New class name"><Input value={classForm.data.name} onChange={e => classForm.setData('name', e.target.value)} placeholder="JSS1" /></Field>
-                                <Field label="Section"><Select value={classForm.data.section} onChange={e => classForm.setData('section', e.target.value)}>
-                                    <option value="junior">Junior (JSS)</option><option value="senior">Senior (SS)</option></Select></Field>
+                        <Section title="Register a class" hint="A class is the placement unit: choose the class name, an arm (A/B/C/D suggested, or custom like Gold or Blue) and an inclination (Science, Arts, Commercial, General, or custom). SS1 may be General or specialised — your school decides. Students placed in the class inherit its curriculum.">
+                            <button className="btn-secondary btn-sm" onClick={() => post('/admin/secondary/classes/ensure')}>Ensure JSS1–SS3 defaults</button>
+                            <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={e => {
+                                e.preventDefault()
+                                post('/admin/secondary/classes/register', {
+                                    name: classForm.data.name,
+                                    arm: classForm.data.arm === 'custom' ? classForm.data.custom_arm : classForm.data.arm,
+                                    inclination: classForm.data.inclination === 'custom' ? classForm.data.custom_inclination : classForm.data.inclination,
+                                    capacity: classForm.data.capacity || null,
+                                })
+                            }}>
+                                <Field label="Class name"><Select value={classForm.data.name} onChange={e => classForm.setData('name', e.target.value)}>
+                                    {['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'].map(n => <option key={n} value={n}>{n}</option>)}</Select></Field>
+                                <Field label="Arm"><Select value={classForm.data.arm} onChange={e => classForm.setData('arm', e.target.value)}>
+                                    {['A', 'B', 'C', 'D'].map(a => <option key={a} value={a}>{a}</option>)}
+                                    <option value="">No arm</option>
+                                    <option value="custom">Custom arm…</option></Select></Field>
+                                {classForm.data.arm === 'custom' && (
+                                    <Field label="Custom arm"><Input value={classForm.data.custom_arm} onChange={e => classForm.setData('custom_arm', e.target.value)} placeholder="Gold, Blue, Science A" /></Field>)}
+                                <Field label="Inclination"><Select value={classForm.data.inclination} onChange={e => classForm.setData('inclination', e.target.value)}>
+                                    {inclinations.map(i => <option key={i} value={i}>{i}</option>)}
+                                    <option value="custom">Custom inclination…</option></Select></Field>
+                                {classForm.data.inclination === 'custom' && (
+                                    <Field label="Custom inclination"><Input value={classForm.data.custom_inclination} onChange={e => classForm.setData('custom_inclination', e.target.value)} placeholder="e.g. Technical" /></Field>)}
                                 <Field label="Capacity"><Input type="number" value={classForm.data.capacity} onChange={e => classForm.setData('capacity', e.target.value)} /></Field>
-                                <button className="btn-primary btn-sm w-fit self-end" disabled={classForm.processing}>Add class</button>
-                            </form>
-                            <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={e => { e.preventDefault(); post(`/admin/secondary/classes/${streamForm.data.class_id}/streams`, { name: streamForm.data.name, capacity: streamForm.data.capacity || null }) }}>
-                                <Field label="Class"><Select value={streamForm.data.class_id} onChange={e => streamForm.setData('class_id', e.target.value)}>
-                                    {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-                                <Field label="Stream / arm"><Input value={streamForm.data.name} onChange={e => streamForm.setData('name', e.target.value)} placeholder="Science or JSS1A" /></Field>
-                                <Field label="Capacity"><Input type="number" value={streamForm.data.capacity} onChange={e => streamForm.setData('capacity', e.target.value)} /></Field>
-                                <button className="btn-primary btn-sm w-fit self-end">Add stream</button>
+                                <button className="btn-primary btn-sm w-fit self-end" disabled={classForm.processing}>Register class</button>
                             </form>
                             <ul className="mt-4 space-y-2 text-sm">{classes.map(c => (
                                 <li key={c.id} className="flex flex-wrap items-center gap-2">
                                     <strong>{c.name}</strong><span className="badge-gray">{sectionLabel(c.section)}</span>
-                                    <span className="text-slate-500">{c.stats?.students ?? 0} student(s) · capacity {c.capacity ?? '—'} · streams: {(c.stats?.streams ?? []).map(s => `${s.name} (${s.students}/${s.capacity ?? '—'})`).join(', ') || 'none'}</span>
+                                    <span className="text-slate-500">{c.stats?.students ?? 0} student(s) · classes: {(c.stats?.streams ?? []).map(s => `${s.name}${s.inclination ? ` · ${s.inclination}` : ''}${s.arm ? ` · arm ${s.arm}` : ''} (${s.students}/${s.capacity ?? '—'}, ${s.subjects_offered} subjects)`).join(', ') || 'none registered'}</span>
                                     <button className="btn-ghost btn-sm" onClick={() => router.put(`/admin/secondary/classes/${c.id}`, { is_active: !c.is_active }, { preserveScroll: true })}>
-                                        {c.is_active ? 'Archive' : 'Reactivate'}
+                                        {c.is_active ? 'Archive level' : 'Reactivate level'}
                                     </button>
                                     <a className="btn-ghost btn-sm" href={`/admin/secondary/report?type=students&class_id=${c.id}`}>Export students CSV</a>
                                 </li>))}</ul>
@@ -337,7 +348,7 @@ export default function SecondaryHub(props) {
                     </>)}
 
                     {tab === 'students' && (<>
-                        <Section title="Register a student" hint="Issues the next SEC admission number (configurable in Settings), links the guardian record, checks class/stream capacity and writes enrollment history.">
+                        <Section title="Register a student" hint="Select an existing class; arm, inclination, session and subjects are derived from it. Issues the next SEC admission number, links the guardian record, checks capacity and writes enrollment history.">
                             <form className="grid gap-3 sm:grid-cols-3" onSubmit={e => {
                                 e.preventDefault()
                                 studentForm.post('/admin/secondary/students', { preserveScroll: true, forceFormData: true })
@@ -349,11 +360,24 @@ export default function SecondaryHub(props) {
                                 <Field label="Gender"><Select value={studentForm.data.gender} onChange={e => studentForm.setData('gender', e.target.value)}>
                                     <option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></Select></Field>
                                 <Field label="Admission date"><Input type="date" value={studentForm.data.admission_date} onChange={e => studentForm.setData('admission_date', e.target.value)} /></Field>
-                                <Field label="Class"><Select value={studentForm.data.class_id} onChange={e => studentForm.setData({ ...studentForm.data, class_id: e.target.value, stream_id: '' })}>
-                                    {classes.filter(c => c.is_active).map(c => <option key={c.id} value={c.id}>{c.name} ({sectionLabel(c.section)})</option>)}</Select></Field>
-                                <Field label="Stream / arm"><Select value={studentForm.data.stream_id} onChange={e => studentForm.setData('stream_id', e.target.value)}>
-                                    <option value="">No stream</option>
-                                    {streams.filter(s => String(s.class_id) === String(studentForm.data.class_id) && s.is_active).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
+                                <Field label="Existing class (arm · inclination)" error={studentForm.errors.stream_id}><Select value={studentForm.data.stream_id} onChange={e => {
+                                    const st = placements.find(x => String(x.id) === String(e.target.value))
+                                    studentForm.setData({ ...studentForm.data, stream_id: e.target.value, class_id: st?.class_id ?? '' })
+                                }}>
+                                    <option value="">Select existing class…</option>
+                                    {placements.map(st => <option key={st.id} value={st.id}>{placementLabel(st)}</option>)}</Select></Field>
+                                {selectedPlacement && (
+                                    <div className="rounded-lg border border-slate-200 p-3 text-sm sm:col-span-2">
+                                        <strong>{selectedPlacement.class_name} {selectedPlacement.name}</strong>
+                                        {' · arm '}{selectedPlacement.arm ?? '—'}
+                                        {' · inclination '}{selectedPlacement.inclination ?? 'General'}
+                                        {' · session '}{currentSession?.name ?? '—'}
+                                        <span className="block text-slate-500">
+                                            Subjects are inherited from this class — no subject selection:
+                                            {' '}{offeredFor(selectedPlacement.class_id, selectedPlacement.id).map(r => r.name ?? subjectName(r.subject_id)).join(', ') || 'curriculum not configured yet'}
+                                        </span>
+                                    </div>
+                                )}
                                 <Field label="Passport photo (JPG/PNG/WebP, max 2 MB)"><Input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={e => studentForm.setData('photo', e.target.files[0] ?? null)} /></Field>
                                 <Field label="Guardian name"><Input value={studentForm.data.guardian_name} onChange={e => studentForm.setData('guardian_name', e.target.value)} required /></Field>
                                 <Field label="Guardian phone"><Input value={studentForm.data.guardian_phone} onChange={e => studentForm.setData('guardian_phone', e.target.value)} required /></Field>
@@ -365,24 +389,26 @@ export default function SecondaryHub(props) {
                                 <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={studentForm.data.confirm_duplicate} onChange={e => studentForm.setData('confirm_duplicate', e.target.checked)} /> Confirm not a duplicate of an existing student</label>
                                 <button className="btn-primary btn-sm w-fit" disabled={studentForm.processing}>Register student</button>
                             </form>
-                            <p className="mt-3 text-sm text-slate-500">Bulk registration: <Link className="underline" href="/admin/import">CSV import</Link> supports stream_name and subject_codes (semicolon-separated) for Secondary.</p>
+                            <p className="mt-3 text-sm text-slate-500">Bulk registration: <Link className="underline" href="/admin/import">CSV import</Link> supports stream_name or arm + inclination for Secondary; subjects are inherited from the class.</p>
                         </Section>
-                        <Section title="Students & subject combinations" hint={`Compulsory subjects for the student's stream cannot be dropped; combinations need ${rules.min_subjects ?? 8}–${rules.max_subjects ?? 12} subjects.`}>
+                        <Section title="Students & class curricula" hint="Subjects belong to the class, not the student. To change a student's subjects, transfer them to another class — previous results are preserved.">
                             <div className="overflow-x-auto"><table className="table">
-                                <thead><tr><th>Admission no.</th><th>Student</th><th>Class</th><th>Status</th><th>Subjects</th><th>Combination</th><th>Actions</th></tr></thead>
+                                <thead><tr><th>Admission no.</th><th>Student</th><th>Class</th><th>Arm</th><th>Inclination</th><th>Status</th><th>Subjects (inherited)</th><th>Curriculum</th><th>Actions</th></tr></thead>
                                 <tbody>{students.map(s => (
                                     <tr key={s.id}>
                                         <td>{s.admission_number}</td>
                                         <td>{s.first_name} {s.last_name}</td>
                                         <td>{s.class?.name ?? '—'}{s.stream ? ` ${s.stream.name}` : ''}</td>
+                                        <td>{s.curriculum?.arm ?? s.stream?.arm ?? '—'}</td>
+                                        <td>{s.curriculum?.inclination ?? s.stream?.inclination ?? '—'}</td>
                                         <td><span className="badge-gray">{s.status}</span></td>
-                                        <td>{s.combination ? `${s.combination.total} (${s.combination.compulsory_total} compulsory)` : '—'}</td>
-                                        <td>{s.combination
-                                            ? (s.combination.complete ? <span className="text-emerald-700">Complete</span>
-                                                : <span className="text-amber-700">{s.combination.problems.join('; ')}</span>)
+                                        <td>{s.curriculum ? `${s.curriculum.total} (${s.curriculum.compulsory_total} compulsory, ${s.curriculum.optional_total} optional)` : '—'}</td>
+                                        <td>{s.curriculum
+                                            ? (s.curriculum.complete ? <span className="text-emerald-700">Complete</span>
+                                                : <span className="text-amber-700">{s.curriculum.problems.join('; ')}</span>)
                                             : '—'}</td>
                                         <td className="whitespace-nowrap">
-                                            <button className="btn-ghost btn-sm" onClick={() => pickCombinationStudent(s.id)}>Subjects</button>
+                                            <button className="btn-ghost btn-sm" onClick={() => { setCurriculumStudent(s.id); setTransferPlacement('') }}>Subjects</button>
                                             <Select value="" onChange={e => e.target.value && post(`/admin/secondary/students/${s.id}/status`, { status: e.target.value })}>
                                                 <option value="">Status…</option>
                                                 {STUDENT_STATUSES.map(st => <option key={st} value={st}>{st}</option>)}
@@ -390,50 +416,38 @@ export default function SecondaryHub(props) {
                                         </td>
                                     </tr>
                                 ))}</tbody></table></div>
-                            {combinationTarget && (
+                            {curriculumTarget && (
                                 <div className="mt-5 rounded-lg border border-slate-200 p-4">
                                     <h4 className="font-medium text-slate-800">
-                                        Subject combination — {combinationTarget.first_name} {combinationTarget.last_name}
-                                        {' '}({combinationTarget.class?.name}{combinationTarget.stream ? ` ${combinationTarget.stream.name}` : ''})
+                                        Inherited subjects — {curriculumTarget.first_name} {curriculumTarget.last_name}
+                                        {' '}({curriculumTarget.class?.name}{curriculumTarget.stream ? ` ${curriculumTarget.stream.name}` : ''}
+                                        {curriculumTarget.curriculum?.inclination ? ` · ${curriculumTarget.curriculum.inclination}` : ''})
                                     </h4>
-                                    {combinationOffered.length === 0
-                                        ? <p className="mt-2 text-sm text-amber-700">No subjects are offered to this class/stream yet. Configure availability in Subjects &amp; Curriculum first.</p>
-                                        : (<>
+                                    {(curriculumTarget.curriculum?.subjects ?? []).length === 0
+                                        ? <p className="mt-2 text-sm text-amber-700">No curriculum is configured for this class yet. Configure it in Subjects &amp; Curriculum.</p>
+                                        : (
                                             <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                                                {combinationOffered.map(row => (
-                                                    <label key={row.subject_id} className="flex items-center gap-2 text-sm">
-                                                        <input type="checkbox"
-                                                            checked={combinationSubjects.includes(row.subject_id)}
-                                                            disabled={row.requirement === 'compulsory'}
-                                                            onChange={e => setCombinationSubjects(e.target.checked
-                                                                ? [...combinationSubjects, row.subject_id]
-                                                                : combinationSubjects.filter(id => id !== row.subject_id))} />
-                                                        {subjectName(row.subject_id)}
+                                                {curriculumTarget.curriculum.subjects.map(row => (
+                                                    <span key={row.subject_id} className="flex items-center gap-2 text-sm">
+                                                        {row.name ?? subjectName(row.subject_id)}
                                                         <span className="badge-gray">{row.requirement}</span>
-                                                    </label>
+                                                        {row.inclination && <span className="badge-gray">{row.inclination}</span>}
+                                                    </span>
                                                 ))}
                                             </div>
-                                            <button className="btn-primary btn-sm mt-4"
-                                                onClick={() => post(`/admin/secondary/students/${combinationTarget.id}/subjects`, {
-                                                    subject_ids: [...new Set([...combinationSubjects,
-                                                        ...combinationOffered.filter(r => r.requirement === 'compulsory').map(r => r.subject_id)])],
-                                                })}>
-                                                Save combination ({combinationSubjects.length} selected)
-                                            </button>
-                                        </>)}
-                                    <h5 className="mt-4 text-sm font-semibold">Enrollment history (this session)</h5>
-                                    <ul className="mt-1 space-y-1 text-sm text-slate-600">
-                                        {subjectEnrollments.filter(e => e.student_id === combinationTarget.id).map(e => (
-                                            <li key={e.id}>{e.subject?.name} · {e.requirement} · <span className="badge-gray">{e.status}</span>
-                                                {' '}from {String(e.enrolled_on).slice(0, 10)}
-                                                {e.dropped_on ? ` · dropped ${String(e.dropped_on).slice(0, 10)}${e.drop_reason ? ` (${e.drop_reason})` : ''}` : ''}
-                                                {e.status === 'active' && e.requirement !== 'compulsory' && (
-                                                    <button className="btn-ghost btn-sm text-red-600"
-                                                        onClick={() => post(`/admin/secondary/subject-enrollments/${e.id}/drop`, {})}>Drop</button>
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
+                                        )}
+                                    <div className="mt-4 flex flex-wrap items-end gap-2">
+                                        <Field label="Transfer to class"><Select value={transferPlacement} onChange={e => setTransferPlacement(e.target.value)}>
+                                            <option value="">Select existing class…</option>
+                                            {placements.map(st => <option key={st.id} value={st.id}>{placementLabel(st)}</option>)}
+                                        </Select></Field>
+                                        <button className="btn-secondary btn-sm" disabled={!transferPlacement}
+                                            onClick={() => {
+                                                const st = placements.find(x => String(x.id) === String(transferPlacement))
+                                                if (st) post(`/admin/secondary/students/${curriculumTarget.id}/transfer`,
+                                                    { class_id: st.class_id, stream_id: st.id })
+                                            }}>Transfer (inherits new curriculum)</button>
+                                    </div>
                                 </div>
                             )}
                         </Section>
@@ -442,16 +456,30 @@ export default function SecondaryHub(props) {
                     {tab === 'subjects' && (<>
                         <Section title="Subject catalogue (Junior / Senior)" hint="One shared catalogue for Secondary, split by section: a JSS subject cannot be offered to an SS class and vice versa. The same code may exist once per section.">
                             <p className="text-sm text-slate-600">
-                                Junior: {subjects.filter(s => s.section === 'junior').map(s => `${s.name} (${s.code})`).join(', ') || 'none yet'}
+                                Junior: {subjects.filter(s => s.section === 'junior').map(s => `${s.name} (${s.code}${s.inclination ? ` · ${s.inclination}` : ''})`).join(', ') || 'none yet'}
                             </p>
                             <p className="mt-1 text-sm text-slate-600">
-                                Senior: {subjects.filter(s => s.section === 'senior').map(s => `${s.name} (${s.code})`).join(', ') || 'none yet'}
+                                Senior: {subjects.filter(s => s.section === 'senior').map(s => `${s.name} (${s.code}${s.inclination ? ` · ${s.inclination}` : ''})`).join(', ') || 'none yet'}
                             </p>
-                            <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={e => { e.preventDefault(); subjectForm.post('/admin/secondary/subjects', { preserveScroll: true }) }}>
+                            <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={e => {
+                                e.preventDefault()
+                                post('/admin/secondary/subjects', {
+                                    ...subjectForm.data,
+                                    inclination: subjectForm.data.inclination === 'custom'
+                                        ? subjectForm.data.custom_inclination
+                                        : (subjectForm.data.inclination || null),
+                                })
+                            }}>
                                 <Field label="Subject name"><Input value={subjectForm.data.name} onChange={e => subjectForm.setData('name', e.target.value)} required /></Field>
                                 <Field label="Code"><Input value={subjectForm.data.code} onChange={e => subjectForm.setData('code', e.target.value)} required /></Field>
                                 <Field label="Section"><Select value={subjectForm.data.section} onChange={e => subjectForm.setData('section', e.target.value)}>
                                     <option value="junior">Junior (JSS)</option><option value="senior">Senior (SS)</option></Select></Field>
+                                <Field label="Inclination belonging"><Select value={subjectForm.data.inclination} onChange={e => subjectForm.setData('inclination', e.target.value)}>
+                                    <option value="">Explicit class curriculum only</option>
+                                    {inclinations.map(i => <option key={i} value={i}>{i}{i === 'General' ? ' (every inclination)' : ''}</option>)}
+                                    <option value="custom">Custom inclination…</option></Select></Field>
+                                {subjectForm.data.inclination === 'custom' && (
+                                    <Field label="Custom inclination"><Input value={subjectForm.data.custom_inclination} onChange={e => subjectForm.setData('custom_inclination', e.target.value)} /></Field>)}
                                 <Field label="Category"><Select value={subjectForm.data.category} onChange={e => subjectForm.setData('category', e.target.value)}>
                                     {['core', 'sciences', 'humanities', 'languages', 'technical', 'arts', 'sports', 'other'].map(c => <option key={c} value={c}>{c}</option>)}</Select></Field>
                                 <Field label="Pass mark"><Input type="number" value={subjectForm.data.pass_mark} onChange={e => subjectForm.setData('pass_mark', e.target.value)} /></Field>
@@ -460,7 +488,7 @@ export default function SecondaryHub(props) {
                                 <button className="btn-primary btn-sm w-fit self-end" disabled={subjectForm.processing}>Add subject</button>
                             </form>
                         </Section>
-                        <Section title="Class / stream subject availability & combinations" hint="Class-wide availability applies to every stream; choosing a stream makes the subject part of that stream's combination only (e.g. SS1 Science). Requirement is compulsory or elective for that class/stream.">
+                        <Section title="Class curriculum" hint="Subjects tagged with an inclination are inherited automatically. Use this for explicit per-class curriculum: level-wide applies to every arm/inclination; choosing a class applies to that placement only. Requirement is compulsory or optional within the class curriculum.">
                             <form className="grid gap-3 sm:grid-cols-3" onSubmit={e => {
                                 e.preventDefault()
                                 post(`/admin/secondary/classes/${configForm.data.class_id}/subject-config`, {
@@ -482,7 +510,7 @@ export default function SecondaryHub(props) {
                                 <Field label="Subject"><Select value={configForm.data.subject_id} onChange={e => configForm.setData('subject_id', e.target.value)}>
                                     {subjects.map(s => <option key={s.id} value={s.id}>{s.name} ({sectionLabel(s.section)})</option>)}</Select></Field>
                                 <Field label="Requirement"><Select value={configForm.data.requirement} onChange={e => configForm.setData('requirement', e.target.value)}>
-                                    <option value="compulsory">Compulsory</option><option value="elective">Elective</option></Select></Field>
+                                    <option value="compulsory">Compulsory</option><option value="optional">Optional</option></Select></Field>
                                 <Field label="Report order"><Input type="number" value={configForm.data.report_order} onChange={e => configForm.setData('report_order', e.target.value)} /></Field>
                                 <label className="flex items-end gap-2 text-sm"><input type="checkbox" checked={configForm.data.is_offered} onChange={e => configForm.setData('is_offered', e.target.checked)} /> Offered</label>
                                 <Field label="Max score (blank = catalogue)"><Input type="number" value={configForm.data.max_score} onChange={e => configForm.setData('max_score', e.target.value)} /></Field>
@@ -794,7 +822,7 @@ export default function SecondaryHub(props) {
 
                     {tab === 'progression' && (<>
                         <Section title="Progression JSS1 → SS3"
-                            hint={`Preview first, then confirm the batch. Rules: average ≥ ${progressionRules.min_average ?? 40}% and ≥ ${progressionRules.min_subjects_passed ?? 5} subjects passed promotes; ≥ ${progressionRules.conditional_min_average ?? 35}% is conditional; below that the student is retained (repeats the class). SS3 students graduate. JSS3 → SS1 needs a pathway stream and its subject combination. Nothing applies until you confirm, and a refused batch applies nothing.`}>
+                            hint={`Preview first, then confirm the batch. Rules: average ≥ ${progressionRules.min_average ?? 40}% and ≥ ${progressionRules.min_subjects_passed ?? 5} subjects passed promotes; ≥ ${progressionRules.conditional_min_average ?? 35}% is conditional; below that the student is retained (repeats the class). SS3 students graduate. Choose the destination class (arm/inclination) — subjects are inherited from it, including SS1 General → SS2 Science/Arts/Commercial. Nothing applies until you confirm, and a refused batch applies nothing.`}>
                             <div className="flex flex-wrap items-end gap-3">
                                 <Field label="Class"><Select value={progClass} onChange={e => { setProgClass(e.target.value); setProgStream(''); setProgPreview(null) }}>
                                     <option value="">Choose class…</option>
@@ -817,7 +845,7 @@ export default function SecondaryHub(props) {
                                 </p>
                                 {progPreview.rows.length === 0 && <p className="text-sm text-slate-500">No active students in this class/stream.</p>}
                                 {progPreview.rows.map(row => {
-                                    const d = progDecisions[row.student_id] ?? { decision: row.recommendation, subject_ids: [] }
+                                    const d = progDecisions[row.student_id] ?? { decision: row.recommendation }
                                     const pathway = progPreview.pathway_required && ['promoted', 'conditional', 'exceptional'].includes(d.decision)
                                     const pathwayStream = progPreview.next_streams.find(st => String(st.id) === String(d.to_stream_id))
                                     return (
@@ -838,10 +866,10 @@ export default function SecondaryHub(props) {
                                                         .map(v => <option key={v} value={v}>{v}{v === row.recommendation ? ' (recommended)' : ''}</option>)}
                                                 </Select></Field>
                                                 {['promoted', 'conditional', 'exceptional', 'retained'].includes(d.decision) && progPreview.next_streams.length > 0 && (
-                                                    <Field label={pathway ? 'Pathway stream (required)' : 'Destination stream'}>
-                                                        <Select value={d.to_stream_id ?? ''} onChange={e => setDecision(row.student_id, { to_stream_id: e.target.value, subject_ids: [] })}>
-                                                            <option value="">Choose stream…</option>
-                                                            {progPreview.next_streams.map(st => <option key={st.id} value={st.id}>{st.name}</option>)}
+                                                    <Field label={pathway ? 'SS1 class (required)' : 'Destination class'}>
+                                                        <Select value={d.to_stream_id ?? ''} onChange={e => setDecision(row.student_id, { to_stream_id: e.target.value })}>
+                                                            <option value="">{d.decision === 'retained' ? 'Same class' : 'Choose class…'}</option>
+                                                            {progPreview.next_streams.map(st => <option key={st.id} value={st.id}>{st.name}{st.inclination ? ` · ${st.inclination}` : ''}{st.arm ? ` · arm ${st.arm}` : ''}</option>)}
                                                         </Select></Field>
                                                 )}
                                                 {d.decision === 'exceptional' && (
@@ -856,25 +884,14 @@ export default function SecondaryHub(props) {
                                                         onChange={e => setDecision(row.student_id, { reason: e.target.value })} /></Field>
                                                 )}
                                             </div>
-                                            {pathway && pathwayStream && (
-                                                <div className="mt-2">
-                                                    <p className="text-xs font-medium text-slate-600">SS subject combination for {pathwayStream.name} (compulsory subjects must be included)</p>
-                                                    <div className="mt-1 flex flex-wrap gap-2">
-                                                        {pathwayStream.offered_subjects.map(sub => {
-                                                            const checked = (d.subject_ids ?? []).includes(sub.subject_id)
-                                                            return (
-                                                                <label key={sub.subject_id} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-1 text-xs">
-                                                                    <input type="checkbox" checked={checked} onChange={e => setDecision(row.student_id, {
-                                                                        subject_ids: e.target.checked
-                                                                            ? [...(d.subject_ids ?? []), sub.subject_id]
-                                                                            : (d.subject_ids ?? []).filter(id => id !== sub.subject_id),
-                                                                    })} />
-                                                                    {sub.name}{sub.requirement === 'compulsory' ? ' *' : ''}
-                                                                </label>
-                                                            )
-                                                        })}
-                                                    </div>
-                                                </div>
+                                            {pathwayStream && ['promoted', 'conditional', 'exceptional'].includes(d.decision) && (
+                                                <p className="mt-2 text-xs text-slate-600">
+                                                    Inherited {progPreview.next_class?.name} {pathwayStream.name} curriculum
+                                                    {pathwayStream.inclination ? ` (${pathwayStream.inclination})` : ''}:{' '}
+                                                    {(pathwayStream.curriculum_subjects ?? []).map(sub =>
+                                                        `${sub.name}${sub.requirement === 'compulsory' ? ' *' : ''}`).join(', ')
+                                                        || 'not configured yet'}
+                                                </p>
                                             )}
                                         </div>
                                     )
@@ -943,17 +960,25 @@ export default function SecondaryHub(props) {
                         <Section title="Reports (CSV, opens in Excel)">
                             <div className="flex flex-wrap gap-2">
                                 {[['students', 'Students'], ['classes', 'Classes'], ['teachers', 'Teachers & workload'],
-                                    ['allocations', 'Subject allocations & history'], ['combinations', 'Subject combinations']]
+                                    ['allocations', 'Subject allocations & history'], ['curricula', 'Class curricula']]
                                     .map(([type, label]) => (
                                         <a key={type} className="btn-secondary btn-sm" href={`/admin/secondary/report?type=${type}`}>{label}</a>
                                     ))}
                             </div>
                         </Section>
                         <Section title="Secondary settings" hint="Admission format tokens: {YYYY} {YY} {SEQ} {SEQ:3}. Blank uses SEC/{YYYY}/{SEQ:3}.">
-                            <form className="grid gap-3 sm:grid-cols-3" onSubmit={e => { e.preventDefault(); settingsForm.post('/admin/secondary/settings', { preserveScroll: true }) }}>
+                            <form className="grid gap-3 sm:grid-cols-3" onSubmit={e => {
+                                e.preventDefault()
+                                post('/admin/secondary/settings', {
+                                    ...settingsForm.data,
+                                    secondary_inclinations: settingsForm.data.secondary_inclinations_text
+                                        .split(',').map(v => v.trim()).filter(Boolean),
+                                })
+                            }}>
+                                <Field label="Inclinations (comma-separated, custom names allowed)"><Input value={settingsForm.data.secondary_inclinations_text} onChange={e => settingsForm.setData('secondary_inclinations_text', e.target.value)} placeholder="Science, Arts, Commercial, General" /></Field>
                                 <Field label="Admission number format"><Input value={settingsForm.data.admission_number_format} onChange={e => settingsForm.setData('admission_number_format', e.target.value)} placeholder="SEC/{YYYY}/{SEQ:3}" /></Field>
-                                <Field label="Minimum subjects per student"><Input type="number" value={settingsForm.data.secondary_min_subjects} onChange={e => settingsForm.setData('secondary_min_subjects', e.target.value)} /></Field>
-                                <Field label="Maximum subjects per student"><Input type="number" value={settingsForm.data.secondary_max_subjects} onChange={e => settingsForm.setData('secondary_max_subjects', e.target.value)} /></Field>
+                                <Field label="Minimum subjects per class curriculum"><Input type="number" value={settingsForm.data.secondary_min_subjects} onChange={e => settingsForm.setData('secondary_min_subjects', e.target.value)} /></Field>
+                                <Field label="Maximum subjects per class curriculum"><Input type="number" value={settingsForm.data.secondary_max_subjects} onChange={e => settingsForm.setData('secondary_max_subjects', e.target.value)} /></Field>
                                 <Field label="Max teaching periods / week"><Input type="number" value={settingsForm.data.secondary_max_periods_per_week} onChange={e => settingsForm.setData('secondary_max_periods_per_week', e.target.value)} /></Field>
                                 <Field label="Assessment total (components must sum to this)"><Input type="number" value={settingsForm.data.assessment_total} onChange={e => settingsForm.setData('assessment_total', e.target.value)} /></Field>
                                 <Field label="Position scope">

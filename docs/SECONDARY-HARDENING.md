@@ -1,5 +1,11 @@
 # SRMS Secondary hardening — Phase 1 (A audit, B foundation, C subjects)
 
+> **2026-12-30 correction:** the SS subject-combination model in Phases
+> 1–3 is superseded — class (level + arm + inclination) is the placement
+> unit and subjects are inherited from the class curriculum. See
+> "Architecture correction — class = placement unit (2026-12-30)" at the
+> end of this document for the current model, migration and verification.
+
 Date: 2026-12-29. Tree: `srms-branch` local only (main content + uncommitted
 Nursery Phase A/B + Primary Phase A/B, preserved; nothing fetched, pulled,
 checked out, pushed, or migrated in production — parent migrates/pushes).
@@ -578,3 +584,164 @@ cards, announcement audience, event targeting and promotion history.
   keep portal login for history; deactivating graduate accounts is
   an admin action, not automatic.
 - Production migration/deploy not run (parent).
+
+## Architecture correction — class = placement unit (2026-12-30)
+
+**This section supersedes the SS subject-combination model described in
+Phases 1–3 above.** Those sections are kept as history; where they say
+"student subject enrollment", "combination", or "elective", the model
+below is the current one. Nothing was pushed and no production migration
+was run for this correction — the parent migrates/pushes/deploys.
+
+### Correct model
+
+- **Class is the academic placement unit.** The existing `streams` record
+  is that placement: `school_classes.name` is the level
+  (JSS1/JSS2/JSS3/SS1/SS2/SS3), `streams.arm` is the arm (A/B/C/D
+  suggested; custom arms such as Gold, Blue, Science A allowed), and
+  `streams.inclination` is the inclination (Science/Arts/Commercial/
+  General, or custom). No parallel class system was added.
+- **Class registration** (`POST /admin/secondary/classes/register`, hub
+  "Classes & Class Teachers" → "Register a class"): class-name select,
+  arm select + custom, inclination select + custom, capacity. Duplicate
+  class identity (same level + arm + inclination, case-insensitive,
+  including legacy-derived identity) is refused. Custom inclinations are
+  remembered in the module setting `secondary_inclinations`
+  (defaults Science/Arts/Commercial/General) and offered thereafter;
+  settings also edit the list. **SS1 may be General or specialised —
+  the school decides; nothing is hardcoded.**
+- **Student registration**: select an existing class; class, arm,
+  inclination, session and inherited subjects are derived and displayed.
+  There is **no individual subject selection** — `subject_ids` on student
+  registration and on progression decisions is `prohibited`. If a level
+  has active placements, one must be chosen (never guessed).
+- **Subjects** stay in the central catalogue, assigned JSS/SSS section
+  and inclination belonging (`subjects.inclination`; General = every
+  inclination, null = explicit class curriculum only). A placement's
+  curriculum (`SubjectRosterService::curriculum`) is: catalogue subjects
+  inherited by inclination, overridden by explicit `class_subjects` rows
+  (placement row beats class-wide row; another placement's row never
+  applies; `is_offered=false` excludes). Each curriculum subject is
+  `compulsory` or `optional` (legacy `elective` input is normalized to
+  `optional`); report order, max/pass and scheme of work (topics/
+  objectives via curriculum topics) remain on the class curriculum.
+  SS2 Science therefore inherits the Science curriculum with no
+  per-student enrolment prerequisite.
+- **Transfer/promotion** changes the student's class; the new class's
+  curriculum is inherited immediately. Previous results and report-card
+  snapshots are **never deleted**. Progression requires choosing the
+  destination class (arm + inclination) when the destination level has
+  placements — including JSS3→SS1 pathway and SS1 General → SS2
+  Science/Arts/Commercial — and snapshots the inherited destination
+  curriculum subject ids onto `student_promotions.subject_ids` for
+  history. Retention defaults to the same placement. Configurable
+  progression rules (pass mark, minimum subjects passed, average
+  thresholds) are unchanged; `secondary_min/max_subjects` now bound
+  subjects **per class curriculum**, not per student.
+- **Teachers** are allocated subject + class (multiple allocations,
+  history preserved), including subjects inherited by inclination.
+  The class teacher remains separate and gains no assessment access.
+- **Results/report cards** include only subjects applicable to the
+  student's class curriculum when one is configured: roster/result entry
+  refuses non-applicable subjects, report-card snapshots filter to
+  applicable subjects (identity carries arm/inclination), session-report
+  averages/positions, report-card completeness and term-lifecycle
+  expectations are computed per placement curriculum. Historical results
+  for now-non-applicable subjects stay in the database and are excluded
+  from that class's card/averages, not deleted. Configured grading,
+  snapshot SHA-256/state machine/PINs are unchanged.
+- **CSV import**: template drops `subject_codes`, keeps `stream_name`,
+  adds `arm` + `inclination`; a placement is resolved by display name or
+  arm + inclination, and a legacy file still carrying non-empty
+  `subject_codes` is rejected per row with an explanation. Placement
+  capacity binds when a placement is selected.
+
+### Removed / refactored (not merely hidden)
+
+- Deleted models `StudentSubjectEnrollment`,
+  `StudentSubjectEnrollmentChange` and the `Student::subjectEnrollments`
+  relation; removed routes/endpoints for per-student subject assignment
+  and drop-subject, the hub combination picker/drop UI, combination
+  indicators/reports (`combinations` report → `curricula`,
+  `students_with_incomplete_combination` →
+  `classes_with_incomplete_curriculum`), `setStudentSubjects` /
+  `dropStudentSubject` / `combinationStatus` (→ `curriculumStatus`),
+  progression combination carry-over and its prerequisite, and the
+  student-portal `combination` payload (→ `curriculum`).
+- `SubjectRosterService` rewritten as the class-derived curriculum/roster
+  resolver; `SecondaryFoundationService`, `SecondaryProgressionService`,
+  `SecondaryWorkspaceService`, `TeacherAccessService`,
+  `TeacherEligibilityService`, `CsvImportService`,
+  `ReportCardSnapshotService`, `ResultService`, `TeacherOpsService`,
+  `TermLifecycleService`, `ClassService` (generic stream screens stamp
+  arm/inclination and refuse duplicate Secondary placement identity),
+  subject DTOs/requests/service (inclination; refused for
+  Nursery/Primary), settings labels/defaults, seeders (JSS arms +
+  General; SS inclinations), hub/student/teacher React pages updated.
+  Nursery and Primary behaviour is untouched (their streams/subjects
+  carry no arm/inclination).
+
+### Migration
+
+Order: `2026_12_29_000006` → `000007` → `000008` →
+**`2026_12_30_000001_secondary_class_inclination_correction`** (new).
+The correction migration (portable SQLite/MySQL/Postgres):
+
+- adds `streams.arm`, `streams.inclination` (+ index) and
+  `subjects.inclination` (+ index);
+- backfills Secondary stream identity from display names (`Science` →
+  inclination Science; `JSS1A`/`A` → arm A + General; `Science A` →
+  Science + arm A; other junior names → arm + General; other senior
+  names → arm, inclination left for the admin). Display names are not
+  rewritten; Nursery/Primary streams stay null;
+- rewrites `class_subjects.requirement` `elective` → `optional`;
+- copies `student_subject_enrollments` /
+  `student_subject_enrollment_changes` into
+  `archived_student_subject_enrollments` /
+  `archived_student_subject_enrollment_changes` (plain ids, no FKs,
+  `archived_at` stamped, chunked PHP copy), then drops the originals;
+- leaves `results` and report-card snapshots untouched;
+- `down()` recreates the Phase 1 enrolment tables/FKs/indexes, copies
+  archive rows back, drops the archives, restores `elective`, and drops
+  the new columns. Module reset/delete (Manage API) also wipes archived
+  enrolment rows so archives never orphan a deleted module.
+
+### Verification (2026-12-30, local SQLite only)
+
+- Secondary suite: **64 passed, 857 assertions** (Phases 1–3 updated to
+  the class-derived model + new
+  `SecondaryClassInclinationCorrectionTest`, 10 tests covering: JSS/SS
+  class registration with arms/inclinations and duplicate refusal;
+  custom arm/inclination persisted; SS1 General + specialised coexisting;
+  inclination inheritance and curriculum override; no per-student subject
+  selection anywhere; teacher subject+class scope and class-teacher
+  separation; results/report card applicable subjects only; transfer
+  preserves history; SS1 General → SS2 Science/Arts/Commercial;
+  cross-module refusal and Nursery/Primary untouched; archive/drop
+  migration shape).
+- Full suite: **654 passed, 5,015 assertions**. `npm run build`: green.
+  Migration `down()`/`up()` round-trip verified on a local SQLite demo DB.
+- Screenshots (desktop, visually inspected, local demo data):
+  `~/workspace/secondary-class-registration-desktop.png` (SS2, custom
+  arm Gold, Science), `~/workspace/secondary-student-registration-derived-inclination-desktop.png`
+  (SS2 Science A selected; derived arm/inclination/session and inherited
+  subjects shown; no subject picker),
+  `~/workspace/secondary-report-card-desktop.png` (SS2 Science A card;
+  Biology/Chemistry/English/Mathematics/Physics only — a preserved
+  Literature result is excluded).
+
+### Remaining gaps / deferrals
+
+- Generic (non-hub) subject catalogue screens do not expose the
+  inclination field; set it in the Secondary hub (the API/validation
+  already accept and guard it). Generic stream screens derive identity
+  from the display name; use hub class registration for explicit
+  arm/inclination.
+- A class with no curriculum configured at all keeps legacy whole-class
+  roster/result behaviour and is flagged by hub indicators rather than
+  blocked; configure the curriculum to enforce applicable-subjects-only.
+- Migration verified on SQLite only locally; it is written portably for
+  Postgres/MySQL but the parent should run it on production (after
+  `000008`) and verify live as each role. Not pushed by this work.
+- Phase 2/3 deferrals above (external exams, component weighting scope,
+  `.xlsx`, graduate account deactivation) are unchanged.

@@ -21,7 +21,7 @@ use Inertia\Response;
 
 /**
  * Teacher-facing score entry. A teacher may enter results only for the
- * subject/class/stream combinations they are assigned to teach. Publishing,
+ * subject/class placements they are assigned to teach. Publishing,
  * session creation, and deletion stay admin-only — nothing here exposes them.
  */
 class ResultEntryController extends Controller
@@ -94,8 +94,8 @@ class ResultEntryController extends Controller
 
         abort_unless($this->access->canEnterResults($request->user(), $session, $subjectId, $streamId), 403);
 
-        // Secondary: only students enrolled in this subject (backfill-
-        // safe for legacy classes). Other modules unchanged.
+        // Secondary: only students whose class curriculum includes this
+        // subject. Other modules unchanged.
         $students = app(\App\Services\SubjectRosterService::class)->expectedStudents(
             (int) $session->class_id, $streamId, $subjectId,
             $session->academic_session_id ? (int) $session->academic_session_id : null,

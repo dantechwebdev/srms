@@ -173,7 +173,7 @@ export default function SecondaryWorkspace(props) {
                                     )}
                                 </div>
                                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                                    <Section title="Class roster" hint="Students enrolled in this subject for your stream.">
+                                    <Section title="Class roster" hint="Every student in this class — subjects are inherited from the class curriculum.">
                                         <ul className="divide-y divide-slate-100">
                                             {allocation.roster.map(s => (
                                                 <li key={s.id} className="flex items-center gap-3 py-2 text-sm">
@@ -185,7 +185,7 @@ export default function SecondaryWorkspace(props) {
                                                 </li>
                                             ))}
                                         </ul>
-                                        {!allocation.roster.length && <p className="text-sm text-slate-500">No students enrolled in this subject yet.</p>}
+                                        {!allocation.roster.length && <p className="text-sm text-slate-500">No students in this class yet.</p>}
                                     </Section>
                                     <Section title="Assessment & performance">
                                         {allocation.assessment ? (
@@ -234,7 +234,7 @@ export default function SecondaryWorkspace(props) {
                                 </Section>
                                 <Section title="Subject-period attendance"
                                     hint={dashboard.rules?.subject_period_attendance
-                                        ? 'Mark this period for students enrolled in your subject. Changes to saved entries go to your administrator as corrections.'
+                                        ? 'Mark this period for students in your class. Changes to saved entries go to your administrator as corrections.'
                                         : 'Subject-period attendance is switched off by your administrator.'}>
                                     <div className="mb-3 flex flex-wrap items-end gap-3">
                                         <Field label="Period"><Input value={periodLabel} onChange={e => setPeriodLabel(e.target.value)} /></Field>

@@ -9,7 +9,6 @@ use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
-use App\Models\StudentSubjectEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
@@ -31,9 +30,9 @@ use Tests\TestCase;
  * Governing model under test: one Secondary module (JSS1-3 + SS1-3),
  * student terminology, class teacher DISTINCT from subject teachers
  * (appointment allocates no subject, grants no result entry), shared
- * junior/senior catalogue, class/stream availability with
- * compulsory/elective SS combinations, validated student subject
- * enrollment, subject-teacher workload/conflict/history.
+ * junior/senior catalogue, class curriculum with
+ * compulsory/optional subjects per placement,
+ * class-derived subjects, subject-teacher workload/conflict/history.
  */
 class SecondaryPhase1Test extends TestCase
 {
@@ -94,12 +93,12 @@ class SecondaryPhase1Test extends TestCase
         $this->biology = $this->makeSubject('Biology', 'BIO', 'senior');
         $this->literature = $this->makeSubject('Literature in English', 'LIT', 'senior');
         $this->svc = app(SecondaryFoundationService::class);
-        // SS1 combination: Maths+English compulsory class-wide,
-        // Biology Science-only elective, Literature Arts-only elective.
+        // SS1 curricula: Maths+English compulsory class-wide,
+        // Biology Science-only optional, Literature Arts-only optional.
         $this->configure($this->ss1, $this->ssMaths, null, 'compulsory');
         $this->configure($this->ss1, $this->ssEnglish, null, 'compulsory');
-        $this->configure($this->ss1, $this->biology, $this->science->id, 'elective');
-        $this->configure($this->ss1, $this->literature, $this->arts->id, 'elective');
+        $this->configure($this->ss1, $this->biology, $this->science->id, 'optional');
+        $this->configure($this->ss1, $this->literature, $this->arts->id, 'optional');
         $this->configure($this->jss1, $this->jssMaths, null, 'compulsory');
     }
 
@@ -386,10 +385,10 @@ class SecondaryPhase1Test extends TestCase
             $this->registrationData([
                 'first_name' => 'New', 'guardian_phone' => '08030000000',
                 'class_id' => $tiny->id, 'stream_id' => $arm->id,
-            ]))->assertSessionHasErrors('class_id');
+            ]))->assertSessionHasErrors('stream_id');
     }
 
-    public function test_csv_import_scoped_with_stream_capacity_and_subject_codes(): void
+    public function test_csv_import_scoped_with_placement_and_no_subject_codes(): void
     {
         $csv = app(CsvImportService::class);
         $this->actingAs($this->admin);
@@ -402,9 +401,9 @@ class SecondaryPhase1Test extends TestCase
                 'guardian_name' => 'Mr Eze', 'guardian_phone' => '08031111111',
                 'guardian_email' => null, 'guardian_relationship' => 'Father',
                 'address' => null, 'external_registration_number' => null,
-                'stream_name' => 'Science', 'subject_codes' => 'MATH;ENG;BIO',
+                'stream_name' => 'Science', 'arm' => null, 'inclination' => 'Science',
             ],
-            2 => [ // Arts student offered a Science-only subject: refused
+            2 => [ // per-student subject codes: refused (class-derived)
                 'first_name' => 'Tunde', 'last_name' => 'Bello', 'middle_name' => null,
                 'date_of_birth' => '2011-06-02', 'gender' => 'male',
                 'admission_date' => '2026-09-14', 'admission_number' => null,
@@ -412,7 +411,7 @@ class SecondaryPhase1Test extends TestCase
                 'guardian_name' => 'Mrs Bello', 'guardian_phone' => '08032222222',
                 'guardian_email' => null, 'guardian_relationship' => 'Mother',
                 'address' => null, 'external_registration_number' => null,
-                'stream_name' => 'Arts', 'subject_codes' => 'MATH;ENG;BIO',
+                'stream_name' => 'Arts', 'arm' => null, 'inclination' => 'Arts', 'subject_codes' => 'MATH;ENG;BIO',
             ],
             3 => [ // another module: refused
                 'first_name' => 'Pupil', 'last_name' => 'Primary', 'middle_name' => null,
@@ -422,7 +421,7 @@ class SecondaryPhase1Test extends TestCase
                 'guardian_name' => 'Mrs P', 'guardian_phone' => '08033333333',
                 'guardian_email' => null, 'guardian_relationship' => 'Mother',
                 'address' => null, 'external_registration_number' => null,
-                'stream_name' => null, 'subject_codes' => null,
+                'stream_name' => null, 'arm' => null, 'inclination' => null,
             ],
         ];
         $result = $csv->import('students', $rows, null, $this->admin->id);
@@ -435,12 +434,16 @@ class SecondaryPhase1Test extends TestCase
         $this->assertDatabaseHas('enrollments', [
             'student_id' => $student->id, 'stream_id' => $this->science->id,
         ]);
-        $this->assertSame(3, StudentSubjectEnrollment::withoutGlobalScope('level_module')
-            ->where('student_id', $student->id)->where('status', 'active')->count());
+        // Subjects inherited from SS1 Science; no per-student rows exist.
+        $curriculum = $this->svc->curriculumStatus($this->secondary, $student);
+        $this->assertSame(3, $curriculum['total']);
+        $this->assertSame('Science', $curriculum['inclination']);
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('student_subject_enrollments'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('archived_student_subject_enrollments'));
         $this->assertDatabaseHas('student_guardian', ['student_id' => $student->id]);
     }
 
-    // ── C: catalogue / availability / combinations ──────────────────────
+    // ── C: catalogue / class curriculum ────────────────────────────────
 
     public function test_junior_subject_cannot_be_offered_to_senior_class_and_vice_versa(): void
     {
@@ -458,7 +461,7 @@ class SecondaryPhase1Test extends TestCase
         $this->assertSame('MATH', $this->ssMaths->code);
     }
 
-    public function test_stream_availability_governs_offered_subjects(): void
+    public function test_class_curriculum_governs_offered_subjects(): void
     {
         $science = collect($this->svc->offeredSubjects($this->ss1, $this->science->id))
             ->where('is_offered', true)->pluck('code')->all();
@@ -472,60 +475,54 @@ class SecondaryPhase1Test extends TestCase
         $this->assertContains('MATH', $arts);
     }
 
-    public function test_student_subject_enrollment_validation_and_history(): void
+    public function test_subjects_are_class_derived_and_never_assigned_per_student(): void
     {
         $student = $this->student($this->ss1, $this->science);
-        // Missing compulsory + another stream's subject: refused.
-        $this->actingAs($this->admin)->post("/admin/secondary/students/{$student->id}/subjects", [
-            'subject_ids' => [$this->ssMaths->id, $this->literature->id],
-        ])->assertSessionHasErrors('subject_ids');
-
-        $this->actingAs($this->admin)->post("/admin/secondary/students/{$student->id}/subjects", [
-            'subject_ids' => [$this->ssMaths->id, $this->ssEnglish->id, $this->biology->id],
-        ])->assertRedirect()->assertSessionHas('success');
-        $this->assertSame(3, StudentSubjectEnrollment::withoutGlobalScope('level_module')
-            ->where('student_id', $student->id)->where('status', 'active')->count());
-        $this->assertDatabaseHas('student_subject_enrollments', [
-            'student_id' => $student->id, 'subject_id' => $this->ssMaths->id,
-            'requirement' => 'compulsory', 'status' => 'active',
-        ]);
-
-        // Drop elective: history kept. Compulsory cannot be dropped.
-        $bio = StudentSubjectEnrollment::withoutGlobalScope('level_module')
-            ->where('student_id', $student->id)->where('subject_id', $this->biology->id)->first();
+        // The per-student subject endpoints are gone, not hidden.
         $this->actingAs($this->admin)
-            ->post("/admin/secondary/subject-enrollments/{$bio->id}/drop", ['reason' => 'Changed combination'])
-            ->assertSessionHas('success');
-        $this->assertSame('dropped', $bio->refresh()->status);
-        $this->assertDatabaseHas('student_subject_enrollment_changes', [
-            'student_subject_enrollment_id' => $bio->id, 'action' => 'dropped',
-        ]);
-        $maths = StudentSubjectEnrollment::withoutGlobalScope('level_module')
-            ->where('student_id', $student->id)->where('subject_id', $this->ssMaths->id)->first();
+            ->post("/admin/secondary/students/{$student->id}/subjects", [
+                'subject_ids' => [$this->ssMaths->id],
+            ])->assertNotFound();
         $this->actingAs($this->admin)
-            ->post("/admin/secondary/subject-enrollments/{$maths->id}/drop", [])
-            ->assertSessionHasErrors('subject_id');
-        // Reinstate via set: same row, history appended.
-        $this->svc->setStudentSubjects($this->secondary, $this->admin, $student,
-            [$this->ssMaths->id, $this->ssEnglish->id, $this->biology->id]);
-        $this->assertSame('active', $bio->refresh()->status);
-        $this->assertDatabaseHas('student_subject_enrollment_changes', [
-            'student_subject_enrollment_id' => $bio->id, 'action' => 'reinstated',
-        ]);
-        // Combination status reports the minimum-subjects problem.
-        $status = $this->svc->combinationStatus($this->secondary, $student);
-        $this->assertFalse($status['complete']);
+            ->post('/admin/secondary/subject-enrollments/1/drop', [])
+            ->assertNotFound();
+        // Registration refuses a subject selection outright.
+        $this->actingAs($this->admin)->post('/admin/secondary/students',
+            $this->registrationData(['subject_ids' => [$this->biology->id]]))
+            ->assertSessionHasErrors('subject_ids');
+
+        // Derived from SS1 Science: Maths + English + Biology.
+        $status = $this->svc->curriculumStatus($this->secondary, $student);
         $this->assertSame(3, $status['total']);
+        $this->assertSame(2, $status['compulsory_total']);
+        $this->assertSame(1, $status['optional_total']);
+        $this->assertContains($this->biology->id, $status['subject_ids']);
+        $this->assertNotContains($this->literature->id, $status['subject_ids']);
+        // Curriculum size below the configured minimum is flagged.
+        $this->assertFalse($status['complete']);
+
+        // Transfer to Arts inherits the Arts curriculum instead.
+        $this->actingAs($this->admin)
+            ->post("/admin/secondary/students/{$student->id}/transfer", [
+                'class_id' => $this->ss1->id, 'stream_id' => $this->arts->id,
+                'reason' => 'Changed inclination',
+            ])->assertSessionHas('success');
+        $status = $this->svc->curriculumStatus(
+            $this->secondary, $student->refresh());
+        $this->assertContains($this->literature->id, $status['subject_ids']);
+        $this->assertNotContains($this->biology->id, $status['subject_ids']);
     }
 
-    public function test_subject_maximum_is_enforced_from_settings(): void
+    public function test_curriculum_size_rules_are_configurable(): void
     {
         app(\App\Services\SettingsService::class)->update(
             ['secondary_max_subjects' => '2'], $this->secondary->id);
         $student = $this->student($this->ss1, $this->science);
-        $this->actingAs($this->admin)->post("/admin/secondary/students/{$student->id}/subjects", [
-            'subject_ids' => [$this->ssMaths->id, $this->ssEnglish->id, $this->biology->id],
-        ])->assertSessionHasErrors('subject_ids');
+        $status = $this->svc->curriculumStatus($this->secondary, $student);
+        $this->assertFalse($status['complete']);
+        $this->assertStringContainsString('maximum is 2', implode(' ', $status['problems']));
+        $indicators = $this->svc->indicators($this->secondary);
+        $this->assertNotEmpty($indicators['classes_with_incomplete_curriculum']);
     }
 
     // ── C: subject-teacher allocation ───────────────────────────────────
@@ -643,7 +640,7 @@ class SecondaryPhase1Test extends TestCase
         $access = app(TeacherAccessService::class);
         $this->assertTrue($access->canEnterResults($teacherUser, $exam, $this->biology->id, $this->science->id));
         $this->svc->configureClassSubject($this->secondary, $this->admin, $this->ss1, $this->biology, [
-            'stream_id' => $this->science->id, 'requirement' => 'elective', 'is_offered' => false,
+            'stream_id' => $this->science->id, 'requirement' => 'optional', 'is_offered' => false,
         ]);
         $this->assertFalse($access->canEnterResults($teacherUser, $exam, $this->biology->id, $this->science->id));
         $this->assertTrue($access->resultAssignmentsForClass($teacherUser, $this->ss1->id)->isEmpty());
@@ -697,8 +694,9 @@ class SecondaryPhase1Test extends TestCase
 
         // Secondary admin cannot touch Primary records.
         $this->actingAs($this->admin)
-            ->post("/admin/secondary/students/{$primaryStudent->id}/subjects", ['subject_ids' => []])
-            ->assertNotFound();
+            ->post("/admin/secondary/students/{$primaryStudent->id}/transfer", [
+                'class_id' => $this->ss1->id, 'stream_id' => $this->science->id,
+            ])->assertNotFound();
         $this->actingAs($this->admin)->post('/admin/secondary/subject-allocations', [
             'teacher_id' => $teacher->id, 'class_id' => $primaryClass->id,
             'subject_id' => $this->biology->id,
@@ -717,7 +715,7 @@ class SecondaryPhase1Test extends TestCase
         $indicators = $this->svc->indicators($this->secondary);
         $this->assertContains('SS1 Science', $indicators['streams_without_class_teacher']);
         $this->assertNotEmpty($indicators['subjects_without_subject_teacher']);
-        $this->assertSame(1, $indicators['students_with_incomplete_combination']);
+        $this->assertContains('SS1 Science (3 subjects)', $indicators['classes_with_incomplete_curriculum']);
 
         $this->actingAs($this->admin)->post('/admin/secondary/curriculum', [
             'subject_id' => $this->biology->id, 'class_id' => $this->ss1->id,
@@ -729,7 +727,7 @@ class SecondaryPhase1Test extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin)
-            ->get('/admin/secondary/report?type=combinations');
+            ->get('/admin/secondary/report?type=curricula');
         $response->assertOk();
         $this->assertStringContainsString('Admission number', $response->streamedContent());
         $this->assertStringContainsString($student->admission_number, $response->streamedContent());

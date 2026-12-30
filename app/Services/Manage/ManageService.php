@@ -301,6 +301,15 @@ class ManageService
             $del('invoice_items', $in('invoice_id', $invoiceIds));
             $del('invoices', $in('id', $invoiceIds));
             $del('fee_structures', fn ($q) => $q->whereIn('class_id', $classIds)->orWhereIn('term_id', $termIds)->orWhereIn('fee_category_id', $feeCategoryIds));
+            // Archived per-student subject selections (pre-2026-12-30
+            // correction) are module data too: wipe with the module.
+            if (Schema::hasTable('archived_student_subject_enrollments')) {
+                $archivedIds = DB::table('archived_student_subject_enrollments')
+                    ->where('school_level_id', $levelId)->pluck('id')->all();
+                $del('archived_student_subject_enrollment_changes',
+                    $in('student_subject_enrollment_id', $archivedIds));
+                $del('archived_student_subject_enrollments', $levelCol);
+            }
             $del('enrollment_changes', fn ($q) => $q->whereIn('enrollment_id', $enrollmentIds)->orWhereIn('student_id', $studentIds));
             $del('enrollments', $in('id', $enrollmentIds));
             $del('student_promotions', $in('student_id', $studentIds));

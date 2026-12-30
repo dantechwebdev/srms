@@ -180,7 +180,24 @@ class TeacherEligibilityService
                 ]);
             }
 
-            if (! $class->subjects()->where('subjects.id', $subject->id)->exists()) {
+            // Secondary: a subject is offered when it is in the class
+            // curriculum or inherited by any placement's inclination.
+            $offered = $class->subjects()->where('subjects.id', $subject->id)->exists();
+            if (! $offered) {
+                $roster = app(SubjectRosterService::class);
+                if ($roster->isSecondaryClass((int) $class->id)) {
+                    $streamIds = Stream::withoutGlobalScope('level_module')
+                        ->where('class_id', $class->id)->where('is_active', true)
+                        ->pluck('id');
+                    $offered = ($roster->subjectApplicable(
+                            (int) $class->id, null, (int) $subject->id)
+                        && $roster->curriculum((int) $class->id, null) !== [])
+                        || $streamIds->contains(fn ($streamId) => $roster
+                            ->subjectApplicable((int) $class->id, (int) $streamId, (int) $subject->id)
+                            && $roster->curriculum((int) $class->id, (int) $streamId) !== []);
+                }
+            }
+            if (! $offered) {
                 throw ValidationException::withMessages([
                     'subject_id' => 'This subject is not offered to the selected class.',
                 ]);

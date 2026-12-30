@@ -12,7 +12,6 @@ use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
 use App\Models\StudentPromotion;
-use App\Models\StudentSubjectEnrollment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -20,27 +19,26 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Secondary Phase 3 F — progression JSS1→JSS2→JSS3→SS1→SS2→SS3.
+ * Secondary progression JSS1→JSS2→JSS3→SS1→SS2→SS3 (Phase 3 F,
+ * corrected 2026-12-30 to the class-placement model).
  *
  * Preview first (recommendation per student from the latest exam
- * session, class-teacher promotion status, combination state), then
- * one batch confirm applying per-student decisions:
+ * session, class-teacher promotion status, class-curriculum state),
+ * then one batch confirm applying per-student decisions:
  * promoted / conditional / retained (= repeat the class; 'repeated'
  * accepted as the same decision) / exceptional (skip ahead, reason
  * required) / transferred out / withdrawn / graduated (SS3 only).
+ * Rules are configurable module settings.
  *
- * Rollover history is preserved: the old session enrollment is closed
- * with its outcome, a new-session enrollment is created for students
- * who stay, subject enrollments of the old session are completed
- * (never deleted) and a new combination is assigned for the new
- * session — explicitly chosen at JSS3→SS1 (pathway stream + subjects
- * are required there), otherwise carried over where still offered
- * plus the new class/stream compulsory subjects.
- *
- * The whole batch is one transaction: any invalid decision, capacity
- * breach, missing pathway/combination or already-processed student
- * refuses the batch with nothing applied. Every applied row lands in
- * student_promotions with batch/session context + module audit.
+ * Subjects are NEVER chosen per student: the destination placement
+ * (class + arm + inclination) determines the inherited curriculum —
+ * including SS1 General → SS2 Science/Arts/Commercial and the
+ * JSS3→SS1 pathway, where only the destination class must be chosen.
+ * The inherited subject ids are snapshotted onto the promotion row
+ * for history. Previous results/enrollments are preserved, never
+ * deleted. The whole batch is one transaction: any invalid decision,
+ * capacity breach, missing destination class or already-processed
+ * student refuses the batch with nothing applied.
  */
 class SecondaryProgressionService
 {
@@ -129,39 +127,21 @@ class SecondaryProgressionService
                 ->whereNull('deleted_at')->get()->groupBy('student_id')
             : collect();
 
-        // Governing pass/max per subject (stream row wins), per stream.
+        // Governing pass/max per subject from the class curriculum
+        // (explicit config + inclination inheritance), per placement.
         $offeredByStream = [];
         $offeredFor = function (?int $sid) use ($class, &$offeredByStream) {
             $key = $sid ?? 0;
             if (! isset($offeredByStream[$key])) {
-                $rows = DB::table('class_subjects')
-                    ->join('subjects', 'subjects.id', '=', 'class_subjects.subject_id')
-                    ->where('class_subjects.class_id', $class->id)
-                    ->get(['class_subjects.subject_id', 'class_subjects.stream_id',
-                        'class_subjects.requirement', 'class_subjects.is_offered',
-                        'class_subjects.pass_mark as class_pass', 'class_subjects.max_score as class_max',
-                        'subjects.pass_mark', 'subjects.max_mark', 'subjects.name']);
-                $bySubject = [];
-                foreach ($rows as $row) {
-                    $specificity = $row->stream_id === null ? 0
-                        : ((int) $row->stream_id === (int) $sid ? 1 : -1);
-                    if ($specificity < 0) {
-                        continue;
-                    }
-                    if (! isset($bySubject[$row->subject_id])
-                        || $specificity > $bySubject[$row->subject_id]['_s']) {
-                        $bySubject[$row->subject_id] = [
-                            'subject_id' => (int) $row->subject_id, 'name' => $row->name,
-                            'requirement' => $row->requirement ?? 'elective',
-                            'is_offered' => (bool) $row->is_offered,
-                            'pass' => (float) ($row->class_pass ?? $row->pass_mark ?? 40),
-                            'max' => (float) ($row->class_max ?? $row->max_mark ?? 100),
-                            '_s' => $specificity,
-                        ];
-                    }
-                }
-                $offeredByStream[$key] = collect($bySubject)
-                    ->map(fn ($r) => collect($r)->except('_s')->all())->keyBy('subject_id');
+                $offeredByStream[$key] = collect(
+                    $this->foundation->offeredSubjects($class, $sid))
+                    ->map(fn ($r) => [
+                        'subject_id' => $r['subject_id'], 'name' => $r['name'],
+                        'requirement' => $r['requirement'],
+                        'is_offered' => $r['is_offered'],
+                        'pass' => (float) ($r['pass_mark'] ?? $r['subject_pass_mark'] ?? 40),
+                        'max' => (float) ($r['max_score'] ?? $r['subject_max_mark'] ?? 100),
+                    ])->keyBy('subject_id');
             }
 
             return $offeredByStream[$key];
@@ -196,9 +176,13 @@ class SecondaryProgressionService
             $results, $offeredFor, $rules, $isFinal, $teacherDecisions, $alreadyProcessed, $level, $session
         ) {
             $offered = $offeredFor($student->stream_id);
+            $applicable = $offered->where('is_offered', true);
             $scored = collect($results->get($student->id, []))
                 ->filter(fn ($r) => $r->score !== null
-                    && ! in_array($r->score_state ?? 'scored', ['absent', 'exempt', 'not_applicable'], true));
+                    && ! in_array($r->score_state ?? 'scored', ['absent', 'exempt', 'not_applicable'], true)
+                    // Only applicable class subjects count; a preserved
+                    // historical result from another placement does not.
+                    && ($applicable->isEmpty() || $applicable->has($r->subject_id)));
             $pcts = $scored->map(function ($r) use ($offered) {
                 $max = (float) ($offered->get($r->subject_id)['max'] ?? 100);
 
@@ -226,9 +210,9 @@ class SecondaryProgressionService
             if ($average === null) {
                 $warnings[] = 'No scored results in the latest exam session.';
             }
-            $combination = $this->foundation->combinationStatus($level, $student, $session);
-            if (! $combination['complete']) {
-                $warnings[] = 'Incomplete subject combination: '.implode('; ', $combination['problems']);
+            $curriculum = $this->foundation->curriculumStatus($level, $student, $session);
+            if (! $curriculum['complete']) {
+                $warnings[] = 'Class curriculum needs attention: '.implode('; ', $curriculum['problems']);
             }
             if (in_array($student->id, $alreadyProcessed, true)) {
                 $warnings[] = 'Already processed for this session — a second batch will be refused.';
@@ -257,10 +241,13 @@ class SecondaryProgressionService
                 ->where('is_active', true)->orderBy('name')->get()
                 ->map(fn (Stream $s) => [
                     'id' => $s->id, 'name' => $s->name, 'capacity' => $s->capacity,
-                    'offered_subjects' => $isPathway
-                        ? collect($this->foundation->offeredSubjects($next, $s->id))
-                            ->where('is_offered', true)->values()->all()
-                        : [],
+                    'arm' => $s->effectiveArm(),
+                    'inclination' => $s->effectiveInclination(),
+                    // Inherited curriculum of the destination class —
+                    // shown, never selected per student.
+                    'curriculum_subjects' => collect(
+                        $this->foundation->offeredSubjects($next, $s->id))
+                        ->where('is_offered', true)->values()->all(),
                 ])->all()
             : [];
         $toSession = $session
@@ -289,7 +276,8 @@ class SecondaryProgressionService
 
     /**
      * Apply a confirmed batch. $decisions: student_id => [
-     *   decision, to_class_id?, to_stream_id?, subject_ids?, reason?]
+     *   decision, to_class_id?, to_stream_id?, reason?]
+     * (No subject_ids: subjects are inherited from the destination class.)
      *
      * @return array{batch_id:string, applied:array, warnings:string[]}
      */
@@ -419,19 +407,24 @@ class SecondaryProgressionService
                     $stream = Stream::withoutGlobalScope('level_module')->find($toStreamId);
                     if (! $stream || (int) $stream->class_id !== (int) $toClass->id || ! $stream->is_active) {
                         throw ValidationException::withMessages([
-                            'decisions' => "Choose a stream/arm of {$toClass->name} for {$student->full_name}."]);
+                            'decisions' => "Choose an existing {$toClass->name} class (arm/inclination) for {$student->full_name}."]);
                     }
                 }
-                if ($crossesPathway && ! $toStreamId) {
+                if ($toClass && ! $toStreamId
+                    && Stream::withoutGlobalScope('level_module')
+                        ->where('class_id', $toClass->id)->where('is_active', true)->exists()) {
+                    // The destination placement determines arm,
+                    // inclination and inherited subjects (this is also
+                    // the JSS3→SS1 pathway and SS1 General→SS2
+                    // specialised choice) — it must be chosen.
                     throw ValidationException::withMessages([
-                        'decisions' => "{$student->full_name} is crossing JSS3→SS1: choose the pathway stream (Science/Arts/Commercial) first."]);
+                        'decisions' => $crossesPathway
+                            ? "{$student->full_name} is crossing JSS3→SS1: choose the SS1 class (inclination/arm) first."
+                            : "Choose the destination {$toClass->name} class (arm/inclination) for {$student->full_name}."]);
                 }
-                $subjectIds = isset($input['subject_ids']) && is_array($input['subject_ids'])
-                    ? array_values(array_unique(array_map('intval', $input['subject_ids'])))
-                    : null;
-                if ($crossesPathway && ($subjectIds === null || $subjectIds === [])) {
+                if (! empty($input['subject_ids'])) {
                     throw ValidationException::withMessages([
-                        'decisions' => "{$student->full_name} is crossing JSS3→SS1: assign the SS subject combination for the chosen pathway."]);
+                        'decisions' => 'Subjects are inherited from the destination class and cannot be assigned per student.']);
                 }
 
                 // Capacity in the destination session (existing active
@@ -439,11 +432,6 @@ class SecondaryProgressionService
                 if ($toClass && $toSession) {
                     $this->assertDestinationCapacity($toClass, $toStreamId, $toSession, $planned, $student);
                 }
-
-                $oldSubjectIds = StudentSubjectEnrollment::withoutGlobalScope('level_module')
-                    ->where('student_id', $student->id)->where('status', 'active')
-                    ->when($fromSession, fn ($q) => $q->where('academic_session_id', $fromSession->id))
-                    ->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
 
                 $promotion = $this->promotions->promoteStudent(
                     $student, $fromClass->id, $toClass?->id ?? $fromClass->id,
@@ -455,26 +443,17 @@ class SecondaryProgressionService
                         .($reason !== '' ? " Reason: {$reason}" : '')),
                 );
 
-                // Close old-session subject enrollments (history kept).
-                StudentSubjectEnrollment::withoutGlobalScope('level_module')
-                    ->where('student_id', $student->id)->where('status', 'active')
-                    ->where('academic_session_id', $fromSession->id)
-                    ->update(['status' => 'completed', 'updated_at' => now()]);
-
+                // Inherited curriculum of the destination placement,
+                // snapshotted for history. Previous results stay as-is.
                 $assignedSubjects = null;
                 if ($toClass && $toSession) {
-                    $student->refresh();
-                    if ($subjectIds !== null && $subjectIds !== []) {
-                        // Explicit combination (pathway or admin-chosen):
-                        // invalid combinations refuse the whole batch.
-                        $this->foundation->setStudentSubjects(
-                            $level, $user, $student, $subjectIds, $toSession,
-                            $crossesPathway ? 'JSS3→SS1 pathway combination' : 'Progression combination');
-                        $assignedSubjects = $subjectIds;
-                    } else {
-                        $assignedSubjects = $this->carryCombination(
-                            $level, $user, $student, $toClass, $toStreamId,
-                            $oldSubjectIds, $toSession, $warnings);
+                    $assignedSubjects = collect(
+                        $this->foundation->offeredSubjects($toClass, $toStreamId))
+                        ->where('is_offered', true)->pluck('subject_id')
+                        ->map(fn ($id) => (int) $id)->all();
+                    if ($assignedSubjects === []) {
+                        $warnings[] = "{$student->full_name}: no subjects are configured for "
+                            ."{$toClass->name} yet — configure the class curriculum so subjects are inherited.";
                     }
                 }
                 if ($decision === 'graduated') {
@@ -551,51 +530,6 @@ class SecondaryProgressionService
                     ." is at capacity ({$capacity}) for {$toSession->name}."]);
         }
         $planned[$key] = ($planned[$key] ?? 0) + 1;
-    }
-
-    /**
-     * Carry a combination into the new session: subjects still offered
-     * to the new class/stream plus its compulsory subjects, trimmed to
-     * the configured maximum. Failure here warns instead of refusing
-     * the batch (the combination indicator flags the student).
-     *
-     * @return int[]|null
-     */
-    private function carryCombination(
-        SchoolLevel $level, User $user, Student $student, SchoolClass $toClass,
-        ?int $toStreamId, array $oldSubjectIds, AcademicSession $toSession, array &$warnings,
-    ): ?array {
-        $offered = collect($this->foundation->offeredSubjects($toClass, $toStreamId))
-            ->where('is_offered', true);
-        if ($offered->isEmpty()) {
-            $warnings[] = "{$student->full_name}: no subjects are offered to {$toClass->name} yet — assign a combination after configuring them.";
-
-            return null;
-        }
-        $compulsory = $offered->where('requirement', 'compulsory')
-            ->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
-        $carried = array_values(array_intersect($oldSubjectIds,
-            $offered->pluck('subject_id')->map(fn ($id) => (int) $id)->all()));
-        $set = array_values(array_unique(array_merge($compulsory, $carried)));
-        $max = $this->foundation->rules($level)['max_subjects'];
-        if (count($set) > $max) {
-            $electives = array_values(array_diff($set, $compulsory));
-            $set = array_merge($compulsory, array_slice($electives, 0, max(0, $max - count($compulsory))));
-        }
-        if ($set === []) {
-            return null;
-        }
-        try {
-            $this->foundation->setStudentSubjects($level, $user, $student, $set,
-                $toSession, 'Carried over on progression');
-        } catch (ValidationException $e) {
-            $warnings[] = "{$student->full_name}: combination not carried over ("
-                .collect($e->errors())->flatten()->first().') — assign subjects manually.';
-
-            return null;
-        }
-
-        return $set;
     }
 
     /** Paginated progression history for the module (newest first). */

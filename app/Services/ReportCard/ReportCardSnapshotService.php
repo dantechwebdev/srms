@@ -30,23 +30,43 @@ class ReportCardSnapshotService
             ->get();
 
         // Per-class subject configuration: report order + max/pass
-        // overrides (Primary Phase A; harmless elsewhere).
-        $configRows = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
-            ? \Illuminate\Support\Facades\DB::table('class_subjects')
-                ->where('class_id', $session->class_id)->get()->groupBy('subject_id')
-            : collect();
-        // Governing row for THIS student's stream (stream row wins).
-        $config = $configRows->map(function ($rows) use ($student) {
-            if ($student->stream_id !== null) {
-                $streamRow = $rows->first(
-                    fn ($r) => (int) ($r->stream_id ?? 0) === (int) $student->stream_id);
-                if ($streamRow) {
-                    return $streamRow;
-                }
+        // overrides. Secondary: the student's class curriculum
+        // (explicit config + inclination inheritance) governs, and
+        // only applicable class subjects appear on the card — a
+        // preserved historical result from another placement does
+        // not. Other modules keep the explicit-config behaviour.
+        $isSecondary = ($student->schoolLevel?->code
+            ?? $student->class?->schoolLevel?->code)
+            === \App\Models\SchoolLevel::SECONDARY;
+        if ($isSecondary) {
+            $curriculum = collect(app(\App\Services\SubjectRosterService::class)
+                ->curriculum((int) $session->class_id, $student->stream_id));
+            $config = $curriculum->mapWithKeys(
+                fn ($r) => [$r['subject_id'] => (object) $r]);
+            if ($curriculum->isNotEmpty()) {
+                $applicable = $curriculum->where('is_offered', true)
+                    ->pluck('subject_id')->all();
+                $results = $results->filter(
+                    fn ($r) => in_array((int) $r->subject_id, $applicable, true))
+                    ->values();
             }
+        } else {
+            $configRows = \Illuminate\Support\Facades\Schema::hasColumn('class_subjects', 'report_order')
+                ? \Illuminate\Support\Facades\DB::table('class_subjects')
+                    ->where('class_id', $session->class_id)->get()->groupBy('subject_id')
+                : collect();
+            $config = $configRows->map(function ($rows) use ($student) {
+                if ($student->stream_id !== null) {
+                    $streamRow = $rows->first(
+                        fn ($r) => (int) ($r->stream_id ?? 0) === (int) $student->stream_id);
+                    if ($streamRow) {
+                        return $streamRow;
+                    }
+                }
 
-            return $rows->first(fn ($r) => ($r->stream_id ?? null) === null) ?? $rows->first();
-        });
+                return $rows->first(fn ($r) => ($r->stream_id ?? null) === null);
+            });
+        }
         $results = $results->sortBy(fn ($r) => [
             (int) ($config->get($r->subject_id)->report_order ?? 0),
             $r->subject?->name ?? '',
@@ -265,6 +285,8 @@ class ReportCardSnapshotService
                 'date_of_birth'    => $student->date_of_birth?->toDateString(),
                 'class'            => $student->class?->name,
                 'stream'           => $student->stream?->name,
+                'arm'              => $student->stream?->effectiveArm(),
+                'inclination'      => $student->stream?->effectiveInclination(),
                 'photo_path'       => $student->photo_path,
                 'photo_url'        => $student->photo_url,
             ],

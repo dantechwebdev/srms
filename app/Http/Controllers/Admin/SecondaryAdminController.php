@@ -23,7 +23,6 @@ use App\Models\SchoolClass;
 use App\Models\SchoolLevel;
 use App\Models\Stream;
 use App\Models\Student;
-use App\Models\StudentSubjectEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
@@ -44,17 +43,18 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Secondary administrator hub (Phase 1 B/C): sessions/terms/calendar,
- * JSS1-3 + SS1-3 classes/streams/capacity, class teachers (distinct
- * from subject teachers — no subject allocation or result-entry
- * authority comes with the appointment), student registration with
- * SEC admission numbers, shared junior/senior catalogue with
- * class/stream availability and compulsory/elective combinations,
- * student subject enrollment, subject-teacher allocation with
- * workload/conflict/history, teacher lifecycle, curriculum, reports
- * and audit. Secondary module only (404 otherwise), except P6→
- * Secondary transition decisions which belong to this administrator
- * (and are also reachable from the Primary hub route). Student
+ * Secondary administrator hub: sessions/terms/calendar, class
+ * registration (name JSS1–SS3 + arm + inclination; the stream record
+ * is the placement unit), class teachers (distinct from subject
+ * teachers — no subject allocation or result-entry authority comes
+ * with the appointment), student registration into an existing class
+ * with SEC admission numbers (subjects inherited from the class,
+ * never selected per student), shared junior/senior catalogue with
+ * inclination + class curriculum (compulsory/optional),
+ * subject-teacher allocation with workload/conflict/history, teacher
+ * lifecycle, curriculum topics, progression, reports and audit.
+ * Secondary module only (404 otherwise), except P6→Secondary
+ * transition decisions which belong to this administrator. Student
  * terminology throughout; all authorization is server-side.
  */
 class SecondaryAdminController extends Controller
@@ -86,16 +86,11 @@ class SecondaryAdminController extends Controller
                     ->where('class_id', $class->id)->get()->all(),
             ]));
         $students = Student::where('school_level_id', $level->id)
-            ->with(['class:id,name,section', 'stream:id,name'])
+            ->with(['class:id,name,section', 'stream:id,name,arm,inclination'])
             ->orderBy('first_name')->limit(300)
             ->get(['id', 'first_name', 'last_name', 'admission_number', 'status',
                 'class_id', 'stream_id', 'admission_date', 'gender', 'photo_path',
                 'guardian_name', 'guardian_phone']);
-        $subjectEnrollments = StudentSubjectEnrollment::where('school_level_id', $level->id)
-            ->when($session, fn ($q) => $q->where('academic_session_id', $session->id))
-            ->with(['subject:id,name,code'])
-            ->orderByDesc('id')->limit(1000)->get();
-
         return Inertia::render('Admin/Secondary/Hub', [
             'indicators' => $this->secondary->indicators($level),
             'rules' => $this->secondary->rules($level),
@@ -133,10 +128,9 @@ class SecondaryAdminController extends Controller
                     'schoolClass:id,name', 'stream:id,name'])
                 ->orderByDesc('is_active')->orderByDesc('id')->limit(200)->get(),
             'students' => $students->map(fn ($s) => array_merge($s->toArray(), [
-                'combination' => $s->status === StudentStatus::Active
-                    ? $this->secondary->combinationStatus($level, $s, $session) : null,
+                'curriculum' => $s->status === StudentStatus::Active
+                    ? $this->secondary->curriculumStatus($level, $s, $session) : null,
             ])),
-            'subjectEnrollments' => $subjectEnrollments,
             // Phase 3 G: audience-scoped announcements (admin view).
             'announcements' => Announcement::withoutGlobalScope('level_module')
                 ->where('school_level_id', $level->id)
@@ -178,6 +172,7 @@ class SecondaryAdminController extends Controller
                 'assessment_total' => $this->secondary->rules($level)['assessment_total'],
                 'secondary_subject_period_attendance' => $this->secondary->rules($level)['subject_period_attendance'],
                 'position_scope' => $this->secondary->rules($level)['position_scope'],
+                'secondary_inclinations' => $this->secondary->inclinations($level),
             ],
             // Phase 2 E: assessment weighting, result lifecycle queue,
             // report-card generation state and PIN status.
@@ -392,6 +387,25 @@ class SecondaryAdminController extends Controller
         return back()->with('success', 'JSS1 to SS3 are in place.');
     }
 
+    /** Register a class placement: name + arm + inclination. */
+    public function registerClass(Request $request): RedirectResponse
+    {
+        $level = $this->secondaryLevel($request);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'in:JSS1,JSS2,JSS3,SS1,SS2,SS3'],
+            'arm' => ['nullable', 'string', 'max:50'],
+            'inclination' => ['required', 'string', 'max:50'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
+        ]);
+        $stream = $this->secondary->registerClassPlacement(
+            $level, $request->user(), $data);
+
+        return back()->with('success',
+            "Class registered: {$stream->class->name} {$stream->name}"
+            ." ({$stream->inclination}".($stream->arm ? ", arm {$stream->arm}" : '')
+            .'). Students placed here inherit its curriculum.');
+    }
+
     public function storeClass(Request $request): RedirectResponse
     {
         $level = $this->secondaryLevel($request);
@@ -435,16 +449,34 @@ class SecondaryAdminController extends Controller
         $level = $this->secondaryLevel($request);
         abort_unless((int) $class->school_level_id === (int) $level->id, 403);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:40'],
+            'name' => ['nullable', 'string', 'max:40'],
+            'arm' => ['nullable', 'string', 'max:50'],
+            'inclination' => ['nullable', 'string', 'max:50'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
         ]);
-        $stream = Stream::withoutGlobalScope('level_module')->firstOrCreate(
-            ['class_id' => $class->id, 'name' => $data['name']],
-            ['capacity' => $data['capacity'] ?? $class->capacity, 'is_active' => true],
-        );
-        $this->secondary->audit($request->user(), 'stream.created', $stream);
+        $arm = trim((string) ($data['arm'] ?? '')) ?: null;
+        $inclination = trim((string) ($data['inclination'] ?? '')) ?: 'General';
+        if (empty($data['name']) && $arm === null && empty($data['inclination'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'arm' => 'Give the class an arm and/or inclination.',
+            ]);
+        }
+        $this->secondary->assertNoDuplicatePlacement($class, $arm, $inclination);
+        $this->secondary->ensureInclination($level, $inclination);
+        $stream = Stream::withoutGlobalScope('level_module')->create([
+            'class_id' => $class->id,
+            'name' => $data['name']
+                ?? SecondaryFoundationService::placementName($arm, $inclination),
+            'arm' => $arm,
+            'inclination' => $inclination,
+            'capacity' => $data['capacity'] ?? $class->capacity,
+            'is_active' => true,
+        ]);
+        $this->secondary->audit($request->user(), 'class.registered', $stream, [
+            'class_id' => $class->id, 'arm' => $arm, 'inclination' => $inclination,
+        ]);
 
-        return back()->with('success', 'Stream/arm saved. Appoint its class teacher next.');
+        return back()->with('success', 'Class saved. Appoint its class teacher next.');
     }
 
     public function updateStream(Request $request, Stream $stream): RedirectResponse
@@ -454,16 +486,35 @@ class SecondaryAdminController extends Controller
         abort_unless($class && (int) $class->school_level_id === (int) $level->id, 403);
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:40'],
+            'arm' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'inclination' => ['sometimes', 'nullable', 'string', 'max:50'],
             'capacity' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:500'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
-        $previous = $stream->only(['name', 'capacity', 'is_active']);
+        $arm = array_key_exists('arm', $data)
+            ? (trim((string) $data['arm']) ?: null) : $stream->effectiveArm();
+        $inclination = array_key_exists('inclination', $data)
+            ? (trim((string) $data['inclination']) ?: null)
+            : $stream->effectiveInclination();
+        if (($data['is_active'] ?? $stream->is_active)
+            && (array_key_exists('arm', $data) || array_key_exists('inclination', $data))) {
+            $this->secondary->assertNoDuplicatePlacement(
+                $class, $arm, $inclination, $stream->id);
+            $this->secondary->ensureInclination($level, $inclination);
+            $data['arm'] = $arm;
+            $data['inclination'] = $inclination;
+            if (! isset($data['name'])) {
+                $data['name'] = SecondaryFoundationService::placementName(
+                    $arm, $inclination);
+            }
+        }
+        $previous = $stream->only(['name', 'arm', 'inclination', 'capacity', 'is_active']);
         $stream->update($data);
         $this->secondary->audit($request->user(), 'stream.updated', $stream, [
             '_previous' => $previous, '_new' => $data,
         ]);
 
-        return back()->with('success', 'Stream/arm updated.');
+        return back()->with('success', 'Class updated.');
     }
 
     public function classAvailability(Request $request, SchoolClass $class): RedirectResponse
@@ -533,23 +584,13 @@ class SecondaryAdminController extends Controller
             'birth_certificate_number' => ['nullable', 'string', 'max:50'],
             'confirm_duplicate' => ['boolean'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'subject_ids' => ['nullable', 'array', 'max:30'],
-            'subject_ids.*' => ['integer'],
+            // Subjects are inherited from the class placement.
+            'subject_ids' => ['prohibited'],
         ]);
         $photo = $request->file('photo');
-        $subjectIds = $data['subject_ids'] ?? [];
-        unset($data['photo'], $data['subject_ids']);
-        // Registration + initial combination are atomic: an invalid
-        // combination must not leave a half-registered student.
-        $student = DB::transaction(function () use ($level, $request, $data, $photo, $subjectIds) {
-            $student = $this->secondary->registerStudent($level, $request->user(), $data, $photo);
-            if ($subjectIds !== [] && $student->class_id) {
-                $this->secondary->setStudentSubjects(
-                    $level, $request->user(), $student, $subjectIds, reason: 'Registration');
-            }
-
-            return $student;
-        });
+        unset($data['photo']);
+        $student = $this->secondary->registerStudent(
+            $level, $request->user(), $data, $photo);
 
         return back()->with('success',
             "Student registered: {$student->full_name} ({$student->admission_number}).");
@@ -581,7 +622,7 @@ class SecondaryAdminController extends Controller
             $data['stream_id'] ?? null, $data['reason'] ?? null);
 
         return back()->with('success',
-            'Student transferred. Scores and subject history are preserved — review the subject combination for the new stream.');
+            'Student transferred. Previous results are preserved; subjects now follow the new class curriculum.');
     }
 
     public function rollover(Request $request): RedirectResponse
@@ -606,6 +647,7 @@ class SecondaryAdminController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'code' => ['required', 'string', 'max:20'],
             'section' => ['required', 'in:junior,senior'],
+            'inclination' => ['nullable', 'string', 'max:50'],
             'category' => ['required', Rule::enum(SubjectCategory::class)],
             'is_compulsory' => ['boolean'],
             'pass_mark' => ['nullable', 'integer', 'min:0', 'max:1000'],
@@ -615,8 +657,10 @@ class SecondaryAdminController extends Controller
         $subject = $subjects->create(CreateSubjectDTO::fromRequest($data + [
             'school_level_id' => $level->id, 'is_active' => true,
         ]));
+        $this->secondary->ensureInclination($level, $data['inclination'] ?? null);
         $this->secondary->audit($request->user(), 'subject.created', $subject, [
             'section' => $data['section'],
+            'inclination' => $data['inclination'] ?? null,
         ]);
 
         return back()->with('success',
@@ -629,7 +673,7 @@ class SecondaryAdminController extends Controller
         $data = $request->validate([
             'subject_id' => ['required', LevelModule::existsInModule('subjects')],
             'stream_id' => ['nullable', 'integer'],
-            'requirement' => ['nullable', 'in:compulsory,elective'],
+            'requirement' => ['nullable', 'in:compulsory,optional,elective'],
             'is_offered' => ['boolean'],
             'report_order' => ['nullable', 'integer', 'min:0', 'max:999'],
             'max_score' => ['nullable', 'numeric', 'min:1', 'max:1000'],
@@ -640,7 +684,7 @@ class SecondaryAdminController extends Controller
         unset($data['subject_id']);
         $this->secondary->configureClassSubject($level, $request->user(), $class, $subject, $data);
 
-        return back()->with('success', 'Subject availability saved for the class/stream.');
+        return back()->with('success', 'Class curriculum saved.');
     }
 
     public function storeCurriculum(Request $request): RedirectResponse
@@ -683,34 +727,6 @@ class SecondaryAdminController extends Controller
             'sequence' => ['required', 'integer', 'min:1'],
             'is_active' => ['boolean'],
         ]);
-    }
-
-    // Student subject enrollment (C)
-    public function setStudentSubjects(Request $request, Student $student): RedirectResponse
-    {
-        $level = $this->secondaryLevel($request);
-        $data = $request->validate([
-            'subject_ids' => ['present', 'array', 'max:30'],
-            'subject_ids.*' => ['integer'],
-            'reason' => ['nullable', 'string', 'max:500'],
-        ]);
-        $result = $this->secondary->setStudentSubjects(
-            $level, $request->user(), $student, $data['subject_ids'],
-            reason: $data['reason'] ?? null);
-        $problems = $result['combination']['problems'];
-
-        return back()->with('success', 'Subject combination saved for '.$student->full_name
-            .($problems ? ' — still incomplete: '.implode('; ', $problems) : ' — combination complete.'));
-    }
-
-    public function dropStudentSubject(Request $request, StudentSubjectEnrollment $enrollment): RedirectResponse
-    {
-        $level = $this->secondaryLevel($request);
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
-        $this->secondary->dropStudentSubject(
-            $level, $request->user(), $enrollment, $data['reason'] ?? null);
-
-        return back()->with('success', 'Subject dropped. History is preserved.');
     }
 
     // Subject-teacher allocation + eligibility + lifecycle (C)
@@ -839,6 +855,8 @@ class SecondaryAdminController extends Controller
             'secondary_promotion_conditional_min_average' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'secondary_promotion_min_subjects_passed' => ['nullable', 'integer', 'min:0', 'max:30'],
             'secondary_promotion_require_compulsory_pass' => ['nullable', 'boolean'],
+            'secondary_inclinations' => ['nullable', 'array', 'max:30'],
+            'secondary_inclinations.*' => ['string', 'max:50'],
         ]);
         $values = [
             'admission_number_format' => $data['admission_number_format'] ?? '',
@@ -869,6 +887,11 @@ class SecondaryAdminController extends Controller
             $values['secondary_promotion_require_compulsory_pass'] =
                 $data['secondary_promotion_require_compulsory_pass'] ? '1' : '0';
         }
+        if (! empty($data['secondary_inclinations'])) {
+            $values['secondary_inclinations'] = json_encode(array_values(
+                array_unique(array_filter(array_map(
+                    fn ($v) => trim((string) $v), $data['secondary_inclinations'])))));
+        }
         app(SettingsService::class)->update($values, $level->id);
         $this->secondary->audit($request->user(), 'settings.updated', null, ['_new' => $data]);
 
@@ -880,7 +903,7 @@ class SecondaryAdminController extends Controller
     {
         $level = $this->secondaryLevel($request);
         $data = $request->validate([
-            'type' => ['required', 'in:students,classes,teachers,allocations,combinations'],
+            'type' => ['required', 'in:students,classes,teachers,allocations,curricula'],
             'class_id' => ['nullable', 'integer'],
             'status' => ['nullable', 'string', 'max:30'],
         ]);
@@ -901,14 +924,15 @@ class SecondaryAdminController extends Controller
     {
         return match ($data['type']) {
             'students' => [
-                ['Admission number', 'Name', 'Class', 'Stream', 'Section', 'Status', 'Gender', 'Guardian', 'Guardian phone'],
+                ['Admission number', 'Name', 'Class', 'Arm', 'Inclination', 'Section', 'Status', 'Gender', 'Guardian', 'Guardian phone'],
                 Student::where('school_level_id', $level->id)
                     ->when($data['class_id'] ?? null, fn ($q) => $q->where('class_id', $data['class_id']))
                     ->when($data['status'] ?? null, fn ($q) => $q->where('status', $data['status']))
-                    ->with(['class:id,name,section', 'stream:id,name'])
+                    ->with(['class:id,name,section', 'stream:id,name,arm,inclination'])
                     ->orderBy('first_name')->get()
                     ->map(fn ($s) => [$s->admission_number, $s->full_name, $s->class?->name,
-                        $s->stream?->name, $s->class?->section, $s->status?->value,
+                        $s->stream?->effectiveArm(), $s->stream?->effectiveInclination(),
+                        $s->class?->section, $s->status?->value,
                         $s->gender?->value, $s->guardian_name, $s->guardian_phone])->all(),
             ],
             'classes' => [
@@ -948,16 +972,18 @@ class SecondaryAdminController extends Controller
                         $a->effective_from?->toDateString(), $a->effective_to?->toDateString(),
                         $a->ended_reason])->all(),
             ],
-            'combinations' => [
-                ['Admission number', 'Name', 'Class', 'Stream', 'Subjects', 'Compulsory', 'Elective', 'Complete', 'Problems'],
+            'curricula' => [
+                ['Admission number', 'Name', 'Class', 'Arm', 'Inclination', 'Subjects', 'Compulsory', 'Optional', 'Curriculum complete', 'Problems'],
                 Student::where('school_level_id', $level->id)->where('status', 'active')
-                    ->with(['class:id,name', 'stream:id,name'])->orderBy('first_name')->get()
+                    ->with(['class:id,name', 'stream:id,name,arm,inclination'])
+                    ->orderBy('first_name')->get()
                     ->map(function ($s) use ($level) {
-                        $c = $this->secondary->combinationStatus($level, $s);
+                        $c = $this->secondary->curriculumStatus($level, $s);
 
                         return [$s->admission_number, $s->full_name, $s->class?->name,
-                            $s->stream?->name, $c['total'], $c['compulsory_total'],
-                            $c['elective_total'], $c['complete'] ? 'yes' : 'no',
+                            $c['arm'], $c['inclination'], $c['total'],
+                            $c['compulsory_total'], $c['optional_total'],
+                            $c['complete'] ? 'yes' : 'no',
                             implode('; ', $c['problems'])];
                     })->all(),
             ],
@@ -1154,8 +1180,7 @@ class SecondaryAdminController extends Controller
             'decisions.*.decision' => ['required', 'in:promoted,conditional,retained,repeated,exceptional,transferred,withdrawn,graduated'],
             'decisions.*.to_class_id' => ['nullable', 'integer'],
             'decisions.*.to_stream_id' => ['nullable', 'integer'],
-            'decisions.*.subject_ids' => ['nullable', 'array'],
-            'decisions.*.subject_ids.*' => ['integer'],
+            'decisions.*.subject_ids' => ['prohibited'],
             'decisions.*.reason' => ['nullable', 'string', 'max:500'],
         ]);
         $toSession = ! empty($data['to_session_id'])

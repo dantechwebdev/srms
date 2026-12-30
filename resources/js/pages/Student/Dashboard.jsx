@@ -267,7 +267,7 @@ export default function StudentDashboard({ student, report_cards, developmental_
                                 </div>
                             )}
                             <div id="my-subjects" className="panel px-5 py-5">
-                                <h3 className="panel-title mb-4">My subjects{pupil_home.class_name ? ` · ${pupil_home.class_name}` : ''}{pupil_home.stream_name ? ` ${pupil_home.stream_name}` : ''}</h3>
+                                <h3 className="panel-title mb-4">My subjects{pupil_home.class_name ? ` · ${pupil_home.class_name}` : ''}{pupil_home.stream_name ? ` ${pupil_home.stream_name}` : ''}{pupil_home.profile?.inclination ? ` · ${pupil_home.profile.inclination}` : ''}{pupil_home.profile?.arm ? ` · arm ${pupil_home.profile.arm}` : ''}</h3>
                                 {pupil_home.subjects.length ? (
                                     <ul className="space-y-2 text-sm">
                                         {pupil_home.subjects.map(sub => (
@@ -278,9 +278,9 @@ export default function StudentDashboard({ student, report_cards, developmental_
                                             </li>
                                         ))}
                                     </ul>
-                                ) : <p className="text-sm text-slate-500">Your subject combination has not been assigned yet. Please see your class teacher.</p>}
-                                {pupil_home.combination && !pupil_home.combination.complete && (
-                                    <p className="mt-3 text-xs text-amber-700">Combination needs attention: {pupil_home.combination.problems.join('; ')}</p>
+                                ) : <p className="text-sm text-slate-500">Your class curriculum has not been configured yet. Please see your class teacher.</p>}
+                                {pupil_home.curriculum && !pupil_home.curriculum.complete && (
+                                    <p className="mt-3 text-xs text-amber-700">Class curriculum needs attention: {pupil_home.curriculum.problems.join('; ')}</p>
                                 )}
                             </div>
                             <div className="panel px-5 py-5">

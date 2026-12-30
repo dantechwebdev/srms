@@ -491,7 +491,7 @@ class AttendanceService
 
     /**
      * Period register for one subject/class/stream/date: the expected
-     * roster (subject-enrolled, backfill-safe) with existing entries.
+     * class-derived roster with existing entries.
      */
     public function getPeriodRegister(
         int $classId, ?int $streamId, int $subjectId, string $periodLabel, string $date,

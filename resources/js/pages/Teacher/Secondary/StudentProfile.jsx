@@ -20,7 +20,7 @@ export default function SecondaryStudentProfile({ profile }) {
                             <div>
                                 <h2 className="text-[22px] font-semibold text-slate-900">{s.full_name}</h2>
                                 <p className="text-sm text-slate-500">
-                                    {[s.admission_number, s.class_name, s.stream_name, s.status].filter(Boolean).join(' · ')}
+                                    {[s.admission_number, s.class_name, s.stream_name, s.inclination, s.arm ? `arm ${s.arm}` : null, s.status].filter(Boolean).join(' · ')}
                                 </p>
                                 <p className="text-sm text-slate-500">
                                     Viewing as {profile.viewer_role === 'class_teacher' ? 'class teacher' : 'subject teacher'}
@@ -35,7 +35,7 @@ export default function SecondaryStudentProfile({ profile }) {
                             <ul className="mt-3 space-y-1 text-sm">
                                 {profile.subjects.length ? profile.subjects.map((r, i) => (
                                     <li key={i}><strong>{r.subject_name}</strong> ({r.subject_code}) — {r.requirement}, {r.status}</li>
-                                )) : <li className="text-slate-500">No subject enrollment recorded yet.</li>}
+                                )) : <li className="text-slate-500">No class curriculum configured yet.</li>}
                             </ul>
                         </section>
                         <section className="panel px-4 py-5 sm:px-5">

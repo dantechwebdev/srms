@@ -65,9 +65,17 @@ class SchoolClassSeeder extends Seeder
                     ? $arm
                     : "{$entry['name']}{$arm}";
 
+                // Secondary placement identity: JSS arms are General
+                // inclination; SS defaults are inclination classes
+                // (a school may register SS1 General instead/additionally).
+                $identity = match (true) {
+                    $section === 'junior' => ['arm' => $arm, 'inclination' => 'General'],
+                    $section === 'senior' => ['arm' => null, 'inclination' => $arm],
+                    default => ['arm' => null, 'inclination' => null],
+                };
                 Stream::firstOrCreate(
                     ['class_id' => $class->id, 'name' => $armName],
-                    ['capacity' => 40, 'is_active' => true],
+                    $identity + ['capacity' => 40, 'is_active' => true],
                 );
             }
         }

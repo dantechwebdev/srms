@@ -47,10 +47,11 @@ class CsvImportService
             'admission_date', 'admission_number', 'school_level', 'class_name',
             'guardian_name', 'guardian_phone', 'guardian_email',
             'guardian_relationship', 'address', 'external_registration_number',
-            // Secondary Phase 1: stream/arm placement (e.g. Science)
-            // and subject combination codes separated by semicolons
-            // (e.g. MATH;ENG;BIO). Optional for Nursery/Primary.
-            'stream_name', 'subject_codes',
+            // Secondary: existing class placement by stream_name
+            // (e.g. "Science A") or arm + inclination. Subjects are
+            // inherited from the class — there is no subject column.
+            // Optional for Nursery/Primary.
+            'stream_name', 'arm', 'inclination',
         ],
         'teachers' => [
             'first_name', 'last_name', 'middle_name', 'date_of_birth', 'gender',
@@ -64,7 +65,7 @@ class CsvImportService
     ];
 
     private const EXAMPLES = [
-        'students' => ['Adaeze', 'Okafor', '', '2014-05-17', 'female', '2026-09-14', '', 'primary', 'Primary 4', 'Mrs Okafor', '08031234567', 'parent@example.com', 'Mother', '', '', '', ''],
+        'students' => ['Adaeze', 'Okafor', '', '2014-05-17', 'female', '2026-09-14', '', 'primary', 'Primary 4', 'Mrs Okafor', '08031234567', 'parent@example.com', 'Mother', '', '', '', '', ''],
         'teachers' => ['Chidi', 'Eze', '', '1990-03-02', 'male', '2026-09-01', '08039876543', 'chidi.eze@example.com', 'B.Ed', 'Mathematics', '', '', ''],
         'results'  => ['ADM-2026-0001', 'MATH', '', '78', 'no', ''],
     ];
@@ -273,20 +274,46 @@ class CsvImportService
                 $rowErrors[] = ['row' => $rowNo, 'field' => 'class_name', 'message' => "Class '{$class->name}' does not belong to level '{$level->name}'."];
             }
 
-            // Stream/arm placement, scoped to the chosen class.
+            // Class placement, scoped to the chosen class: by
+            // stream_name (display name) or arm + inclination.
             $stream = null;
-            if (! empty($row['stream_name'])) {
+            if (! empty($row['stream_name']) || ! empty($row['arm'])
+                || ! empty($row['inclination'])) {
                 if (! $class) {
-                    $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => 'Provide class_name before stream_name.'];
+                    $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => 'Provide class_name before stream_name/arm/inclination.'];
                 } else {
-                    $stream = \App\Models\Stream::withoutGlobalScope('level_module')
+                    $candidates = \App\Models\Stream::withoutGlobalScope('level_module')
                         ->where('class_id', $class->id)->where('is_active', true)
-                        ->whereRaw('LOWER(name) = ?', [strtolower($row['stream_name'])])
-                        ->first();
+                        ->with('class:id,name,section')->get();
+                    $stream = $candidates->first(function ($candidate) use ($row) {
+                        if (! empty($row['stream_name'])
+                            && strtolower($candidate->name) !== strtolower(trim($row['stream_name']))) {
+                            return false;
+                        }
+                        if (! empty($row['arm'])
+                            && strtolower((string) $candidate->effectiveArm())
+                                !== strtolower(trim($row['arm']))) {
+                            return false;
+                        }
+                        if (! empty($row['inclination'])
+                            && strtolower((string) $candidate->effectiveInclination())
+                                !== strtolower(trim($row['inclination']))) {
+                            return false;
+                        }
+
+                        return true;
+                    });
                     if (! $stream) {
-                        $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => "Stream '{$row['stream_name']}' was not found in {$class->name}. Create it first or check the spelling."];
+                        $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => "That class placement was not found in {$class->name}. Register the class (arm/inclination) first or check the spelling."];
                     }
                 }
+            } elseif ($class && $level?->code === SchoolLevel::SECONDARY
+                && \App\Models\Stream::withoutGlobalScope('level_module')
+                    ->where('class_id', $class->id)->where('is_active', true)->exists()) {
+                $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => "Select the existing {$class->name} class placement (stream_name, or arm + inclination); subjects are inherited from it."];
+            }
+            if (! empty($row['subject_codes'])) {
+                $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => 'Subjects are inherited from the student\'s class and cannot be assigned per student. Remove the subject_codes column.'];
             }
 
             // Capacity: existing active students + rows already accepted
@@ -304,7 +331,8 @@ class CsvImportService
                     $placementCounts[$classKey] = [
                         'count' => Student::withoutGlobalScope('level_module')
                             ->where('class_id', $class->id)->where('status', 'active')->count(),
-                        'capacity' => $availability->capacity ?? $class->capacity,
+                        'capacity' => $availability->capacity
+                            ?? ($stream ? null : $class->capacity),
                         'available' => ! $availability || (bool) $availability->is_available,
                     ];
                 }
@@ -323,38 +351,6 @@ class CsvImportService
                     ];
                     if ($placementCounts[$streamKey]['count'] + 1 > $stream->capacity) {
                         $rowErrors[] = ['row' => $rowNo, 'field' => 'stream_name', 'message' => "{$class->name} {$stream->name} is at capacity ({$stream->capacity})."];
-                    }
-                }
-            }
-
-            // Subject combination codes (Secondary only): each code must
-            // resolve in this module/section and be offered to the
-            // student's class/stream.
-            $subjectIds = [];
-            if (! empty($row['subject_codes'])) {
-                if (! $level || $level->code !== SchoolLevel::SECONDARY) {
-                    $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => 'Subject combinations apply to Secondary students only.'];
-                } elseif (! $class) {
-                    $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => 'Provide class_name before subject_codes.'];
-                } else {
-                    $codes = array_values(array_filter(array_map(
-                        fn ($c) => strtoupper(trim($c)),
-                        preg_split('/[;|]/', $row['subject_codes']))));
-                    $offered = collect(app(SecondaryFoundationService::class)
-                        ->offeredSubjects($class, $stream?->id))
-                        ->where('is_offered', true)->keyBy(fn ($o) => strtoupper($o['code']));
-                    foreach ($codes as $code) {
-                        if (! $offered->has($code)) {
-                            $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => "Subject code '{$code}' is not offered to {$class->name}".($stream ? " {$stream->name}" : '').'.'];
-                        } else {
-                            $subjectIds[] = (int) $offered[$code]['subject_id'];
-                        }
-                    }
-                    $compulsoryCodes = $offered->where('requirement', 'compulsory')
-                        ->map(fn ($o) => strtoupper($o['code']))->all();
-                    $missing = array_diff($compulsoryCodes, $codes);
-                    if ($missing !== []) {
-                        $rowErrors[] = ['row' => $rowNo, 'field' => 'subject_codes', 'message' => 'Compulsory subject code(s) missing: '.implode(', ', $missing).'.'];
                     }
                 }
             }
@@ -385,7 +381,6 @@ class CsvImportService
             $row['_school_level_id'] = $level->id;
             $row['_class_id'] = $class?->id;
             $row['_stream_id'] = $stream?->id;
-            $row['_subject_ids'] = $subjectIds;
             if ($class) {
                 $placementCounts['class:'.$class->id]['count'] =
                     ($placementCounts['class:'.$class->id]['count'] ?? 0) + 1;
@@ -434,16 +429,9 @@ class CsvImportService
 
             $level = SchoolLevel::find($row['_school_level_id']);
             if ($level?->code === SchoolLevel::SECONDARY) {
-                $secondary = app(SecondaryFoundationService::class);
-                $secondary->linkGuardian($student, $row);
-                if (! empty($row['_subject_ids'])) {
-                    $actor = auth()->user();
-                    if ($actor) {
-                        $secondary->setStudentSubjects(
-                            $level, $actor, $student->refresh(),
-                            $row['_subject_ids'], reason: 'CSV import');
-                    }
-                }
+                // Subjects are inherited from the placement; nothing
+                // per-student is assigned on import.
+                app(SecondaryFoundationService::class)->linkGuardian($student, $row);
             }
         }
     }

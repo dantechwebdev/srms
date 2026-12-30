@@ -9,7 +9,6 @@ use App\Models\ExamSession;
 use App\Models\ExamTimetableEntry;
 use App\Models\ReportCard;
 use App\Models\StudentPromotion;
-use App\Models\StudentSubjectEnrollment;
 use App\Models\Term;
 use App\Models\TimetableEntry;
 use App\Models\LessonPlan;
@@ -30,8 +29,8 @@ use Illuminate\Support\Facades\Schema;
  * Secondary teacher workspace (Phase 2 D). Two DISTINCT scopes that
  * never lend each other authority:
  *
- *  - Subject teacher: allocated subject/class/stream rows only —
- *    rosters (subject-enrolled, backfill-safe), curriculum + lesson
+ *  - Subject teacher: allocated subject/class rows only —
+ *    class-derived rosters, curriculum + lesson
  *    plans + coverage, subject-period attendance where authorized,
  *    assessment entry/submission state and subject performance.
  *  - Class teacher: own class/stream only — roster, daily attendance
@@ -385,13 +384,10 @@ class SecondaryWorkspaceService
                     }
                 }
             }
-            // Failing a compulsory subject.
-            $compulsory = DB::table('class_subjects')->where('class_id', $class->id)
-                ->where('requirement', 'compulsory')
-                ->when(Schema::hasColumn('class_subjects', 'stream_id'),
-                    fn ($q) => $q->where(fn ($w) => $w->whereNull('stream_id')
-                        ->when($streamId, fn ($x) => $x->orWhere('stream_id', $streamId))))
-                ->pluck('subject_id')->unique()->all();
+            // Failing a compulsory subject of the class curriculum.
+            $compulsory = collect($this->roster->curriculum($class->id, $streamId))
+                ->where('is_offered', true)->where('requirement', 'compulsory')
+                ->pluck('subject_id')->all();
             if ($compulsory !== []) {
                 $subjects = Subject::withoutGlobalScope('level_module')
                     ->whereIn('id', $compulsory)->get()->keyBy('id');
@@ -412,11 +408,16 @@ class SecondaryWorkspaceService
                     });
             }
         }
+        // Class curriculum outside the configured size flags the whole
+        // placement (subjects are class-derived, not per student).
         $session = $this->foundation->currentSession($level);
-        foreach ($students as $student) {
-            $combination = $this->foundation->combinationStatus($level, $student, $session);
-            if (($combination['total'] ?? 0) > 0 && ! ($combination['complete'] ?? true)) {
-                $add($student->id, 'Incomplete subject combination');
+        if ($students->isNotEmpty()) {
+            $curriculum = $this->foundation->curriculumStatus(
+                $level, $students->first(), $session);
+            if (($curriculum['total'] ?? 0) > 0 && ! ($curriculum['complete'] ?? true)) {
+                foreach ($students as $student) {
+                    $add($student->id, 'Class curriculum needs attention');
+                }
             }
         }
         $names = $students->keyBy('id');
@@ -433,7 +434,7 @@ class SecondaryWorkspaceService
 
     /**
      * Profile for a student this teacher may view (class teacher of
-     * their stream, or subject teacher of an enrolled subject).
+     * their class, or subject teacher allocated to their class).
      * Subject teachers see only their own subjects' results; class
      * teachers see performance across subjects. Guardian contacts,
      * address, date of birth and fees are never included.
@@ -477,16 +478,21 @@ class SecondaryWorkspaceService
                 'score_state' => $r->score_state ?? ($r->is_absent ? 'absent' : 'scored'),
             ])->all();
 
-        $enrollments = Schema::hasTable('student_subject_enrollments')
-            ? DB::table('student_subject_enrollments')
-                ->join('subjects', 'subjects.id', '=', 'student_subject_enrollments.subject_id')
-                ->where('student_subject_enrollments.student_id', $student->id)
-                ->orderByDesc('student_subject_enrollments.id')
-                ->get(['subjects.name as subject_name', 'subjects.code as subject_code',
-                    'student_subject_enrollments.requirement',
-                    'student_subject_enrollments.status',
-                    'student_subject_enrollments.enrolled_on'])
-                ->map(fn ($r) => (array) $r)->all()
+        // Subjects inherited from the student's class placement;
+        // subject teachers see only their allocated subjects.
+        $curriculum = $student->class_id
+            ? collect($this->roster->curriculum(
+                (int) $student->class_id, $student->stream_id))
+                ->where('is_offered', true)
+                ->when(! $isClassTeacher, fn ($c) => $c->whereIn(
+                    'subject_id', $mySubjectIds ?: [0]))
+                ->map(fn ($r) => [
+                    'subject_name' => $r['name'],
+                    'subject_code' => $r['code'],
+                    'requirement' => $r['requirement'],
+                    'inclination' => $r['inclination'],
+                    'status' => 'inherited',
+                ])->values()->all()
             : [];
 
         return [
@@ -497,12 +503,14 @@ class SecondaryWorkspaceService
                 'photo_url' => $student->photo_url,
                 'class_name' => $student->class?->name,
                 'stream_name' => $student->stream?->name,
+                'arm' => $student->stream?->effectiveArm(),
+                'inclination' => $student->stream?->effectiveInclination(),
                 'admission_date' => $student->admission_date?->toDateString(),
                 'age' => $student->age,
                 'gender' => $student->gender?->value,
             ],
             'viewer_role' => $isClassTeacher ? 'class_teacher' : 'subject_teacher',
-            'subjects' => $enrollments,
+            'subjects' => $curriculum,
             'attendance_summary' => [
                 'present' => (int) ($daily['present'] ?? 0),
                 'absent' => (int) ($daily['absent'] ?? 0),
@@ -573,8 +581,8 @@ class SecondaryWorkspaceService
     // ── Student portal (Phase 3 G) ──────────────────────────────────────
 
     /**
-     * The Secondary student's own home: profile/admission/class-stream,
-     * enrolled subjects with their subject teachers, calendar terms,
+     * The Secondary student's own home: profile/admission/class,
+     * class-inherited subjects with their subject teachers, calendar,
      * audience-scoped announcements/events, published results +
      * enrollment/progression history, daily attendance summary and
      * timetables. No parent portal: guardian contacts, address, date
@@ -588,15 +596,13 @@ class SecondaryWorkspaceService
         $classIds = $student->class_id ? [(int) $student->class_id] : [];
         $streamIds = $student->stream_id ? [(int) $student->stream_id] : [];
 
-        // Enrolled subjects for the current session (+ subject teacher).
+        // Subjects inherited from the student's class placement
+        // (arm + inclination), with their subject teachers. Students
+        // never select subjects.
         $subjects = [];
-        if (Schema::hasTable('student_subject_enrollments')) {
-            $enrollments = StudentSubjectEnrollment::withoutGlobalScope('level_module')
-                ->where('student_id', $student->id)->where('status', 'active')
-                ->when($session, fn ($q) => $q->where('academic_session_id', $session->id))
-                ->with('subject:id,name,code,section')
-                ->get();
-            $teacherNames = $session && $student->class_id
+        $curriculum = $this->foundation->curriculumStatus($level, $student, $session);
+        if ($student->class_id) {
+            $teacherNames = $session
                 ? DB::table('teacher_assignments')
                     ->join('teachers', 'teachers.id', '=', 'teacher_assignments.teacher_id')
                     ->where('teacher_assignments.assignment_type', 'subject')
@@ -609,20 +615,20 @@ class SecondaryWorkspaceService
                     ->get(['teacher_assignments.subject_id', 'teacher_assignments.stream_id',
                         'teachers.first_name', 'teachers.last_name'])
                 : collect();
-            $subjects = $enrollments->map(function ($e) use ($teacherNames, $student) {
-                $rows = $teacherNames->where('subject_id', $e->subject_id);
-                $row = $rows->first(fn ($r) => (int) ($r->stream_id ?? 0) === (int) $student->stream_id)
-                    ?? $rows->first(fn ($r) => $r->stream_id === null);
+            $subjects = collect($curriculum['subjects'])->map(function ($r) use ($teacherNames, $student) {
+                $rows = $teacherNames->where('subject_id', $r['subject_id']);
+                $row = $rows->first(fn ($x) => (int) ($x->stream_id ?? 0) === (int) $student->stream_id)
+                    ?? $rows->first(fn ($x) => $x->stream_id === null);
 
                 return [
-                    'subject_id' => $e->subject_id,
-                    'name' => $e->subject?->name, 'code' => $e->subject?->code,
-                    'requirement' => $e->requirement,
+                    'subject_id' => $r['subject_id'],
+                    'name' => $r['name'], 'code' => $r['code'],
+                    'requirement' => $r['requirement'],
+                    'inclination' => $r['inclination'],
                     'teacher' => $row ? trim($row->first_name.' '.$row->last_name) : null,
                 ];
             })->sortBy('name')->values()->all();
         }
-        $combination = $this->foundation->combinationStatus($level, $student, $session);
 
         // Published results only; history = enrollments + progression.
         $published = ReportCard::query()->where('student_id', $student->id)
@@ -730,6 +736,8 @@ class SecondaryWorkspaceService
                 'class_name' => $student->class?->name,
                 'section' => $student->class?->section,
                 'stream_name' => $student->stream?->name,
+                'arm' => $student->stream?->effectiveArm(),
+                'inclination' => $student->stream?->effectiveInclination(),
             ],
             'session' => $session?->only(['id', 'name']),
             'term' => $term ? ['id' => $term->id, 'name' => $term->name,
@@ -738,7 +746,7 @@ class SecondaryWorkspaceService
             'class_name' => $student->class?->name,
             'stream_name' => $student->stream?->name,
             'subjects' => $subjects,
-            'combination' => $combination,
+            'curriculum' => $curriculum,
             'announcements' => $this->shared
                 ->announcementsFor('students', $classIds, 15, $streamIds, $level)->all(),
             'events' => $this->shared
