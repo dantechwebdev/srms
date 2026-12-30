@@ -1,13 +1,13 @@
 import { router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 
-function ReturnForm({ url, label }) {
+function ReturnForm({ url, label, data = {} }) {
     const [reason, setReason] = useState('')
     const { processing } = useForm({})
     return (
         <form className="flex flex-wrap gap-2 mt-2" onSubmit={e => {
             e.preventDefault()
-            router.post(url, { reason }, { preserveScroll: true })
+            router.post(url, { ...data, reason }, { preserveScroll: true })
         }}>
             <input className="input flex-1 min-w-48 text-sm" placeholder="Reason for return (required)"
                 value={reason} onChange={e => setReason(e.target.value)} required />
@@ -39,8 +39,22 @@ function ApprovePreparation({ baseUrl, preparation }) {
     )
 }
 
-export default function OpsQueue({ corrections = [], issues = [], submissions = [], preparations = [], base_url }) {
+const pipelineActions = {
+    class_submitted: [['review', 'Start admin review'], ['approve', 'Approve'], ['return', 'Return']],
+    admin_review: [['approve', 'Approve'], ['return', 'Return']],
+    approved: [['stamp', 'Stamp']],
+    stamped: [['publish', 'Publish']],
+    published: [['archive', 'Archive']],
+    returned_for_correction: [],
+}
+
+export default function OpsQueue({ corrections = [], issues = [], submissions = [], preparations = [], pipeline = [], reporting_config = {}, base_url }) {
     const decide = (url, data) => router.post(url, data, { preserveScroll: true })
+    const [selected, setSelected] = useState([])
+    const [bulkReason, setBulkReason] = useState('')
+    const [config, setConfig] = useState({ type: 'suggestion', kind: 'subject', domain: 'behavioural', text: '', name: '', label: '', value: '' })
+    const toggle = id => setSelected(selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id])
+    const bulk = action => decide(`${base_url}/pipeline/bulk`, { action, ids: selected, reason: bulkReason })
 
     return (
         <div className="space-y-5">
@@ -99,6 +113,103 @@ export default function OpsQueue({ corrections = [], issues = [], submissions = 
                         </div>
                     ))}
                 </div>
+            </section>
+
+            <section className="card p-5">
+                <h3 className="font-semibold text-slate-800 mb-1">Report pipeline — review, approve, stamp, publish ({pipeline.length})</h3>
+                <p className="text-xs mb-2"><a className="panel-link" href="/admin/report-studio/centre">Open Reporting Management Centre</a>
+                {' · '}<a className="panel-link" href="/admin/report-studio">Report Card Studio</a></p>
+                <p className="text-xs text-slate-500 mb-3">
+                    Draft → subject submitted → class submitted → admin review → approved → stamped → published → archived.
+                    Bulk actions report processed, skipped and failed items with reasons.
+                </p>
+                {!pipeline.length && <p className="text-sm text-slate-500">No class reports in admin stages.</p>}
+                {pipeline.length > 0 && (
+                    <div className="mb-3 flex flex-wrap gap-2">
+                        <input className="input flex-1 min-w-48 text-sm" placeholder="Reason (required for bulk return)"
+                            value={bulkReason} onChange={e => setBulkReason(e.target.value)} />
+                        {['review', 'approve', 'return', 'stamp', 'publish', 'archive'].map(action => (
+                            <button key={action} className="btn-secondary text-sm capitalize"
+                                disabled={!selected.length} onClick={() => bulk(action)}>
+                                Bulk {action} ({selected.length})
+                            </button>
+                        ))}
+                    </div>
+                )}
+                <div className="space-y-3">
+                    {pipeline.map(p => (
+                        <div key={p.id} className="border border-slate-200 rounded-lg p-3 text-sm">
+                            <label className="flex flex-wrap items-center gap-2">
+                                <input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggle(p.id)}
+                                    aria-label={`Select ${p.class_name} report`} />
+                                <span className="font-medium text-slate-800">
+                                    {p.class_name}{p.stream_name ? ` · ${p.stream_name}` : ''} · {p.exam_session}
+                                </span>
+                                <span className="badge-blue text-xs capitalize">{p.pipeline_status.replaceAll('_', ' ')}</span>
+                            </label>
+                            <p className="text-slate-600 mt-1">Class teacher {p.teacher ?? '—'}{p.submitted_at ? ` · submitted ${p.submitted_at}` : ''}</p>
+                            {p.return_reason && <p className="text-amber-700 mt-1">Return reason: {p.return_reason}</p>}
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                {(pipelineActions[p.pipeline_status] ?? []).filter(([a]) => a !== 'return').map(([action, label]) => (
+                                    <button key={action} className="btn-primary text-sm"
+                                        onClick={() => decide(`${base_url}/pipeline/${p.id}/transition`, {
+                                            to: { review: 'admin_review', approve: 'approved', stamp: 'stamped', publish: 'published', archive: 'archived' }[action],
+                                        })}>{label}</button>
+                                ))}
+                            </div>
+                            {(pipelineActions[p.pipeline_status] ?? []).some(([a]) => a === 'return') && (
+                                <ReturnForm url={`${base_url}/pipeline/${p.id}/transition`} label="Return for correction"
+                                    data={{ to: 'returned_for_correction' }} />
+                            )}
+                        </div>
+                    ))}
+                </div>
+                <form className="mt-5 border-t border-slate-100 pt-4" onSubmit={e => {
+                    e.preventDefault()
+                    decide(`${base_url}/reporting-config`, config)
+                }}>
+                    <h4 className="font-medium text-slate-800 text-sm mb-2">Reporting configuration (your module)</h4>
+                    <p className="text-xs text-slate-500 mb-2">
+                        {(reporting_config.suggestions ?? []).length} remark suggestions ·{' '}
+                        {(reporting_config.categories ?? []).length} behavioural/psychomotor categories ·{' '}
+                        {(reporting_config.rating_options ?? []).length} rating options configured.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <select className="input text-sm" value={config.type}
+                            onChange={e => setConfig({ ...config, type: e.target.value })} aria-label="Configuration type">
+                            <option value="suggestion">Remark suggestion</option>
+                            <option value="category">Behavioural category</option>
+                            <option value="option">Rating option</option>
+                        </select>
+                        {config.type === 'suggestion' && (<>
+                            <select className="input text-sm" value={config.kind}
+                                onChange={e => setConfig({ ...config, kind: e.target.value })} aria-label="Remark kind">
+                                <option value="subject">Subject remark</option>
+                                <option value="general">General remark</option>
+                            </select>
+                            <input className="input flex-1 min-w-56 text-sm" placeholder="Suggestion text" required
+                                value={config.text} onChange={e => setConfig({ ...config, text: e.target.value })} />
+                        </>)}
+                        {config.type !== 'suggestion' && (
+                            <select className="input text-sm" value={config.domain}
+                                onChange={e => setConfig({ ...config, domain: e.target.value })} aria-label="Domain">
+                                <option value="behavioural">Behavioural</option>
+                                <option value="psychomotor">Psychomotor</option>
+                            </select>
+                        )}
+                        {config.type === 'category' && (
+                            <input className="input flex-1 min-w-48 text-sm" placeholder="Category name" required
+                                value={config.name} onChange={e => setConfig({ ...config, name: e.target.value })} />
+                        )}
+                        {config.type === 'option' && (<>
+                            <input className="input text-sm" placeholder="Label e.g. Excellent" required
+                                value={config.label} onChange={e => setConfig({ ...config, label: e.target.value })} />
+                            <input className="input text-sm" placeholder="Value e.g. excellent" required
+                                value={config.value} onChange={e => setConfig({ ...config, value: e.target.value })} />
+                        </>)}
+                        <button className="btn-secondary text-sm">Add configuration</button>
+                    </div>
+                </form>
             </section>
 
             <section className="card p-5">

@@ -120,6 +120,9 @@ class ResultEntryController extends Controller
             'streamId' => $streamId,
             ...$this->results->componentEntryProps($session, $existing),
             'progress' => $this->ops->assessmentProgress($session, $subjectId, $streamId),
+            'remark_suggestions' => app(\App\Services\ClassReportingService::class)
+                ->suggestions((int) $session->class?->school_level_id, 'subject', $subjectId),
+            'subject_remarks_url' => '/teacher/reporting/subject-remarks',
             'submission' => $this->ops->submissionFor($session->id, $subjectId, $streamId),
             'submit_url' => '/teacher/results/submit',
             'urls'     => [
@@ -142,6 +145,22 @@ class ResultEntryController extends Controller
             $this->results->saveResults(
                 SaveResultsDTO::fromRequest($data, $request->user()->id)
             );
+            // Subject remarks are a distinct versioned record (Stage 1);
+            // the gradebook remark column stays in sync for renderers.
+            $session = ExamSession::withoutGlobalScope('level_module')
+                ->findOrFail($data['exam_session_id']);
+            $remarks = collect($data['entries'] ?? [])
+                ->map(fn ($entry) => $entry['remarks'] ?? null)->all();
+            if (collect($remarks)->filter(fn ($r) => filled($r))->isNotEmpty()
+                && \Illuminate\Support\Facades\Schema::hasTable('subject_remarks')) {
+                app(\App\Services\ClassReportingService::class)->saveSubjectRemarks(
+                    $request->user(), $session, (int) $data['subject_id'],
+                    ! empty($data['stream_id']) ? (int) $data['stream_id'] : null,
+                    $remarks);
+            }
+            app(\App\Services\ReportPipelineService::class)->noteSubjectWork(
+                $request->user(), $session, (int) $session->class_id,
+                ! empty($data['stream_id']) ? (int) $data['stream_id'] : null);
 
             return back()->with('success', 'Draft marks saved. You can leave and resume entry at any time before submitting.');
         } catch (\Illuminate\Validation\ValidationException $e) {

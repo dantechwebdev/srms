@@ -850,7 +850,13 @@ class PrimaryPhaseATest extends TestCase
             'term' => 'term_1', 'year' => 2026, 'class_id' => $n1->id,
             'is_published' => false, 'created_by' => $this->nurseryAdmin->id,
         ]);
-        // Nursery keeps its existing subject-assignment authorization.
+        // Stage 1 model: Nursery has one class teacher for all
+        // configured learning areas (no subject-teacher allocation).
+        DB::table('class_subjects')->insert([
+            'class_id' => $n1->id, 'subject_id' => $subject->id,
+            'stream_id' => null, 'is_offered' => true,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
         $this->assertTrue(app(TeacherAccessService::class)
             ->canEnterResults($user, $exam, $subject->id, null));
         $report = app(ResultService::class)->sessionReport($exam);

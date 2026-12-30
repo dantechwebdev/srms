@@ -113,6 +113,27 @@ class OpsReviewController extends Controller
                 ];
             });
 
+        // Unified report pipeline queue (Stage 1): every class reporting
+        // unit awaiting or through admin stages, own module only.
+        $pipeline = ReportCardPreparation::query()
+            ->with(['examSession:id,name', 'schoolClass:id,name,school_level_id', 'stream:id,name', 'teacher:id,first_name,last_name'])
+            ->whereIn('pipeline_status', ['class_submitted', 'admin_review',
+                'returned_for_correction', 'approved', 'stamped', 'published'])
+            ->when($levelId, fn ($q) => $q->whereHas('schoolClass',
+                fn ($c) => $c->where('school_level_id', $levelId)))
+            ->orderBy('id')->limit(100)->get()
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'exam_session' => $p->examSession?->name,
+                'class_name' => $p->schoolClass?->name,
+                'stream_name' => $p->stream?->name,
+                'teacher' => $p->teacher ? trim($p->teacher->first_name . ' ' . $p->teacher->last_name) : null,
+                'pipeline_status' => $p->pipeline_status,
+                'return_reason' => $p->return_reason,
+                'submitted_at' => $p->submitted_at?->toDateTimeString(),
+            ]);
+        $reporting = app(\App\Services\ClassReportingService::class);
+
         $component = 'Admin/Ops';
         $base = '/admin/ops';
 
@@ -121,6 +142,14 @@ class OpsReviewController extends Controller
             'issues' => $issues,
             'submissions' => $submissions,
             'preparations' => $preparations,
+            'pipeline' => $pipeline,
+            'reporting_config' => $levelId ? [
+                'suggestions' => array_merge(
+                    $reporting->suggestions($levelId, 'subject'),
+                    $reporting->suggestions($levelId, 'general')),
+                'categories' => $reporting->categories($levelId),
+                'rating_options' => $reporting->ratingOptions($levelId),
+            ] : ['suggestions' => [], 'categories' => [], 'rating_options' => []],
             'base_url' => $base,
         ]);
     }
@@ -234,6 +263,73 @@ class OpsReviewController extends Controller
             return back()->withErrors($e->errors());
         }
         return back()->with('success', 'Report-card preparation approved.');
+    }
+
+    /** Individual pipeline stage (admin review/approve/return/stamp/publish/archive). */
+    public function transitionPipeline(Request $request, ReportCardPreparation $preparation): RedirectResponse
+    {
+        $data = $request->validate([
+            'to' => ['required', Rule::in(['admin_review', 'approved',
+                'returned_for_correction', 'stamped', 'published', 'archived'])],
+            'reason' => ['nullable', 'string', 'max:500',
+                Rule::requiredIf(fn () => $request->input('to') === 'returned_for_correction')],
+        ]);
+        try {
+            app(\App\Services\ReportPipelineService::class)->transition(
+                $request->user(), $preparation, $data['to'], $data['reason'] ?? null);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'Report pipeline stage updated: '
+            .str_replace('_', ' ', $data['to']).'.');
+    }
+
+    /** Bulk pipeline action with per-item eligibility reporting. */
+    public function bulkPipeline(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['review', 'approve', 'return', 'stamp', 'publish', 'archive'])],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+            'reason' => ['nullable', 'string', 'max:500',
+                Rule::requiredIf(fn () => $request->input('action') === 'return')],
+        ]);
+        try {
+            $result = app(\App\Services\ReportPipelineService::class)->bulk(
+                $request->user(), $data['action'], $data['ids'], $data['reason'] ?? null);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+        $details = collect($result['items'])
+            ->whereIn('outcome', ['skipped', 'failed'])
+            ->map(fn ($i) => "#{$i['id']}: {$i['reason']}")->implode(' ');
+
+        return back()->with('success',
+            "Bulk {$data['action']}: {$result['processed']} processed, "
+            ."{$result['skipped']} skipped, {$result['failed']} failed."
+            .($details ? " {$details}" : ''));
+    }
+
+    /** Admin-configurable remark suggestions / behavioural categories / scales. */
+    public function saveReportingConfig(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'type' => ['required', Rule::in(['suggestion', 'category', 'option'])],
+            'id' => ['nullable', 'integer'],
+            'kind' => ['nullable', Rule::in(['subject', 'general'])],
+            'domain' => ['nullable', Rule::in(['behavioural', 'psychomotor'])],
+            'text' => ['nullable', 'string', 'max:500'],
+            'name' => ['nullable', 'string', 'max:120'],
+            'label' => ['nullable', 'string', 'max:80'],
+            'value' => ['nullable', 'string', 'max:40'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+        app(\App\Services\ClassReportingService::class)
+            ->saveConfig($request->user(), $data['type'], $data);
+
+        return back()->with('success', 'Reporting configuration saved for your module.');
     }
 
     public function returnPreparation(Request $request, ReportCardPreparation $preparation): RedirectResponse

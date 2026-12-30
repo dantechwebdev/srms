@@ -24,10 +24,11 @@ class ReportCardPdfService
         $path = $this->storagePath($card);
 
         if (class_exists(\Dompdf\Dompdf::class)) {
+            $page = $card->design_snapshot['page'] ?? [];
             $pdf = new \Dompdf\Dompdf([
                 'isRemoteEnabled' => false,
-                'defaultPaperSize' => 'A4',
-                'defaultPaperOrientation' => 'portrait',
+                'defaultPaperSize' => strtolower($page['size'] ?? 'A4'),
+                'defaultPaperOrientation' => $page['orientation'] ?? 'portrait',
             ]);
             $pdf->loadHtml($html);
             $pdf->render();

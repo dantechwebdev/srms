@@ -6,7 +6,20 @@ import { useLearnerTerms } from '../../hooks/useLabels'
  * Score-entry sheet shared by the admin and teacher screens. URLs come from
  * the server (`urls.save`, `urls.back`) — see AttendanceRegister for why.
  */
-export default function ResultEntryForm({ session, subject, students, existing, streamId, urls, header, locked: lockedProp = false, components = [], component_scores = {}, rating_options = [] }) {
+export default function ResultEntryForm({ session, subject, students, existing, streamId, urls, header, locked: lockedProp = false, components = [], component_scores = {}, rating_options = [], remark_suggestions = [] }) {
+    // Keyboard-friendly gradebook: Enter / ArrowDown moves to the same
+    // column in the next row, ArrowUp to the previous row.
+    const gradebookKeys = e => {
+        if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return
+        const cell = e.target.closest?.('[data-gradebook-col]')
+        if (!cell) return
+        e.preventDefault()
+        const col = cell.dataset.gradebookCol
+        const cells = [...e.currentTarget.querySelectorAll(`[data-gradebook-col="${col}"]:not([disabled])`)]
+        const next = cells[cells.indexOf(cell) + (e.key === 'ArrowUp' ? -1 : 1)]
+        if (next) { next.focus(); next.select?.() }
+    }
+    const overMax = (value, max) => value !== '' && value !== null && Number(value) > Number(max)
     const { term: learnerTerm, terms: learnerTerms, label: learnerLabel, labels: learnerLabels } = useLearnerTerms()
     const initEntries = () => Object.fromEntries(
         students.map(s => [s.id, {
@@ -111,7 +124,7 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                         </div>
 
                         <div className="overflow-x-auto">
-                            <table className="table">
+                            <table className="table" onKeyDown={gradebookKeys}>
                                 <thead>
                                     <tr>
                                         <th className="w-8">#</th>
@@ -143,8 +156,9 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                 </td>
                                                 {components.length ? components.map(c => (
                                                     <td key={c.id} className="text-center">
-                                                        <input type="number" min={0} max={c.max_score} step="0.5"
+                                                        <input type="number" inputMode="decimal" data-gradebook-col={`component-${c.id}`} min={0} max={c.max_score} step="0.5"
                                                             aria-label={`${c.name} score for ${student.full_name}`}
+                                                            aria-invalid={overMax(entry.components?.[c.id]?.score, c.max_score)}
                                                             disabled={entry.is_absent || (entry.score_state && entry.score_state !== 'scored') || locked}
                                                             value={entry.components?.[c.id]?.score ?? ''}
                                                             onChange={e => setComponent(student.id, c.id, 'score', e.target.value)}
@@ -165,7 +179,7 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                     </td>
                                                 )) : (<>
                                                 <td className="text-center">
-                                                    <input type="number" min={0} max={subject.max_mark} step="0.5"
+                                                    <input type="number" inputMode="decimal" data-gradebook-col="ca" min={0} max={subject.max_mark} step="0.5"
                                                         aria-label={`CA score for ${student.full_name}`}
                                                         disabled={entry.is_absent || (entry.score_state && entry.score_state !== 'scored') || locked}
                                                         value={entry.ca_score ?? ''}
@@ -176,7 +190,7 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                     )}
                                                 </td>
                                                 <td className="text-center">
-                                                    <input type="number" min={0} max={subject.max_mark} step="0.5"
+                                                    <input type="number" inputMode="decimal" data-gradebook-col="exam" min={0} max={subject.max_mark} step="0.5"
                                                         aria-label={`Exam score for ${student.full_name}`}
                                                         disabled={entry.is_absent || (entry.score_state && entry.score_state !== 'scored') || locked}
                                                         value={entry.exam_score ?? ''}
@@ -185,13 +199,17 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                 </td>
                                                 </>)}
                                                 <td className="text-center">
-                                                    <input type="number" min={0} max={subject.max_mark} step="0.5"
+                                                    <input type="number" inputMode="decimal" data-gradebook-col="total" min={0} max={subject.max_mark} step="0.5"
                                                         aria-label={`Total score for ${student.full_name}`}
+                                                        aria-invalid={overMax(entry.score, subject.max_mark)}
                                                         disabled={entry.is_absent || locked || entry.ca_score !== '' || entry.exam_score !== '' || (components.length > 0 && Object.values(entry.components ?? {}).some(c => c.score !== ''))}
                                                         title={entry.ca_score !== '' || entry.exam_score !== '' ? 'Total is CA + exam' : undefined}
                                                         value={entry.score ?? ''}
                                                         onChange={e => setEntry(student.id, 'score', e.target.value)}
                                                         className={`input w-24 text-center font-mono ${passed ? 'border-green-300 bg-green-50' : ''} ${failed ? 'border-red-300 bg-red-50' : ''}`} />
+                                                    {overMax(entry.score, subject.max_mark) && (
+                                                        <span className="mt-1 block text-xs text-red-600" role="alert">Above max {subject.max_mark}</span>
+                                                    )}
                                                     {errors[`entries.${student.id}.score`] && (
                                                         <span className="mt-1 block text-xs text-red-600" role="alert">{errors[`entries.${student.id}.score`]}</span>
                                                     )}
@@ -211,16 +229,21 @@ export default function ResultEntryForm({ session, subject, students, existing, 
                                                 </td>
                                                 <td>
                                                     <input type="text" className="input text-xs" disabled={locked}
-                                                        aria-label={`Remark for ${student.full_name}`}
+                                                        aria-label={`Subject remark for ${student.full_name}`}
+                                                        list="subject-remark-suggestions"
                                                         value={entry.remarks ?? ''}
                                                         onChange={e => setEntry(student.id, 'remarks', e.target.value)}
-                                                        placeholder="Optional remark" />
+                                                        placeholder="Subject remark" />
                                                 </td>
                                             </tr>
                                         )
                                     })}
                                 </tbody>
                             </table>
+                            <datalist id="subject-remark-suggestions">
+                                {remark_suggestions.map(s => <option key={s.id} value={s.text} />)}
+                            </datalist>
+                            <p className="px-5 py-2 text-xs text-slate-400">Enter or ↓ moves to the next learner in the same column. Drafts save and can be resumed.</p>
                         </div>
 
                         <div className="flex justify-end px-5 py-4 border-t border-slate-100 bg-slate-50">

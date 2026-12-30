@@ -17,6 +17,8 @@ use App\Http\Controllers\Admin\SecondaryAdminController;
 use App\Http\Controllers\Admin\TimetableController;
 use App\Http\Controllers\Admin\SetupController;
 use App\Http\Controllers\Admin\ReportCardController;
+use App\Http\Controllers\Admin\ReportStudioController;
+use App\Http\Controllers\StudentReportsController;
 use App\Http\Controllers\Admin\ResultController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\FeeController;
@@ -40,6 +42,7 @@ use App\Http\Controllers\Teacher\SecondaryWorkspaceController;
 use App\Http\Controllers\Teacher\TimetableController as TeacherTimetableController;
 use App\Http\Controllers\Portal\StudentTimetableController;
 use App\Http\Controllers\Teacher\ResultEntryController as TeacherResultEntryController;
+use App\Http\Controllers\Teacher\ReportingController as TeacherReportingController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\AcademicCalendarController;
 use App\Http\Controllers\Admin\AdministratorController;
@@ -149,6 +152,11 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::post('/ops/submissions/{submission}/reopen', [OpsReviewController::class, 'reopenSubmission'])->name('ops.submissions.reopen');
         Route::post('/ops/preparations/{preparation}/return', [OpsReviewController::class, 'returnPreparation'])->name('ops.preparations.return');
         Route::post('/ops/preparations/{preparation}/approve', [OpsReviewController::class, 'approvePreparation'])->name('ops.preparations.approve');
+        // Unified report pipeline: individual + bulk admin stages and
+        // reporting configuration (suggestions/categories/scales).
+        Route::post('/ops/pipeline/{preparation}/transition', [OpsReviewController::class, 'transitionPipeline'])->name('ops.pipeline.transition');
+        Route::post('/ops/pipeline/bulk', [OpsReviewController::class, 'bulkPipeline'])->name('ops.pipeline.bulk');
+        Route::post('/ops/reporting-config', [OpsReviewController::class, 'saveReportingConfig'])->name('ops.reporting-config');
         Route::get('/import', [ImportController::class, 'index'])->name('import.index');
         Route::get('/import/template/{entity}', [ImportController::class, 'template'])->name('import.template');
         Route::post('/import/preview', [ImportController::class, 'preview'])->name('import.preview');
@@ -574,6 +582,26 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
             Route::post('/bulk-lock',                            [ReportCardController::class, 'bulkLock'])->name('bulk-lock');
             Route::post('/bulk-publish',                         [ReportCardController::class, 'bulkPublish'])->name('bulk-publish');
         });
+
+        // Report Card Studio + Reporting Management Centre (Stage 2).
+        Route::prefix('report-studio')->name('report-studio.')->group(function () {
+            Route::get('/', [ReportStudioController::class, 'index'])->name('index');
+            Route::get('/centre', [ReportStudioController::class, 'centre'])->name('centre');
+            Route::get('/preview', [ReportStudioController::class, 'preview'])->name('preview');
+            Route::post('/preview', [ReportStudioController::class, 'preview'])->name('preview.post');
+            Route::post('/templates/{template}/personalize', [ReportStudioController::class, 'personalize'])->name('templates.personalize');
+            Route::post('/templates/{template}/design', [ReportStudioController::class, 'saveDesign'])->name('templates.design');
+            Route::post('/templates/{template}/activate', [ReportStudioController::class, 'activate'])->name('templates.activate');
+            Route::post('/templates/{template}/duplicate', [ReportStudioController::class, 'duplicate'])->name('templates.duplicate');
+            Route::post('/templates/{template}/restore', [ReportStudioController::class, 'restore'])->name('templates.restore');
+            Route::post('/templates/{template}/archive', [ReportStudioController::class, 'archive'])->name('templates.archive');
+            Route::get('/templates/{template}/versions', [ReportStudioController::class, 'versions'])->name('templates.versions');
+            Route::post('/generate-class', [ReportStudioController::class, 'generateClass'])->name('generate-class');
+            Route::get('/export/zip', [ReportStudioController::class, 'zip'])->name('export.zip');
+            Route::get('/export/combined-pdf', [ReportStudioController::class, 'combinedPdf'])->name('export.combined-pdf');
+            Route::post('/report-cards/{reportCard}/correct', [ReportStudioController::class, 'correct'])->name('report-cards.correct');
+            Route::post('/photo-requests/{photoRequest}/decide', [ReportStudioController::class, 'decidePhoto'])->name('photo-requests.decide');
+        });
     });
 
 /*
@@ -680,6 +708,15 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':te
         Route::post('/report-cards/submit', [TeacherOpsController::class, 'submitPreparation'])->name('report-cards.submit');
         Route::post('/issues', [TeacherOpsController::class, 'storeIssue'])->name('issues.store');
         Route::post('/attendance/{attendance}/correction', [TeacherOpsController::class, 'storeCorrection'])->name('attendance.correction');
+        // Class Reporting Workspace (Stage 1): completeness, general
+        // remarks, behavioural/psychomotor, class submission pipeline.
+        Route::prefix('reporting')->name('reporting.')->group(function () {
+            Route::get('/', [TeacherReportingController::class, 'index'])->name('index');
+            Route::post('/general-remarks', [TeacherReportingController::class, 'saveGeneralRemarks'])->name('general-remarks');
+            Route::post('/behaviour-ratings', [TeacherReportingController::class, 'saveBehaviourRatings'])->name('behaviour-ratings');
+            Route::post('/subject-remarks', [TeacherReportingController::class, 'saveSubjectRemarks'])->name('subject-remarks');
+            Route::post('/transition', [TeacherReportingController::class, 'transition'])->name('transition');
+        });
     });
 
 /*
@@ -707,6 +744,9 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':le
         Route::post('/ops/submissions/{submission}/reopen', [OpsReviewController::class, 'reopenSubmission'])->name('ops.submissions.reopen');
         Route::post('/ops/preparations/{preparation}/return', [OpsReviewController::class, 'returnPreparation'])->name('ops.preparations.return');
         Route::post('/ops/preparations/{preparation}/approve', [OpsReviewController::class, 'approvePreparation'])->name('ops.preparations.approve');
+        Route::post('/ops/pipeline/{preparation}/transition', [OpsReviewController::class, 'transitionPipeline'])->name('ops.pipeline.transition');
+        Route::post('/ops/pipeline/bulk', [OpsReviewController::class, 'bulkPipeline'])->name('ops.pipeline.bulk');
+        Route::post('/ops/reporting-config', [OpsReviewController::class, 'saveReportingConfig'])->name('ops.reporting-config');
         Route::get('/students', [LevelAdminStudentController::class, 'index'])->name('students.index');
         Route::put('/students/{student}/class', [LevelAdminStudentController::class, 'assignClass'])->name('students.assign-class');
         Route::post('/students/{student}/portal-account', [LevelAdminStudentController::class, 'issuePortalAccount'])->name('students.portal-account');
@@ -733,6 +773,11 @@ Route::middleware(['auth', ForcePasswordChange::class, RequireRole::class . ':st
         Route::get('/timetable', [StudentTimetableController::class, 'index'])->name('timetable.index');
         // Own stream homework attachment (Primary/Nursery activities).
         Route::get('/activities/{activity}/attachment', [StudentDashboardController::class, 'activityAttachment'])->name('activities.attachment');
+        // Own report history (current + historical) and photo update.
+        Route::get('/reports', [StudentReportsController::class, 'index'])->name('reports.index');
+        Route::get('/reports/{reportCard}', [StudentReportsController::class, 'show'])->name('reports.show');
+        Route::get('/reports/{reportCard}/pdf', [StudentReportsController::class, 'pdf'])->name('reports.pdf');
+        Route::post('/reports/photo', [StudentReportsController::class, 'submitPhoto'])->name('reports.photo');
     });
 
 // No parent portal routes: guardians remain student contact records only.

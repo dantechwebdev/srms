@@ -270,6 +270,7 @@ class SettingsService
             ['key' => 'report_card_footer', 'value' => '', 'label' => 'Report Card Footer Text', 'group' => 'report_cards'],
             ['key' => 'principal_name',   'value' => '',                   'label' => "Principal's Name",    'group' => 'report_cards'],
             ['key' => 'principal_title',  'value' => 'Principal',          'label' => "Principal's Title",   'group' => 'report_cards'],
+            ['key' => 'report_photo_approval_required', 'value' => '0', 'label' => 'Learner Photo Updates Need Admin Approval (1=yes)', 'group' => 'report_cards'],
             // Public website (mandate Section 12) — content shown on the
             // school's own public-facing site, separate from the Nexora
             // marketing site and from anything requiring a login.

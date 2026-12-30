@@ -111,6 +111,23 @@ class ProfileImageService
         return $student->refresh();
     }
 
+    /** Apply an already-stored photo path (approved photo request). */
+    public function applyStudentPhotoPath(Student $student, string $path): Student
+    {
+        $old = $student->photo_path;
+        $student->forceFill(['photo_path' => $path])->save();
+        if ($old !== $path) {
+            $this->delete($old);
+        }
+
+        return $student->refresh();
+    }
+
+    public function deletePhotoPath(?string $path): void
+    {
+        $this->delete($path);
+    }
+
     public function removeStudentPhoto(Student $student): Student
     {
         $old = $student->photo_path;

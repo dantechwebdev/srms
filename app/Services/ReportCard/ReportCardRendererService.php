@@ -13,6 +13,16 @@ class ReportCardRendererService
      */
     public function toHtml(ReportCard $card): string
     {
+        // Studio-generated cards render from their frozen design
+        // snapshot; legacy cards keep the original layout. Either way
+        // only the immutable data snapshot is read.
+        if (! empty($card->design_snapshot) && is_array($card->snapshot)) {
+            return app(\App\Services\ReportStudio\ReportStudioRenderer::class)
+                ->render($card->design_snapshot, $card->snapshot, [
+                    'generated_at' => $card->generated_at?->format('d M Y'),
+                    'content_hash' => $card->content_hash,
+                ]);
+        }
         $snap    = $card->snapshot;
         $school  = $snap['school']  ?? [];
         $session = $snap['session'] ?? [];

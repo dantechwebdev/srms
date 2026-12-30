@@ -10,7 +10,7 @@ class TeacherClassAllocation extends Model
 {
     use LevelScoped;
 
-    protected $fillable = ['school_level_id', 'class_id', 'stream_id', 'teacher_id', 'previous_teacher_id', 'academic_session_id', 'is_primary', 'effective_from', 'effective_to', 'reason', 'allocated_by'];
+    protected $fillable = ['school_level_id', 'class_id', 'stream_id', 'teacher_id', 'previous_teacher_id', 'academic_session_id', 'term_id', 'is_primary', 'effective_from', 'effective_to', 'reason', 'allocated_by'];
 
     protected function casts(): array
     {

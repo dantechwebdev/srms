@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react'
 import AdminLayout from '../../components/layout/AdminLayout'
 import { ActionCenter, Announcements, Deadlines, ProgressBar, QuickActions } from '../../components/dashboard/MetricSections'
 
-export default function TeacherDashboard({ teacher, classes, has_attendance_classes = false, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics, portal_context = {} }) {
+export default function TeacherDashboard({ teacher, classes, has_attendance_classes = false, pending_attendance, recent_sessions, current_session, current_assignments = [], metrics, portal_context = {}, ops_home = null }) {
     const learnerTerm = portal_context.learner_term ?? 'learner'
     const learnerPlural = `${learnerTerm}s`
     const levelNames = portal_context.levels?.map(level => level.name).filter(Boolean) ?? []
@@ -98,6 +98,77 @@ export default function TeacherDashboard({ teacher, classes, has_attendance_clas
                             </div>
                         ) : <p className="text-sm text-slate-500">No session-specific allocations have been recorded yet. Older class allocations may still appear under My Classes; ask your Level Admin to record your current-session assignments.</p>}
                     </section>
+
+                    {ops_home && ops_home.role !== 'none' && (
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                            {ops_home.subject_areas.length > 0 && (
+                                <section className="panel px-5 py-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                        <h3 className="panel-title">Subject areas</h3>
+                                        <span className="badge-blue text-xs capitalize">{ops_home.role} teacher</span>
+                                    </div>
+                                    <p className="text-xs text-slate-500 mb-3">
+                                        My Subjects · Assigned Classes · Assessment Entry · Remarks · Submission Status
+                                        {' '}· {ops_home.pending.subject_submissions} submission(s) pending
+                                        {' '}· {ops_home.pending.missing_scores} score(s) missing
+                                    </p>
+                                    <div className="space-y-2">
+                                        {ops_home.subject_areas.map(a => (
+                                            <Link key={`${a.subject_id}-${a.class_id}-${a.stream_id ?? 'all'}`}
+                                                href={a.entry_url}
+                                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[10px] hover:bg-slate-50 text-sm">
+                                                <span className="font-medium text-slate-800">
+                                                    {a.subject_name} · {a.class_name}{a.stream_name ? ` · ${a.stream_name}` : ''}
+                                                </span>
+                                                <span className="text-slate-500 capitalize">
+                                                    {a.entered}/{a.expected} entered · remarks {a.remarks_done} · {a.submission_status.replaceAll('_', ' ')}
+                                                </span>
+                                                {a.return_reason && <span className="w-full text-xs text-amber-700">Returned: {a.return_reason}</span>}
+                                            </Link>
+                                        ))}
+                                    </div>
+                                    {ops_home.approval_history.length > 0 && (
+                                        <p className="mt-3 text-xs text-slate-500">
+                                            Approval history: {ops_home.approval_history.slice(0, 4)
+                                                .map(h => `${h.label} (${h.status.replaceAll('_', ' ')})`).join(' · ')}
+                                        </p>
+                                    )}
+                                </section>
+                            )}
+                            {ops_home.class_areas.length > 0 && (
+                                <section className="panel px-5 py-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                        <h3 className="panel-title">Class areas</h3>
+                                        <Link href="/teacher/reporting" className="panel-link">Class Reporting →</Link>
+                                    </div>
+                                    <p className="text-xs text-slate-500 mb-3">
+                                        My Class · Attendance · Submission Monitoring · General Remarks ·
+                                        Behavioural/Psychomotor · Reporting Completion
+                                        {' '}· {ops_home.pending.class_reporting} class report(s) in progress
+                                    </p>
+                                    <div className="space-y-2">
+                                        {ops_home.class_areas.map(a => (
+                                            <Link key={`${a.class_id}-${a.stream_id ?? 'all'}`} href={a.reporting_url}
+                                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[10px] hover:bg-slate-50 text-sm">
+                                                <span className="font-medium text-slate-800">
+                                                    {a.class_name}{a.stream_name ? ` · ${a.stream_name}` : ''}
+                                                </span>
+                                                <span className="text-slate-500 capitalize">
+                                                    {a.percent_complete ?? '—'}% marks · {a.pipeline_status.replaceAll('_', ' ')}
+                                                </span>
+                                                {a.return_reason && <span className="w-full text-xs text-amber-700">Returned: {a.return_reason}</span>}
+                                            </Link>
+                                        ))}
+                                    </div>
+                                    {ops_home.recent_activity.length > 0 && (
+                                        <p className="mt-3 text-xs text-slate-500">
+                                            Recent: {ops_home.recent_activity.slice(0, 3).map(r => r.label).join(' · ')}
+                                        </p>
+                                    )}
+                                </section>
+                            )}
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         {/* Pending attendance */}

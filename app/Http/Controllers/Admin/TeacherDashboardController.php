@@ -126,6 +126,8 @@ class TeacherDashboardController extends Controller
             // assessment progress/missing marks, report-card prep status,
             // class-teacher extras, announcements, deadlines, actions.
             'metrics' => $this->metrics->teacher($user),
+            // Unified home: subject/class/combined role + distinct areas.
+            'ops_home' => app(\App\Services\TeacherHomeService::class)->home($user),
         ]);
     }
 }

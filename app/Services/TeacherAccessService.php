@@ -80,6 +80,18 @@ class TeacherAccessService
         return $this->classLevelCode($classId) === SchoolLevel::PRIMARY;
     }
 
+    public function isNurseryClass(int $classId): bool
+    {
+        return $this->classLevelCode($classId) === SchoolLevel::NURSERY;
+    }
+
+    /** Nursery/Primary: one class teacher teaches all configured subjects. */
+    public function isClassTeacherModelClass(int $classId): bool
+    {
+        return in_array($this->classLevelCode($classId),
+            [SchoolLevel::NURSERY, SchoolLevel::PRIMARY], true);
+    }
+
     public function isSecondaryClass(int $classId): bool
     {
         return $this->classLevelCode($classId) === SchoolLevel::SECONDARY;
@@ -224,7 +236,7 @@ class TeacherAccessService
             return true;
         }
 
-        if ($this->isPrimaryClass((int) $student->class_id)) {
+        if ($this->isClassTeacherModelClass((int) $student->class_id)) {
             return false;
         }
 
@@ -360,8 +372,8 @@ class TeacherAccessService
             return false;
         }
 
-        if ($this->isPrimaryClass((int) $session->class_id)) {
-            // Primary correction: class teacher of the stream + subject
+        if ($this->isClassTeacherModelClass((int) $session->class_id)) {
+            // Nursery/Primary: class teacher of the stream + subject
             // configured for the class. No subject-teacher record is
             // consulted, and a stale one grants nothing.
             return $this->isClassTeacherFor($teacher, (int) $session->class_id, $streamId)
@@ -457,7 +469,7 @@ class TeacherAccessService
             return collect();
         }
 
-        if ($this->isPrimaryClass($classId)) {
+        if ($this->isClassTeacherModelClass($classId)) {
             $streams = DB::table('teacher_classes')
                 ->where('teacher_id', $teacher->id)
                 ->where('class_id', $classId)
@@ -514,16 +526,17 @@ class TeacherAccessService
             ->join('school_levels', 'school_levels.id', '=', 'school_classes.school_level_id')
             ->where('teacher_classes.teacher_id', $teacher->id)
             ->where('teacher_classes.is_class_teacher', true)
-            ->where('school_levels.code', SchoolLevel::PRIMARY)
+            ->whereIn('school_levels.code', [SchoolLevel::NURSERY, SchoolLevel::PRIMARY])
             ->pluck('teacher_classes.class_id');
 
         $subjectClassIds = DB::table('teacher_subjects')
             ->join('school_classes', 'school_classes.id', '=', 'teacher_subjects.class_id')
             ->leftJoin('school_levels', 'school_levels.id', '=', 'school_classes.school_level_id')
             ->where('teacher_subjects.teacher_id', $teacher->id)
-            // Subject allocations never surface Primary classes.
+            // Subject allocations never surface Nursery/Primary classes.
             ->where(fn ($q) => $q->whereNull('school_levels.code')
-                ->orWhere('school_levels.code', '!=', SchoolLevel::PRIMARY))
+                ->orWhereNotIn('school_levels.code',
+                    [SchoolLevel::NURSERY, SchoolLevel::PRIMARY]))
             ->pluck('teacher_subjects.class_id');
 
         $classIds = $primaryClassIds->merge($subjectClassIds)->unique()->values();

@@ -35,6 +35,9 @@ class ReportCard extends Model
         'signed_url',
         'signed_url_expires_at',
         'version',
+        'report_template_id',
+        'template_version',
+        'design_snapshot',
     ];
 
     protected function casts(): array
@@ -47,6 +50,8 @@ class ReportCard extends Model
             'published_at'          => 'datetime',
             'signed_url_expires_at' => 'datetime',
             'version'               => 'integer',
+            'template_version'      => 'integer',
+            'design_snapshot'       => 'array',
         ];
     }
 

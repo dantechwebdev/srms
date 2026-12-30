@@ -226,9 +226,10 @@ class TeacherEligibilityService
         // Primary correction: one class teacher per stream teaches ALL
         // configured subjects. Subject-teacher allocation is
         // Secondary-only; Primary admins appoint class teachers instead.
-        if ($class->schoolLevel?->code === \App\Models\SchoolLevel::PRIMARY) {
+        if (in_array($class->schoolLevel?->code,
+            [\App\Models\SchoolLevel::PRIMARY, \App\Models\SchoolLevel::NURSERY], true)) {
             throw ValidationException::withMessages([
-                'subject_id' => 'Primary has no subject-teacher allocation: the class teacher of the stream teaches every subject configured for the class.',
+                'subject_id' => 'Nursery and Primary have no subject-teacher allocation: the class teacher of the stream teaches every subject/learning area configured for the class.',
             ]);
         }
         $this->assertEligibleForClass($teacher, $class, $subject);
@@ -237,6 +238,29 @@ class TeacherEligibilityService
 
         return DB::transaction(function () use ($teacher, $class, $subject, $session, $streamId, $termId): TeacherAssignment {
             SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
+
+            // Secondary conflict rule: one subject teacher per placement
+            // (class+stream, class-wide overlaps streams) per overlapping
+            // period. End the existing allocation first to reassign.
+            $conflict = TeacherAssignment::query()
+                ->where('academic_session_id', $session->id)
+                ->where('class_id', $class->id)
+                ->where('subject_id', $subject->id)
+                ->where('assignment_type', 'subject')
+                ->where('is_active', true)
+                ->where('teacher_id', '!=', $teacher->id)
+                ->where(fn ($q) => $q->whereNull('stream_id')
+                    ->when($streamId, fn ($w) => $w->orWhere('stream_id', $streamId))
+                    ->when($streamId === null, fn ($w) => $w->orWhereNotNull('stream_id')))
+                ->where(fn ($q) => $q->whereNull('term_id')
+                    ->when($termId, fn ($w) => $w->orWhere('term_id', $termId))
+                    ->when($termId === null, fn ($w) => $w->orWhereNotNull('term_id')))
+                ->exists();
+            if ($conflict) {
+                throw ValidationException::withMessages([
+                    'teacher_id' => 'Another teacher already holds this subject for this class placement in the selected period. End that allocation first.',
+                ]);
+            }
 
             $assignment = TeacherAssignment::updateOrCreate([
                 'academic_session_id' => $session->id,

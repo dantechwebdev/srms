@@ -46,6 +46,8 @@ const moduleNav = (learnerLabel, moduleCode) => [
         label: 'Reports',
         items: [
             { label: 'Report Cards', href: '/admin/report-cards', icon: DocumentIcon },
+            { label: 'Report Card Studio', href: '/admin/report-studio', icon: DocumentIcon },
+            { label: 'Reporting Centre', href: '/admin/report-studio/centre', icon: DocumentIcon },
             { label: 'PINs',         href: '/admin/pins',          icon: KeyIcon },
             { label: 'Promotions',   href: '/admin/promotions',    icon: GraduateIcon },
         ],
@@ -78,6 +80,7 @@ const teacherNav = (moduleCode) => [
             { label: 'Attendance',    href: '/teacher/attendance',   icon: CheckIcon },
             { label: 'Results Entry', href: '/teacher/results',      icon: ChartIcon },
             { label: 'Report Cards',  href: '/teacher/report-cards', icon: DocumentIcon },
+            { label: 'Class Reporting', href: '/teacher/reporting', icon: DocumentIcon },
             ...(moduleCode === 'nursery'
                 ? [{ label: 'Nursery Workspace', href: '/teacher/nursery', icon: HomeIcon },
                    { label: 'Nursery Observations', href: '/teacher/nursery-observations', icon: CheckIcon }]

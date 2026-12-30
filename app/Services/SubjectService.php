@@ -192,9 +192,10 @@ class SubjectService
 
         // Primary correction: subject-teacher allocation is
         // Secondary-only (see TeacherEligibilityService::assignSubject).
-        if ($class->schoolLevel?->code === \App\Models\SchoolLevel::PRIMARY) {
+        if (in_array($class->schoolLevel?->code,
+            [\App\Models\SchoolLevel::PRIMARY, \App\Models\SchoolLevel::NURSERY], true)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'subject_id' => 'Primary has no subject-teacher allocation: the class teacher of the stream teaches every subject configured for the class.',
+                'subject_id' => 'Nursery and Primary have no subject-teacher allocation: the class teacher of the stream teaches every subject/learning area configured for the class.',
             ]);
         }
 
